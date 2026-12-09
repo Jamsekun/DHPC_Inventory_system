@@ -13,8 +13,10 @@
  *
  * This file does not call ensureSheetStructure. The live spreadsheet is
  * the one named in DEC-2026-12-09-006. Running ensureSheetStructure waits
- * for an explicit yes. Step 2 stops before transaction posting, inspections,
- * materials stock logic, the dashboard, reports, exports, backup, and migration.
+ * for an explicit yes. Leanbot posting lives in LeanbotPosting.gs.
+ * Materials posting lives in MaterialsPosting.gs. Neither calls this
+ * function. The dashboard, reports, exports, backup, and migration stay
+ * out of this file.
  */
 
 var DHPC_ID_FORMATS = {
@@ -80,7 +82,9 @@ var DHPC_FIXED_VALUES = {
   ],
   stockBucket: ['Usable', 'Damaged'],
   stockStatus: ['Normal', 'Low Stock', 'Out of Stock'],
-  activeInactive: ['Active', 'Inactive']
+  activeInactive: ['Active', 'Inactive'],
+  partnerKind: ['School', 'Business Partner'],
+  uom: ['Boxes', 'pieces', 'sets', 'packs', 'rolls', 'meters', 'liters']
 };
 
 var DHPC_PROTECTION = {
@@ -226,9 +230,9 @@ var DHPC_SHEET_STRUCTURE = [
       column_('Unit of Measurement', '7.2', 'stored'),
       column_('Beginning Stock', '7.2', 'stored'),
       column_('Minimum Stock', '7.2', 'stored'),
-      column_('Current Usable Stock', '7.5', 'calculated', { derivationNote: 'Beginning Usable Stock + Receipts + Good Returns + Positive Usable Adjustments - Releases - Transfers to Damaged - Negative Usable Adjustments. Not implemented in step 2.' }),
-      column_('Damaged Stock', '7.5', 'calculated', { derivationNote: 'Beginning Damaged Stock + Damaged Returns + Newly Damaged Quantities + Positive Damaged Adjustments - Disposal - Negative Damaged Adjustments. Not implemented in step 2.' }),
-      column_('Stock Status', '7.6', 'calculated', { allowedValues: DHPC_FIXED_VALUES.stockStatus, derivationNote: 'Compare minimum stock with usable stock only. Not implemented in step 2.' }),
+      column_('Current Usable Stock', '7.5', 'calculated', { derivationNote: 'Beginning Usable Stock + Receipts + Good Returns + Positive Usable Adjustments - Releases - Transfers to Damaged - Negative Usable Adjustments. MaterialsPosting refreshes this from MATERIALS_TRANSACTION_LOG.' }),
+      column_('Damaged Stock', '7.5', 'calculated', { derivationNote: 'Beginning Damaged Stock + Damaged Returns + Newly Damaged Quantities + Positive Damaged Adjustments - Disposal - Negative Damaged Adjustments. A storeroom transfer deducts usable as well. MaterialsPosting refreshes this from the log.' }),
+      column_('Stock Status', '7.6', 'calculated', { allowedValues: DHPC_FIXED_VALUES.stockStatus, derivationNote: 'Compare minimum stock with usable stock only. Zero usable is Out of Stock. MaterialsPosting refreshes this from the log.' }),
       column_('Location ID', '7.2', 'stored'),
       column_('Remarks', '7.2', 'stored'),
       column_('Created At', '7.2', 'stored'),
@@ -238,8 +242,31 @@ var DHPC_SHEET_STRUCTURE = [
     ]
   }),
   bareSheet_('COMPONENT_MASTER', 'Master data', '5', DHPC_PROTECTION.master, 'Section 19 lists the sheet. Section 5 describes components and checklists. The plan does not list COMPONENT_MASTER columns, so no headers are written.'),
-  bareSheet_('LOCATION_MASTER', 'Master data', '6.3', DHPC_PROTECTION.master, 'Section 19 lists the sheet. Section 6.3 keeps physical location separate from the assigned school and the assigned business partner. LOCATION_MASTER is the physical-location list. The plan does not list columns, so no headers are written.'),
-  bareSheet_('PARTNER_MASTER', 'Master data', '6.3', DHPC_PROTECTION.master, 'Section 19 lists the sheet. Schools and business partners are separate rows (section 6.3). The plan does not list columns, so no headers are written.'),
+  fieldedSheet_({
+    name: 'LOCATION_MASTER',
+    group: 'Master data',
+    planSection: '6.3',
+    protection: DHPC_PROTECTION.master,
+    primaryKey: [],
+    headersAreComplete: false,
+    note: 'Physical-location list (section 6.3). Location Name is the heading chosen for the 2026-12-09 seed. The seed holds the four DHPC places and each school name. The plan does not list LOCATION_MASTER columns.',
+    columns: [
+      column_('Location Name', '6.3', 'stored')
+    ]
+  }),
+  fieldedSheet_({
+    name: 'PARTNER_MASTER',
+    group: 'Master data',
+    planSection: '6.3',
+    protection: DHPC_PROTECTION.master,
+    primaryKey: [],
+    headersAreComplete: false,
+    note: 'Schools and business partners are separate rows (section 6.3). Partner Name and Partner Kind are the headings chosen for the 2026-12-09 seed. The plan does not list PARTNER_MASTER columns.',
+    columns: [
+      column_('Partner Name', '6.3', 'stored'),
+      column_('Partner Kind', '6.3', 'stored', { allowedValues: DHPC_FIXED_VALUES.partnerKind })
+    ]
+  }),
   fieldedSheet_({
     name: 'USER_MASTER',
     group: 'Master data',
@@ -259,11 +286,61 @@ var DHPC_SHEET_STRUCTURE = [
       column_('Updated By', '8.1', 'stored')
     ]
   }),
-  bareSheet_('KIT_TYPE_MASTER', 'Master data', '10.1', DHPC_PROTECTION.master, 'Section 10.1. Administrators add, rename, and deactivate kit types. The plan does not list columns, so no headers are written.'),
-  bareSheet_('VERSION_MASTER', 'Master data', '10.1', DHPC_PROTECTION.master, 'Section 10.1. A deactivated version blocks new registration and leaves existing Leanbots valid. The plan does not list columns, so no headers are written.'),
-  bareSheet_('KIT_COMPONENT_CONFIG', 'Master data', '5.1', DHPC_PROTECTION.master, 'Section 5.1. Checklist by Kit Type + Version. Only required components affect completion and overall condition. Historical checklist definitions stay. The plan does not list columns, so no headers are written.'),
+  fieldedSheet_({
+    name: 'KIT_TYPE_MASTER',
+    group: 'Master data',
+    planSection: '10.1',
+    protection: DHPC_PROTECTION.master,
+    primaryKey: [],
+    headersAreComplete: false,
+    note: 'Section 10.1. Kit Type is the heading chosen for the 2026-12-09 seed. Active/Inactive is the section 10.3 flag. A blank cell stays Active for new registration until a value is stored. The plan does not list a full KIT_TYPE_MASTER column set.',
+    columns: [
+      column_('Kit Type', '10.1', 'stored'),
+      column_('Active/Inactive', '10.3', 'stored', { allowedValues: DHPC_FIXED_VALUES.activeInactive, optional: true })
+    ]
+  }),
+  fieldedSheet_({
+    name: 'VERSION_MASTER',
+    group: 'Master data',
+    planSection: '10.1',
+    protection: DHPC_PROTECTION.master,
+    primaryKey: [],
+    headersAreComplete: false,
+    note: 'Section 10.1. Kit Type and Version are the headings chosen for the 2026-12-09 seed. Each kit type has V1, V2, and V3. Active/Inactive is the section 10.3 flag. A blank cell stays Active. An Inactive version blocks new registration and still allows inspection and movement of kits that already use it.',
+    columns: [
+      column_('Kit Type', '10.1', 'stored'),
+      column_('Version', '10.1', 'stored'),
+      column_('Active/Inactive', '10.3', 'stored', { allowedValues: DHPC_FIXED_VALUES.activeInactive, optional: true })
+    ]
+  }),
+  fieldedSheet_({
+    name: 'KIT_COMPONENT_CONFIG',
+    group: 'Master data',
+    planSection: '5.1',
+    protection: DHPC_PROTECTION.master,
+    primaryKey: [],
+    headersAreComplete: false,
+    note: 'Section 5.1 checklist by Kit Type + Version. Material ID is the component link from section 5.2. Required marks the components that affect completion and overall condition. The plan does not list a component-name column, so none is added.',
+    columns: [
+      column_('Kit Type', '5.1', 'stored'),
+      column_('Version', '5.1', 'stored'),
+      column_('Material ID', '5.2', 'stored'),
+      column_('Required', '5.1', 'stored', { note: 'Yes marks a required component. Only required components affect completion and overall condition.' })
+    ]
+  }),
   bareSheet_('MATERIAL_CATEGORY_MASTER', 'Master data', '7.3', DHPC_PROTECTION.master, 'Section 7.3 names the initial categories. They are planNamedValues, not header columns and not seeded rows. The plan does not list columns, so no headers are written.', { planNamedValues: DHPC_FIXED_VALUES.materialCategory }),
-  bareSheet_('UOM_MASTER', 'Master data', '7.5', DHPC_PROTECTION.master, 'Section 7.5. Every material has one fixed UOM from an approved dropdown. The plan does not list the values or the columns, so no headers are written.'),
+  fieldedSheet_({
+    name: 'UOM_MASTER',
+    group: 'Master data',
+    planSection: '7.5',
+    protection: DHPC_PROTECTION.master,
+    primaryKey: [],
+    headersAreComplete: false,
+    note: 'Section 7.5. Unit of Measurement is the heading chosen for the 2026-12-09 seed. Boxes and pieces were named by the user. sets, packs, rolls, meters, and liters were added in that seed. The plan does not list UOM_MASTER columns.',
+    columns: [
+      column_('Unit of Measurement', '7.5', 'stored', { allowedValues: DHPC_FIXED_VALUES.uom })
+    ]
+  }),
 
   fieldedSheet_({
     name: 'LEANBOT_MOVEMENT_LOG',
@@ -290,7 +367,25 @@ var DHPC_SHEET_STRUCTURE = [
       column_('System Timestamp', '6.2', 'stored')
     ]
   }),
-  bareSheet_('LEANBOT_INSPECTION_LOG', 'Transaction database', '5.3', DHPC_PROTECTION.log, 'Section 5.3. Inspections are append-only. Incomplete drafts do not overwrite the latest completed inspection. The plan does not list columns, so no headers are written. Inspection posting is not part of step 2.'),
+  fieldedSheet_({
+    name: 'LEANBOT_INSPECTION_LOG',
+    group: 'Transaction database',
+    planSection: '5.3',
+    protection: DHPC_PROTECTION.log,
+    primaryKey: [],
+    headersAreComplete: false,
+    note: 'Section 5.3. Append-only. Completion Complete is a finalized inspection and may update the master. Completion Draft is an incomplete draft and must not overwrite the latest completed inspection. The plan does not fix an inspection id pattern.',
+    columns: [
+      column_('Inspection ID', '4.1', 'stored'),
+      column_('Transaction ID / Transaction Reference', '5.2', 'stored'),
+      column_('Serial Number', '3.1', 'stored', { textFormat: 'text', idPattern: 'text' }),
+      column_('Inspection Date', '4.1', 'stored'),
+      column_('Completion', '5.3', 'stored', { allowedValues: ['Complete', 'Draft'] }),
+      column_('Overall Condition', '4.3', 'stored', { allowedValues: DHPC_FIXED_VALUES.overallCondition }),
+      column_('Processed By', '8.2', 'stored'),
+      column_('System Timestamp', '17', 'stored')
+    ]
+  }),
   fieldedSheet_({
     name: 'INSPECTION_COMPONENT_DETAILS',
     group: 'Transaction database',
@@ -298,15 +393,34 @@ var DHPC_SHEET_STRUCTURE = [
     protection: DHPC_PROTECTION.log,
     primaryKey: [],
     headersAreComplete: false,
-    note: 'Section 5.2 names these four facts for each required component. The plan does not name the inspection or component key columns. Those keys are not invented here.',
+    note: 'Section 5.2 names Presence, Functionality, Action, and Remarks. The shared transaction reference ties the lines to the inspection and to the stock lines. Material ID is the only component link. No other linking key is added.',
     columns: [
       column_('Presence', '5.2', 'stored', { allowedValues: DHPC_FIXED_VALUES.presence }),
       column_('Functionality', '5.2', 'stored', { allowedValues: DHPC_FIXED_VALUES.functionality }),
       column_('Action', '5.2', 'stored', { allowedValues: DHPC_FIXED_VALUES.action }),
-      column_('Remarks', '5.2', 'stored')
+      column_('Remarks', '5.2', 'stored'),
+      column_('Transaction ID / Transaction Reference', '5.2', 'stored'),
+      column_('Serial Number', '3.1', 'stored', { textFormat: 'text', idPattern: 'text' }),
+      column_('Material ID', '5.2', 'stored')
     ]
   }),
-  bareSheet_('LEANBOT_REPAIR_LOG', 'Transaction database', '19', DHPC_PROTECTION.log, 'Section 19 lists this log. Section 6.1 also has Repair/maintenance as a movement type. Keep both. The plan does not list LEANBOT_REPAIR_LOG columns, so no headers are written. Do not drop or merge this sheet without a decision.'),
+  fieldedSheet_({
+    name: 'LEANBOT_REPAIR_LOG',
+    group: 'Transaction database',
+    planSection: '19',
+    protection: DHPC_PROTECTION.log,
+    primaryKey: [],
+    headersAreComplete: false,
+    note: 'Section 19 lists this log. Section 6.1 also has Repair/maintenance as a movement type. Both stay. The row uses the shared transaction reference, the serial, and the movement type. It is not merged into the movement log.',
+    columns: [
+      column_('Transaction ID / Transaction Reference', '6.2', 'stored'),
+      column_('Serial Number', '3.1', 'stored', { textFormat: 'text', idPattern: 'text' }),
+      column_('Transaction Type', '6.1', 'stored', { allowedValues: ['Repair/maintenance', 'Repair will not be attempted again'] }),
+      column_('Processed By', '8.2', 'stored'),
+      column_('Remarks', '6.2', 'stored'),
+      column_('System Timestamp', '17', 'stored')
+    ]
+  }),
   fieldedSheet_({
     name: 'MATERIALS_TRANSACTION_LOG',
     group: 'Transaction database',
@@ -314,7 +428,7 @@ var DHPC_SHEET_STRUCTURE = [
     protection: DHPC_PROTECTION.log,
     primaryKey: [],
     headersAreComplete: true,
-    note: 'Append-only. Stock math in section 7.5 is not implemented in step 2. Line ID is a field the plan names. It is not labeled a primary key.',
+    note: 'Append-only. MaterialsPosting applies the section 7.5 stock math when it appends. A storeroom unit that becomes damaged writes Recording newly damaged stock on Usable and on Damaged. Line ID is a field the plan names. It is not labeled a primary key. Material ID keeps whatever automatic key is already on the master.',
     columns: [
       column_('Transaction Reference', '7.4', 'stored'),
       column_('Line ID', '7.4', 'stored'),
@@ -373,12 +487,81 @@ var DHPC_SHEET_STRUCTURE = [
   bareSheet_('MATERIALS_INPUT', 'Input interfaces', '11', DHPC_PROTECTION.input, 'Section 11 bulk materials input. Section 7.4 lists the transaction fields. This sheet has no separate column list, so no headers are written.'),
 
   bareSheet_('LEANBOT_INVENTORY_VIEW', 'Automated views', '12', DHPC_PROTECTION.view, 'Calculated view. The plan does not list columns, so no headers are written.', { calculated: true }),
-  bareSheet_('MATERIALS_INVENTORY_VIEW', 'Automated views', '12', DHPC_PROTECTION.view, 'Calculated view. The plan does not list columns, so no headers are written.', { calculated: true }),
+  fieldedSheet_({
+    name: 'MATERIALS_INVENTORY_VIEW',
+    group: 'Automated views',
+    planSection: '12',
+    protection: DHPC_PROTECTION.view,
+    primaryKey: [],
+    headersAreComplete: false,
+    note: 'Calculated view (section 12). Refreshed from MATERIALS_TRANSACTION_LOG. Columns are the section 7.2 inventory facts the view has to show. The plan does not call this a complete column list.',
+    calculated: true,
+    columns: [
+      column_('Material ID', '7.2', 'calculated'),
+      column_('Material Name', '7.2', 'calculated'),
+      column_('Category', '7.2', 'calculated'),
+      column_('Unit of Measurement', '7.2', 'calculated'),
+      column_('Beginning Stock', '7.2', 'calculated'),
+      column_('Minimum Stock', '7.2', 'calculated'),
+      column_('Current Usable Stock', '7.5', 'calculated'),
+      column_('Damaged Stock', '7.5', 'calculated'),
+      column_('Stock Status', '7.6', 'calculated', { allowedValues: DHPC_FIXED_VALUES.stockStatus }),
+      column_('Location ID', '7.2', 'calculated')
+    ]
+  }),
   bareSheet_('LEANBOT_DEFECTIVES_VIEW', 'Automated views', '12', DHPC_PROTECTION.view, 'Calculated view. The plan does not list columns, so no headers are written.', { calculated: true }),
   bareSheet_('LEANBOT_DEPLOYMENT_VIEW', 'Automated views', '12', DHPC_PROTECTION.view, 'Calculated view. The plan does not list columns, so no headers are written.', { calculated: true }),
-  bareSheet_('LOW_STOCK_VIEW', 'Automated views', '12', DHPC_PROTECTION.view, 'Calculated view. Section 7.6 says the dashboard shows Material ID, name, usable stock, minimum stock, and damaged quantity. Those are not written as view headers in step 2.', { calculated: true }),
-  bareSheet_('OUT_OF_STOCK_VIEW', 'Automated views', '12', DHPC_PROTECTION.view, 'Calculated view. The plan does not list columns, so no headers are written.', { calculated: true }),
-  bareSheet_('PENDING_SERIAL_REVIEW', 'Automated views', '12', DHPC_PROTECTION.view, 'Sections 3.2 and 12. The queue preserves source workbook, sheet, and row references. The plan does not list columns, so no headers are written.', { calculated: true }),
+  fieldedSheet_({
+    name: 'LOW_STOCK_VIEW',
+    group: 'Automated views',
+    planSection: '7.6',
+    protection: DHPC_PROTECTION.view,
+    primaryKey: [],
+    headersAreComplete: false,
+    note: 'Calculated view. Section 7.6 says the dashboard shows Material ID, name, usable stock, minimum stock, and damaged quantity. Refreshed from usable stock only. Equal to minimum, and below minimum but above zero, land here.',
+    calculated: true,
+    columns: [
+      column_('Material ID', '7.6', 'calculated'),
+      column_('Material Name', '7.6', 'calculated'),
+      column_('Current Usable Stock', '7.6', 'calculated'),
+      column_('Minimum Stock', '7.6', 'calculated'),
+      column_('Damaged Stock', '7.6', 'calculated')
+    ]
+  }),
+  fieldedSheet_({
+    name: 'OUT_OF_STOCK_VIEW',
+    group: 'Automated views',
+    planSection: '7.6',
+    protection: DHPC_PROTECTION.view,
+    primaryKey: [],
+    headersAreComplete: false,
+    note: 'Calculated view. Zero usable stock lands here, including when the minimum is also zero (section 7.6). Damaged quantity is shown and is not counted as usable.',
+    calculated: true,
+    columns: [
+      column_('Material ID', '7.6', 'calculated'),
+      column_('Material Name', '7.6', 'calculated'),
+      column_('Current Usable Stock', '7.6', 'calculated'),
+      column_('Minimum Stock', '7.6', 'calculated'),
+      column_('Damaged Stock', '7.6', 'calculated')
+    ]
+  }),
+  fieldedSheet_({
+    name: 'PENDING_SERIAL_REVIEW',
+    group: 'Automated views',
+    planSection: '3.2',
+    protection: DHPC_PROTECTION.view,
+    primaryKey: [],
+    headersAreComplete: false,
+    note: 'Sections 3.2 and 12. The posting engine appends a review row for an unknown serial. It does not create a LEANBOT_MASTER row. Source workbook, sheet, and row are kept when the submission has them. User and Date/Time are the section 18 audit facts for who flagged it and when.',
+    columns: [
+      column_('Serial Number', '3.2', 'stored', { textFormat: 'text', idPattern: 'text' }),
+      column_('Source Workbook', '3.2', 'stored', { optional: true }),
+      column_('Source Sheet', '3.2', 'stored', { optional: true }),
+      column_('Source Row', '3.2', 'stored', { optional: true }),
+      column_('User', '18', 'stored'),
+      column_('Date/Time', '18', 'stored')
+    ]
+  }),
   bareSheet_('TRANSACTION_HISTORY_VIEW', 'Automated views', '12', DHPC_PROTECTION.view, 'Calculated view. Users may view history without editing the logs (section 15.1). The plan does not list columns, so no headers are written.', { calculated: true }),
 
   bareSheet_('DASHBOARD', 'Reports', '13', DHPC_PROTECTION.report, 'Section 13 names seven sections and the advanced filters. Those are not written as columns. Dashboard figures are not implemented in step 2.', { calculated: true }),
@@ -387,7 +570,27 @@ var DHPC_SHEET_STRUCTURE = [
   bareSheet_('REPORT_HISTORY', 'Reports', '14.4', DHPC_PROTECTION.snapshot, 'Sections 14.4 and 18. Report generation history. Columns are not listed, so no headers are written.'),
 
   bareSheet_('SYSTEM_CONFIG', 'System', '18', DHPC_PROTECTION.system, 'Section 18. Columns are not listed, so no headers are written. Step 2 does not write settings. Time zone Asia/Manila belongs to monthly reports (section 14.3), which are out of step 2.'),
-  bareSheet_('DROPDOWN_OPTIONS', 'System', '18', DHPC_PROTECTION.system, 'Section 18. Closed lists from sections 4.2, 4.3, 5.2, 6.1, 7.4, and 7.6 only. Locations, schools, partners, kit types, versions, units, and users stay on their own lists. Sold or Leased is not a dropdown. Columns are not listed, so no headers are written.'),
+  fieldedSheet_({
+    name: 'DROPDOWN_OPTIONS',
+    group: 'System',
+    planSection: '18',
+    protection: DHPC_PROTECTION.system,
+    primaryKey: [],
+    headersAreComplete: false,
+    note: 'Section 18. One column per closed list from sections 4.2, 4.3, 5.2, 6.1, 7.4, and 7.6. Locations, schools, partners, kit types, versions, units, and users stay on their own lists. Sold or Leased, material categories, and Active/Inactive are not columns here. These headings were chosen for the 2026-12-09 seed. The plan does not list DROPDOWN_OPTIONS columns.',
+    columns: [
+      column_('Deployability', '4.2', 'stored', { allowedValues: DHPC_FIXED_VALUES.deployability }),
+      column_('Current Status', '4.2', 'stored', { allowedValues: DHPC_FIXED_VALUES.currentStatus }),
+      column_('Overall Condition', '4.3', 'stored', { allowedValues: DHPC_FIXED_VALUES.overallCondition }),
+      column_('Presence', '5.2', 'stored', { allowedValues: DHPC_FIXED_VALUES.presence }),
+      column_('Functionality', '5.2', 'stored', { allowedValues: DHPC_FIXED_VALUES.functionality }),
+      column_('Action', '5.2', 'stored', { allowedValues: DHPC_FIXED_VALUES.action }),
+      column_('Movement Type', '6.1', 'stored', { allowedValues: DHPC_FIXED_VALUES.movementType }),
+      column_('Material Transaction Type', '7.4', 'stored', { allowedValues: DHPC_FIXED_VALUES.materialTransactionType }),
+      column_('Stock Bucket', '7.4', 'stored', { allowedValues: DHPC_FIXED_VALUES.stockBucket }),
+      column_('Stock Status', '7.6', 'stored', { allowedValues: DHPC_FIXED_VALUES.stockStatus })
+    ]
+  }),
   bareSheet_('BACKUP_HISTORY', 'System', '16', DHPC_PROTECTION.snapshot, 'Sections 16 and 19. Records backup creation and restoration. Columns are not listed, so no headers are written. Backup is not part of step 2.')
 ];
 

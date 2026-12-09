@@ -1,0 +1,596 @@
+/**
+ * Node tests for Leanbot posting. No spreadsheet and no Apps Script services.
+ * Run from the repo root: node tests/leanbot-posting-rules.test.js
+ */
+
+var fs = require('fs');
+var path = require('path');
+var vm = require('vm');
+
+var context = {
+  console: console,
+  Object: Object,
+  String: String,
+  Number: Number,
+  Date: Date,
+  Array: Array,
+  Math: Math,
+  JSON: JSON,
+  Error: Error,
+  RegExp: RegExp,
+  isFinite: isFinite,
+  isNaN: isNaN
+};
+vm.createContext(context);
+var sourceDir = path.join(__dirname, '..', 'apps-script');
+['SheetStructure.gs', 'LeanbotPostingRules.gs', 'LeanbotPosting.gs'].forEach(function (file) {
+  vm.runInContext(fs.readFileSync(path.join(sourceDir, file), 'utf8'), context, { filename: file });
+});
+
+var failed = 0;
+var passed = 0;
+
+function assert(condition, message) {
+  if (!condition) {
+    failed += 1;
+    console.error('FAIL ' + message);
+    return;
+  }
+  passed += 1;
+}
+
+function rows(store, sheet) {
+  return store.listRows(sheet).map(function (row) { return row.values; });
+}
+
+function master(store, serial) {
+  var found = store.listRows('LEANBOT_MASTER').filter(function (row) {
+    return row.values['Serial Number'] === serial;
+  })[0];
+  return found ? found.values : null;
+}
+
+function setMaster(store, serial, patch) {
+  var found = store.listRows('LEANBOT_MASTER').filter(function (row) {
+    return row.values['Serial Number'] === serial;
+  })[0];
+  var values = {};
+  Object.keys(found.values).forEach(function (key) { values[key] = found.values[key]; });
+  Object.keys(patch).forEach(function (key) { values[key] = patch[key]; });
+  store.updateObject('LEANBOT_MASTER', found.rowNumber, values);
+}
+
+function fixture(extra) {
+  var seed = {
+    USER_MASTER: [
+      { 'User ID': 'USR-0001', 'Display Name': 'James Balolong', 'Active/Inactive': 'Active' },
+      { 'User ID': 'USR-0004', 'Display Name': 'Hillard Genovia', 'Active/Inactive': 'Inactive' }
+    ],
+    LOCATION_MASTER: [
+      { 'Location Name': 'Black Box A' },
+      { 'Location Name': 'Black Box B' },
+      { 'Location Name': 'Brown Box A' },
+      { 'Location Name': 'James room' },
+      { 'Location Name': 'ICA' },
+      { 'Location Name': 'MC' }
+    ],
+    PARTNER_MASTER: [
+      { 'Partner Name': 'ICA', 'Partner Kind': 'School' },
+      { 'Partner Name': 'MC', 'Partner Kind': 'School' },
+      { 'Partner Name': 'OITC (OPTIMUS)', 'Partner Kind': 'Business Partner' }
+    ],
+    KIT_TYPE_MASTER: [
+      { 'Kit Type': 'Standard Kit', 'Active/Inactive': 'Active' },
+      { 'Kit Type': 'Old Kit', 'Active/Inactive': 'Inactive' }
+    ],
+    VERSION_MASTER: [
+      { 'Kit Type': 'Standard Kit', 'Version': 'V1', 'Active/Inactive': 'Active' },
+      { 'Kit Type': 'Standard Kit', 'Version': 'V2', 'Active/Inactive': 'Inactive' },
+      { 'Kit Type': 'Old Kit', 'Version': 'V1', 'Active/Inactive': 'Active' }
+    ],
+    KIT_COMPONENT_CONFIG: [
+      { 'Kit Type': 'Standard Kit', 'Version': 'V1', 'Material ID': 'MAT-1', 'Required': 'Yes' },
+      { 'Kit Type': 'Standard Kit', 'Version': 'V1', 'Material ID': 'MAT-2', 'Required': 'Yes' }
+    ],
+    MATERIALS_MASTER: [
+      { 'Material ID': 'MAT-1', 'Material Name': 'Brain', 'Beginning Stock': 5 },
+      { 'Material ID': 'MAT-2', 'Material Name': 'Motor', 'Beginning Stock': 0 }
+    ]
+  };
+  Object.keys(extra || {}).forEach(function (name) { seed[name] = extra[name]; });
+  return context.createLeanbotMemoryStore_(seed, new Date('2026-12-09T08:00:00.000Z'));
+}
+
+function register(store, overrides) {
+  var request = {
+    serialNumber: '00123',
+    kitType: 'Standard Kit',
+    version: 'V1',
+    soldOrLeased: 'Sold',
+    physicalLocation: 'Black Box A',
+    processedBy: 'James Balolong'
+  };
+  Object.keys(overrides || {}).forEach(function (key) { request[key] = overrides[key]; });
+  return context.commitLeanbotRegistration_(store, request);
+}
+
+function putMaster(store, overrides) {
+  var result = register(store, overrides);
+  assert(result.ok, 'setup registration ' + JSON.stringify(result.errors || result));
+  return result;
+}
+
+assert(
+  JSON.stringify(context.LEANBOT_MOVEMENT_TYPES) === JSON.stringify(context.DHPC_FIXED_VALUES.movementType),
+  'movement types match the catalog'
+);
+
+(function standingMatrix() {
+  var schoolRepair = context.deriveLeanbotStanding_({
+    assignedSchool: 'ICA', atDhpcPlace: true, overallCondition: 'Defective', repairOpen: true
+  });
+  assert(schoolRepair.deployability === 'Already Deployed' && schoolRepair.currentStatus === 'Under Repair', 'school repair stays Already Deployed and Under Repair');
+
+  var noSchoolBad = context.deriveLeanbotStanding_({
+    assignedSchool: '', atDhpcPlace: true, overallCondition: 'Defective', repairOpen: true
+  });
+  assert(noSchoolBad.deployability === 'Not Deployable' && noSchoolBad.currentStatus === 'In Storage', 'defective kit with no school is In Storage, not Under Repair');
+
+  var ready = context.deriveLeanbotStanding_({
+    assignedSchool: '', atDhpcPlace: true, overallCondition: 'Functional', repairOpen: false
+  });
+  assert(ready.deployability === 'Deployable' && ready.currentStatus === 'In Storage', 'functional kit at a DHPC place is Deployable');
+
+  var retired = context.deriveLeanbotStanding_({
+    assignedSchool: '', atDhpcPlace: false, overallCondition: 'Functional', retired: true
+  });
+  assert(retired.deployability === 'Not Deployable' && retired.currentStatus === 'Retired', 'retirement is Not Deployable');
+})();
+
+(function registrationRules() {
+  var store = fixture();
+  var inferred = register(store, { soldOrLeased: '', assignedSchool: 'ICA', assignedBusinessPartner: 'OITC (OPTIMUS)' });
+  assert(!inferred.ok && /Sold or Leased/.test(inferred.errors[0].message), 'Sold or Leased is not inferred');
+  assert(rows(store, 'LEANBOT_MASTER').length === 0, 'failed registration writes no master');
+
+  var inactive = register(store, { version: 'V2' });
+  assert(!inactive.ok && inactive.errors[0].code === 'INACTIVE_KIT', 'inactive version blocks registration');
+
+  var created = register(store, { assignedBusinessPartner: 'OITC (OPTIMUS)' });
+  assert(created.ok && created.processedBy === 'James Balolong' && created.userId === 'USR-0001', 'registration records the selected display name');
+  assert(created.submittedAt === '2026-12-09T08:00:00.000Z', 'registration records the submission timestamp');
+  var row = master(store, '00123');
+  assert(row['Serial Number'] === '00123', 'serial stays text');
+  assert(row['Sold or Leased'] === 'Sold', 'Sold is stored on the kit');
+  assert(row['Assigned Business Partner ID'] === 'OITC (OPTIMUS)', 'partner is stored from the request');
+  assert(row['Overall Condition'] === 'Incomplete', 'no inspection leaves the condition Incomplete');
+  assert(row['Current Status'] === 'In Storage' && row['Deployability'] === 'Not Deployable', 'uninspected kit at DHPC is not deployable');
+  assert(!Object.prototype.hasOwnProperty.call(row, 'Custodian'), 'registration does not write a custodian');
+  var duplicate = register(store, {});
+  assert(!duplicate.ok && duplicate.errors[0].code === 'DUPLICATE_SERIAL', 'duplicate serial is blocked');
+  assert(rows(store, 'LEANBOT_MOVEMENT_LOG').length === 0, 'registration does not invent a movement');
+  assert(rows(store, 'AUDIT_LOG').some(function (audit) { return audit['Action'] === 'Register Leanbot'; }), 'registration writes an audit fact');
+})();
+
+(function movements() {
+  var store = fixture();
+  putMaster(store, { serialNumber: 'LB-1', assignedSchool: 'ICA', assignedBusinessPartner: 'OITC (OPTIMUS)', physicalLocation: 'ICA' });
+  setMaster(store, 'LB-1', {
+    'Overall Condition': 'Defective',
+    'Current Status': 'Deployed',
+    'Deployability': 'Already Deployed'
+  });
+
+  var classes = context.commitLeanbotMovements_(store, {
+    movementType: 'Delivery to schools/business partners',
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'LB-1', newPhysicalLocation: 'MC', newAssignedSchool: 'MC' }]
+  });
+  assert(!classes.ok && classes.errors[0].code === 'DEFECTIVE_IN_CLASSES', 'defective delivery into classes is rejected');
+  assert(master(store, 'LB-1')['Assigned School ID'] === 'ICA', 'rejected delivery does not change the school');
+
+  var repairMove = context.commitLeanbotMovements_(store, {
+    movementType: 'Repair/maintenance',
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'LB-1', newPhysicalLocation: 'ICA' }]
+  });
+  assert(repairMove.ok, 'repair move to the assigned school is allowed');
+  assert(master(store, 'LB-1')['Current Status'] === 'Under Repair', 'repair move stays Under Repair');
+  assert(master(store, 'LB-1')['Assigned School ID'] === 'ICA', 'repair move keeps the school');
+  assert(rows(store, 'LEANBOT_REPAIR_LOG').length === 1 && rows(store, 'LEANBOT_MOVEMENT_LOG').length === 1, 'repair movement and repair log both stay');
+
+  var pull = context.commitLeanbotMovements_(store, {
+    movementType: 'Pull-out',
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'LB-1', newPhysicalLocation: 'Black Box A' }]
+  });
+  assert(pull.ok, 'pull-out posts');
+  var pulled = master(store, 'LB-1');
+  assert(pulled['Current Physical Location ID'] === 'Black Box A', 'pull-out changes the location');
+  assert(pulled['Assigned School ID'] === 'ICA' && pulled['Assigned Business Partner ID'] === 'OITC (OPTIMUS)', 'pull-out leaves the school and the partner');
+  assert(pulled['Current Status'] === 'Under Repair', 'pull-out does not close the repair');
+
+  putMaster(store, { serialNumber: 'LB-2', physicalLocation: 'Black Box A', assignedBusinessPartner: 'OITC (OPTIMUS)' });
+  var transfer = context.commitLeanbotMovements_(store, {
+    movementType: 'Transfer between schools, offices, or storage locations',
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'LB-2', newAssignedSchool: 'ICA', newPhysicalLocation: 'ICA', newAssignedBusinessPartner: 'DHPC' }]
+  });
+  assert(!transfer.ok, 'transfer cannot change the business partner');
+
+  var moved = context.commitLeanbotMovements_(store, {
+    movementType: 'Transfer between schools, offices, or storage locations',
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'LB-2', newAssignedSchool: 'ICA', newPhysicalLocation: 'ICA' }]
+  });
+  assert(moved.ok, 'transfer can change the school');
+  assert(master(store, 'LB-2')['Assigned School ID'] === 'ICA', 'transfer updates the school');
+  assert(master(store, 'LB-2')['Assigned Business Partner ID'] === 'OITC (OPTIMUS)', 'transfer leaves the partner');
+
+  var ended = context.commitLeanbotMovements_(store, {
+    movementType: 'Transfer between schools, offices, or storage locations',
+    endBusinessPartner: true,
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'LB-2', newPhysicalLocation: 'Brown Box A' }]
+  });
+  assert(ended.ok, 'explicit end of the business partner posts');
+  var endedRow = master(store, 'LB-2');
+  assert(endedRow['Assigned School ID'] === '' && endedRow['Assigned Business Partner ID'] === '', 'end of partner clears the school and the partner');
+  assert(endedRow['Current Physical Location ID'] === 'Brown Box A', 'end of partner sets a DHPC place');
+
+  putMaster(store, { serialNumber: 'LB-3', physicalLocation: 'James room', assignedSchool: 'MC' });
+  var retired = context.commitLeanbotMovements_(store, {
+    movementType: 'Retirement/disposal',
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'LB-3' }]
+  });
+  assert(retired.ok, 'retirement posts');
+  var retiredRow = master(store, 'LB-3');
+  assert(retiredRow['Current Status'] === 'Retired' && retiredRow['Deployability'] === 'Not Deployable', 'retirement sets Not Deployable');
+  assert(retiredRow['Assigned School ID'] === '' && retiredRow['Current Physical Location ID'] === 'James room', 'retirement clears the school and leaves the location');
+})();
+
+(function bulkAndUnknown() {
+  var store = fixture();
+  putMaster(store, { serialNumber: 'LB-A', physicalLocation: 'Black Box A' });
+  putMaster(store, { serialNumber: 'LB-B', physicalLocation: 'Black Box B' });
+  var posted = context.commitLeanbotMovements_(store, {
+    movementType: 'Pull-out',
+    processedBy: 'James Balolong',
+    clientSubmissionId: 'bulk-1',
+    lines: [
+      { serialNumber: 'LB-A', newPhysicalLocation: 'Brown Box A' },
+      { serialNumber: 'LB-B', newPhysicalLocation: 'James room' }
+    ]
+  });
+  assert(posted.ok, 'bulk movement posts');
+  var log = rows(store, 'LEANBOT_MOVEMENT_LOG');
+  assert(log.length === 2 && log[0]['Transaction ID / Transaction Reference'] === log[1]['Transaction ID / Transaction Reference'], 'bulk lines share one reference');
+  var replay = context.commitLeanbotMovements_(store, {
+    movementType: 'Pull-out',
+    processedBy: 'James Balolong',
+    clientSubmissionId: 'bulk-1',
+    lines: [{ serialNumber: 'LB-A', newPhysicalLocation: 'Black Box A' }]
+  });
+  assert(replay.transactionReference === posted.transactionReference && rows(store, 'LEANBOT_MOVEMENT_LOG').length === 2, 'the same submission id does not post twice');
+
+  var before = rows(store, 'LEANBOT_MOVEMENT_LOG').length;
+  var mixed = context.commitLeanbotMovements_(store, {
+    movementType: 'Pull-out',
+    processedBy: 'James Balolong',
+    sourceWorkbook: 'ICA.xlsx',
+    sourceSheet: '1st Check',
+    sourceRow: '12',
+    lines: [
+      { serialNumber: 'LB-A', newPhysicalLocation: 'Black Box A' },
+      { serialNumber: 'MISSING-9', newPhysicalLocation: 'Black Box A' }
+    ]
+  });
+  assert(!mixed.ok && mixed.pendingSerials[0] === 'MISSING-9', 'unknown serial is flagged');
+  assert(rows(store, 'LEANBOT_MOVEMENT_LOG').length === before, 'a failed batch writes no movement');
+  assert(!master(store, 'MISSING-9'), 'unknown serial does not create a master row');
+  var pending = rows(store, 'PENDING_SERIAL_REVIEW')[0];
+  assert(pending['Source Workbook'] === 'ICA.xlsx' && pending['Source Sheet'] === '1st Check' && String(pending['Source Row']) === '12', 'pending review keeps the source workbook, sheet, and row');
+  assert(master(store, 'LB-A')['Current Physical Location ID'] === 'Brown Box A', 'the valid serial in a failed batch is unchanged');
+})();
+
+(function repairs() {
+  var store = fixture();
+  putMaster(store, {
+    serialNumber: 'SOLD-1',
+    soldOrLeased: 'Sold',
+    assignedSchool: 'ICA',
+    assignedBusinessPartner: 'OITC (OPTIMUS)',
+    physicalLocation: 'Black Box A'
+  });
+  setMaster(store, 'SOLD-1', {
+    'Overall Condition': 'Defective',
+    'Current Status': 'Under Repair',
+    'Deployability': 'Already Deployed',
+    'Repair Status': 'Under Repair'
+  });
+
+  var failed = context.commitLeanbotRepair_(store, {
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'SOLD-1', outcome: 'failed', visitLocation: 'Black Box A' }]
+  });
+  assert(failed.ok, 'failed office visit posts');
+  var failedRow = master(store, 'SOLD-1');
+  assert(failedRow['Current Status'] === 'Under Repair' && failedRow['Overall Condition'] === 'Defective', 'failed visit stays Under Repair and Defective');
+  assert(failedRow['Current Physical Location ID'] === 'Black Box A', 'failed office visit leaves the kit at the DHPC place');
+  assert(rows(store, 'LEANBOT_MOVEMENT_LOG').pop()['Transaction Type'] === 'Repair/maintenance', 'a failed visit is not the stop-trying movement');
+
+  var office = context.commitLeanbotRepair_(store, {
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'SOLD-1', outcome: 'succeeded', visitLocation: 'Black Box A' }]
+  });
+  assert(office.ok, 'successful office repair posts');
+  var officeRow = master(store, 'SOLD-1');
+  assert(officeRow['Current Physical Location ID'] === 'ICA', 'office repair returns the kit to the assigned school');
+  assert(officeRow['Assigned School ID'] === 'ICA' && officeRow['Assigned Business Partner ID'] === 'OITC (OPTIMUS)', 'office repair leaves the school and the partner');
+  assert(officeRow['Current Status'] === 'Deployed' && officeRow['Overall Condition'] === 'Functional' && officeRow['Deployability'] === 'Already Deployed', 'office repair sets Deployed and Functional');
+  var officeLog = rows(store, 'LEANBOT_MOVEMENT_LOG').pop();
+  assert(officeLog['Previous Physical Location'] === 'Black Box A' && officeLog['New Physical Location'] === 'ICA', 'the log records the previous location and the new location');
+
+  setMaster(store, 'SOLD-1', {
+    'Overall Condition': 'Defective',
+    'Current Status': 'Under Repair',
+    'Repair Status': 'Under Repair'
+  });
+  var stopped = context.commitLeanbotRepair_(store, {
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'SOLD-1', outcome: 'stopTrying' }]
+  });
+  assert(stopped.ok, 'stop trying posts for a Sold kit');
+  var stoppedRow = master(store, 'SOLD-1');
+  assert(stoppedRow['Current Status'] === 'Deployed' && stoppedRow['Overall Condition'] === 'Defective' && stoppedRow['Deployability'] === 'Already Deployed', 'stop trying sets Deployed and leaves Defective');
+  assert(stoppedRow['Current Physical Location ID'] === 'ICA' && stoppedRow['Assigned School ID'] === 'ICA', 'stop trying leaves the school and the location');
+  assert(rows(store, 'LEANBOT_MOVEMENT_LOG').pop()['Transaction Type'] === 'Repair will not be attempted again', 'the movement type is the Sold stop');
+
+  putMaster(store, {
+    serialNumber: 'LEASE-1',
+    soldOrLeased: 'Leased',
+    assignedSchool: 'MC',
+    assignedBusinessPartner: 'OITC (OPTIMUS)',
+    physicalLocation: 'MC'
+  });
+  setMaster(store, 'LEASE-1', {
+    'Overall Condition': 'Defective',
+    'Current Status': 'Under Repair',
+    'Deployability': 'Already Deployed',
+    'Repair Status': 'Under Repair'
+  });
+  var wrongStop = context.commitLeanbotRepair_(store, {
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'LEASE-1', outcome: 'stopTrying' }]
+  });
+  assert(!wrongStop.ok, 'stop trying is rejected for a Leased kit');
+  var taken = context.commitLeanbotRepair_(store, {
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'LEASE-1', outcome: 'leasedTakeOut', visitLocation: 'MC', storageLocation: 'Black Box B' }]
+  });
+  assert(taken.ok, 'leased take-out posts');
+  var takenRow = master(store, 'LEASE-1');
+  assert(takenRow['Assigned School ID'] === '' && takenRow['Current Physical Location ID'] === 'Black Box B', 'take-out clears the school and sets a DHPC place');
+  assert(takenRow['Deployability'] === 'Not Deployable' && takenRow['Current Status'] === 'In Storage' && takenRow['Overall Condition'] === 'Defective', 'taken-out leased kit is Not Deployable and In Storage');
+  assert(rows(store, 'LEANBOT_MASTER').filter(function (row) { return row['Serial Number'] !== 'SOLD-1' && row['Serial Number'] !== 'LEASE-1'; }).length === 0, 'take-out does not create the replacement serial');
+
+  putMaster(store, { serialNumber: 'BARE-1', physicalLocation: 'Black Box A' });
+  setMaster(store, 'BARE-1', { 'Overall Condition': 'Defective' });
+  var failedBare = context.commitLeanbotRepair_(store, {
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'BARE-1', outcome: 'failed', visitLocation: 'Black Box A' }]
+  });
+  assert(failedBare.ok, 'failed visit with no school posts');
+  var bareRow = master(store, 'BARE-1');
+  assert(bareRow['Current Status'] === 'In Storage' && bareRow['Deployability'] === 'Not Deployable', 'defective kit with no school is not Under Repair');
+  assert(bareRow['Current Physical Location ID'] === 'Black Box A', 'the kit stays at the DHPC place');
+
+  var fixedBare = context.commitLeanbotRepair_(store, {
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'BARE-1', outcome: 'succeeded', visitLocation: 'Black Box A' }]
+  });
+  assert(fixedBare.ok && master(store, 'BARE-1')['Deployability'] === 'Deployable' && master(store, 'BARE-1')['Current Status'] === 'In Storage', 'a functional kit at DHPC with no school is Deployable');
+})();
+
+(function inspectionsAndStock() {
+  var store = fixture();
+  putMaster(store, { serialNumber: 'LB-1', assignedSchool: 'ICA', physicalLocation: 'ICA' });
+  setMaster(store, 'LB-1', {
+    'Overall Condition': 'Functional',
+    'Latest Inspection ID': 'INS-0009',
+    'Current Status': 'Deployed',
+    'Deployability': 'Already Deployed'
+  });
+
+  var unmapped = context.commitLeanbotInspection_(store, {
+    processedBy: 'James Balolong',
+    serialNumber: 'LB-1',
+    components: [{ materialId: 'MAT-1', word: 'Fixed/Replaced' }]
+  });
+  assert(!unmapped.ok, 'Fixed/Replaced does not post');
+  assert(rows(store, 'MATERIALS_TRANSACTION_LOG').length === 0, 'Fixed/Replaced does not change stock');
+
+  var incomplete = context.commitLeanbotInspection_(store, {
+    processedBy: 'James Balolong',
+    serialNumber: 'LB-1',
+    components: [
+      { materialId: 'MAT-1', word: 'Working' },
+      { materialId: 'MAT-2', word: 'Present' }
+    ]
+  });
+  assert(!incomplete.ok && incomplete.errors[0].code === 'INSPECTION_INCOMPLETE', 'an untested required part cannot be finalized');
+
+  var draft = context.commitLeanbotInspection_(store, {
+    processedBy: 'James Balolong',
+    serialNumber: 'LB-1',
+    draft: true,
+    components: [
+      { materialId: 'MAT-1', word: 'Replaced' },
+      { materialId: 'MAT-2', presence: 'Present', functionality: 'Not Tested', action: 'None' }
+    ]
+  });
+  assert(draft.ok, 'draft inspection posts');
+  assert(master(store, 'LB-1')['Overall Condition'] === 'Functional', 'draft does not overwrite the completed condition');
+  assert(master(store, 'LB-1')['Latest Inspection ID'] === 'INS-0009', 'draft does not overwrite the latest inspection id');
+  assert(rows(store, 'LEANBOT_INSPECTION_LOG').pop()['Completion'] === 'Draft', 'the draft row is marked Draft');
+  assert(rows(store, 'MATERIALS_TRANSACTION_LOG').length === 0, 'a draft does not post stock');
+
+  var finalized = context.commitLeanbotInspection_(store, {
+    processedBy: 'James Balolong',
+    serialNumber: 'LB-1',
+    components: [
+      { materialId: 'MAT-1', word: 'Replaced', disposed: true },
+      { materialId: 'MAT-2', word: 'Fixed' }
+    ]
+  });
+  assert(finalized.ok, 'final inspection posts');
+  var stock = rows(store, 'MATERIALS_TRANSACTION_LOG');
+  assert(stock.length === 3, 'Replaced posts the usable release, the damaged line, and disposal; Fixed posts none');
+  assert(stock.every(function (line) { return line['Transaction Reference'] === finalized.transactionReference && line['Material ID'] === 'MAT-1'; }), 'stock lines use the inspection reference and the component Material ID');
+  assert(stock[0]['Transaction Type'] === 'Releasing' && stock[0]['Stock Bucket'] === 'Usable', 'Replaced releases usable stock');
+  assert(stock[1]['Transaction Type'] === 'Recording newly damaged stock' && stock[1]['Stock Bucket'] === 'Damaged', 'Replaced keeps the old part as damaged stock');
+  assert(stock[2]['Transaction Type'] === 'Damaged stock disposal', 'Disposed decreases damaged stock on the same post');
+  var component = rows(store, 'INSPECTION_COMPONENT_DETAILS').filter(function (line) {
+    return line['Transaction ID / Transaction Reference'] === finalized.transactionReference && line['Action'] === 'Replaced';
+  })[0];
+  assert(component && component['Material ID'] === 'MAT-1' && component['Presence'] === 'Present' && component['Functionality'] === 'Working', 'component line uses the section 5.2 fields');
+  assert(!component['Component Line ID'] && !component['Link ID'], 'no extra linking key is written');
+  assert(master(store, 'LB-1')['Overall Condition'] === 'Functional', 'final inspection updates the official condition');
+  assert(master(store, 'LB-1')['Latest Inspection ID'] !== 'INS-0009', 'final inspection updates the latest id');
+  assert(rows(store, 'LEANBOT_INSPECTION_LOG').length === 2, 'the draft row remains');
+
+  var added = context.commitLeanbotInspection_(store, {
+    processedBy: 'James Balolong',
+    serialNumber: 'LB-1',
+    components: [
+      { materialId: 'MAT-1', word: 'Working' },
+      { materialId: 'MAT-2', word: 'Added' }
+    ]
+  });
+  assert(!added.ok && added.errors[0].code === 'NEGATIVE_STOCK', 'Added cannot take usable stock below zero');
+  assert(rows(store, 'MATERIALS_TRANSACTION_LOG').length === 3, 'a blocked stock post writes nothing');
+})();
+
+(function schoolRepairAndBorrow() {
+  var store = fixture();
+  putMaster(store, { serialNumber: 'LB-1', assignedSchool: 'ICA', physicalLocation: 'ICA', assignedBusinessPartner: 'OITC (OPTIMUS)' });
+  setMaster(store, 'LB-1', {
+    'Overall Condition': 'Defective',
+    'Current Status': 'Under Repair',
+    'Deployability': 'Already Deployed',
+    'Repair Status': 'Under Repair'
+  });
+  var schoolFix = context.commitLeanbotRepair_(store, {
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'LB-1', outcome: 'succeeded', visitLocation: 'ICA' }]
+  });
+  assert(schoolFix.ok, 'school repair posts');
+  var fixed = master(store, 'LB-1');
+  assert(fixed['Current Physical Location ID'] === 'ICA' && fixed['Assigned School ID'] === 'ICA' && fixed['Assigned Business Partner ID'] === 'OITC (OPTIMUS)', 'school repair leaves location, school, and partner');
+  assert(fixed['Current Status'] === 'Deployed' && fixed['Overall Condition'] === 'Functional', 'school repair sets Deployed and Functional');
+
+  putMaster(store, { serialNumber: 'LB-9', physicalLocation: 'Black Box A' });
+  setMaster(store, 'LB-9', {
+    'Overall Condition': 'Functional',
+    'Deployability': 'Deployable',
+    'Current Status': 'In Storage'
+  });
+  var borrowed = context.commitLeanbotMovements_(store, {
+    movementType: 'Borrowing for events, demonstrations or temporary use',
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'LB-9', newPhysicalLocation: 'ICA' }]
+  });
+  assert(borrowed.ok && master(store, 'LB-9')['Current Status'] === 'Borrowed' && master(store, 'LB-9')['Assigned School ID'] === '', 'borrowing leaves the school empty');
+  var returned = context.commitLeanbotMovements_(store, {
+    movementType: 'Returning borrowed Leanbots',
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'LB-9', newPhysicalLocation: 'James room' }]
+  });
+  assert(returned.ok && master(store, 'LB-9')['Current Status'] === 'In Storage' && master(store, 'LB-9')['Current Physical Location ID'] === 'James room', 'return records the kit back at a DHPC place');
+
+  putMaster(store, { serialNumber: 'LB-OFF', physicalLocation: 'ICA' });
+  setMaster(store, 'LB-OFF', {
+    'Overall Condition': 'Functional',
+    'Deployability': 'Not Deployable',
+    'Current Status': 'In Storage'
+  });
+  var offSite = context.commitLeanbotMovements_(store, {
+    movementType: 'Borrowing for events, demonstrations or temporary use',
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'LB-OFF', newPhysicalLocation: 'Black Box A' }]
+  });
+  assert(!offSite.ok && /DHPC storage place/.test(offSite.errors[0].message), 'borrowing starts from a DHPC place');
+  assert(master(store, 'LB-OFF')['Current Physical Location ID'] === 'ICA' && rows(store, 'LEANBOT_MOVEMENT_LOG').every(function (line) {
+    return line['Serial Number'] !== 'LB-OFF';
+  }), 'a rejected borrow writes nothing');
+})();
+
+(function idsAndLock() {
+  var store = fixture({
+    LEANBOT_MOVEMENT_LOG: [{ 'Transaction ID / Transaction Reference': 'TXN-0004', 'Serial Number': 'OLD' }]
+  });
+  putMaster(store, { serialNumber: 'LB-1', physicalLocation: 'Black Box A' });
+  var posted = context.commitLeanbotMovements_(store, {
+    movementType: 'Receiving new Leanbots',
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'LB-1', newPhysicalLocation: 'Black Box B' }]
+  });
+  assert(posted.transactionReference === 'TXN-0006', 'the next reference follows registration TXN-0005 and the seeded TXN-0004');
+
+  var inactiveUser = context.commitLeanbotMovements_(store, {
+    movementType: 'Pull-out',
+    processedBy: 'Hillard Genovia',
+    lines: [{ serialNumber: 'LB-1', newPhysicalLocation: 'Brown Box A' }]
+  });
+  assert(!inactiveUser.ok && rows(store, 'PENDING_SERIAL_REVIEW').length === 0, 'an inactive name does not post');
+
+  var locked = context.runUnderLeanbotLock_(function () {
+    return { ok: true };
+  }, {
+    tryLock: function () { return { ok: false, release: function () {} }; },
+    store: store
+  });
+  assert(!locked.ok && locked.errors[0].code === 'LOCK_TIMEOUT', 'a missed lock posts nothing');
+
+  var released = false;
+  var held = context.runUnderLeanbotLock_(function (memory) {
+    return context.commitLeanbotRegistration_(memory, {
+      serialNumber: 'LB-LOCK',
+      kitType: 'Standard Kit',
+      version: 'V1',
+      soldOrLeased: 'Leased',
+      physicalLocation: 'Black Box A',
+      processedBy: 'James Balolong'
+    });
+  }, {
+    tryLock: function () { return { ok: true, release: function () { released = true; } }; },
+    store: fixture()
+  });
+  assert(held.ok && released, 'a held lock runs the post and then releases');
+  assert(held.serials[0] === 'LB-LOCK', 'lock path registration returns the serial');
+})();
+
+(function existingInactiveVersionCanMove() {
+  var store = fixture();
+  putMaster(store, { serialNumber: 'LB-OLD', version: 'V1', physicalLocation: 'Black Box A' });
+  setMaster(store, 'LB-OLD', {
+    'Version': 'V2',
+    'Version ID': 'V2',
+    'Overall Condition': 'Functional',
+    'Deployability': 'Deployable',
+    'Current Status': 'In Storage'
+  });
+  var moved = context.commitLeanbotMovements_(store, {
+    movementType: 'Pull-out',
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'LB-OLD', newPhysicalLocation: 'James room' }]
+  });
+  assert(moved.ok, 'a kit on an inactive version can still move');
+})();
+
+if (failed) {
+  console.error(failed + ' failed, ' + passed + ' passed');
+  process.exit(1);
+}
+console.log(passed + ' passed');

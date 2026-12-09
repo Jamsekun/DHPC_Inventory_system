@@ -1,16 +1,19 @@
 # Pages
 
-These pages are not published and are not connected to a spreadsheet.
+`index.html` is a static dashboard for inventory and Leanbot repairs. It is not published and it is not connected to a spreadsheet.
 
-`index.html` has four static forms. `dashboard.html` is the current-inventory summary. `monthly.html` is the one-month report. Both view pages are read-only shells. Every figure says the spreadsheet is not connected. They do not invent counts, and they do not generate or store a monthly snapshot.
+Cards, tables, charts, and the one-line summaries all read `js/data.js`. That file is sample data. The ids start with `SAMPLE-`. They are not serial numbers and they are not the inventory record.
 
-The movement forms are:
+To change what the page shows, edit `js/data.js` only:
 
-- New inventory: Receiving new Leanbots
-- Delivery: Delivery to schools/business partners
-- Pull-out: Pull-out from school/business partner
-- Repairs: Repair/maintenance
+- `inventory` rows: `id`, `name`, `category`, `qty`, `reorder`, `priorQty`
+- A row is Out when `qty` is 0, Low when `qty` is at or below `reorder`, otherwise In stock
+- `priorQty` is last month's quantity. It feeds the Total items and Low stock trend lines
+- `repairs` rows: `unitId`, `issue`, `dateIn`, `dateClosed`, `status`, `technician`, `notes`
+- `status` is `Pending`, `In progress`, `Fixed`, or `Unrepairable`
+- Dates are `YYYY-MM-DD`. Leave `dateClosed` empty while the repair is open
+- `sample: true` treats the latest date in the file as "this month". Set `sample` to `false` when the dates are live
 
-Borrowing, returns, retirement, transfer, and materials stay in the plan and off these screens. Submit is unavailable. The forms do not send anything. GitHub Pages would publish `site/` later from a private repo, and only after you ask.
+Styles live in `css/styles.css`. Page behavior is `js/app.js`. Charts are `js/charts.js` (Chart.js 4.4.6 and Lucide 0.511.0 from the CDN).
 
-The Google Sheet remains the only inventory record. A later message must name the spreadsheet and an Apps Script web app URL before a form can post.
+The movement forms, the summary shell, and the monthly shell were removed in this build after an explicit direction. Nothing on this page posts. The Google Sheet remains the only inventory record. A later message must name the spreadsheet and an Apps Script web app URL before the page can read or write the sheet. GitHub Pages stays off until you ask.

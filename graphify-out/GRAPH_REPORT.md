@@ -1,14 +1,19 @@
 # Graph Report - DHPC_Inventory_System  (2026-12-09)
 
 ## Corpus Check
-- 30 files · ~20,538 words
+- 41 files · ~41,220 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 5 file(s) not represented in the graph (top: (none) 3, .mdc 1, .css 1)
 
 ## Summary
-- 231 nodes · 282 edges · 22 communities (17 shown, 5 thin omitted)
-- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 4 edges (avg confidence: 0.95)
+- 421 nodes · 712 edges · 36 communities (30 shown, 6 thin omitted)
+- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 8 edges (avg confidence: 0.91)
 - Token cost: 0 input · 0 output
+
+## Graph Freshness
+- Built from commit: `01a20bdc`
+- Run `git rev-parse HEAD` and compare to check if the graph is stale.
+- Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - DHPC Inventory System --- Complete Planning Blueprint
@@ -18,32 +23,45 @@
 - Phases
 - 19. Proposed complete sheet inventory
 - Decision Log
-- 6. Leanbot movements, locations and partners
+- MaterialsPostingRules.gs
 - grill-me
 - Open Questions
 - Phases
 - app.js
-- 3. Leanbot identity and migration
+- LeanbotPostingRules.gs
 - pages-transactions/SKILL.md
 - repo-safety/SKILL.md
 - site/README.md
 - Phases
 - Plan 03 — Materials
-- Leanbot checking workbooks
+- charts.js
+- LeanbotPosting.gs
+- 7. Materials inventory
+- leanbot-posting-rules.test.js
+- 14. Monthly reports
+- 6. Leanbot movements, locations and partners
+- 10. Master-data governance
+- 3. Leanbot identity and migration
+- 4. Leanbot master data
 - 5. Leanbot inspections and checklist configuration
-- README
+- 8. User management and permissions
+- 15. Transaction search and export
+- 9. Corrections and cancellations
+- MaterialsPosting.gs
+- WebApp.gs
+- submit.js
 
 ## God Nodes (most connected - your core abstractions)
 1. `DHPC Inventory System --- Complete Planning Blueprint` - 22 edges
-2. `main()` - 12 edges
-3. `Decision Log` - 10 edges
-4. `grill-me` - 9 edges
-5. `Final Assessment` - 8 edges
-6. `Interview Method` - 7 edges
-7. `7. Materials inventory` - 7 edges
-8. `19. Proposed complete sheet inventory` - 7 edges
-9. `ensureSheetStructure()` - 6 edges
-10. `Phases` - 6 edges
+2. `failPlan_()` - 18 edges
+3. `renderRepairs()` - 14 edges
+4. `movementRecord_()` - 13 edges
+5. `locationError_()` - 13 edges
+6. `renderInventory()` - 13 edges
+7. `main()` - 12 edges
+8. `planMovement_()` - 11 edges
+9. `el()` - 11 edges
+10. `commitLeanbotRegistration_()` - 10 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `sheet-structure` --references--> `ensureSheetStructure()`  [INFERRED]
@@ -52,21 +70,23 @@
   DHPC_Inventory_Knowledge_Base/Delivery Plans/Plan 01 Live sheet foundation.md → apps-script/SheetStructure.gs
 - `Phase B — Run sheet structure — done 2026-12-09` --references--> `ensureSheetStructure()`  [INFERRED]
   DHPC_Inventory_Knowledge_Base/Delivery Plans/Plan 01 Live sheet foundation.md → apps-script/SheetStructure.gs
+- `Later, when you ask` --references--> `ensureSheetStructure()`  [INFERRED]
+  apps-script/README.md → apps-script/SheetStructure.gs
 - `Sheet structure` --references--> `ensureSheetStructure()`  [INFERRED]
   apps-script/README.md → apps-script/SheetStructure.gs
 
 ## Import Cycles
 - None detected.
 
-## Communities (22 total, 5 thin omitted)
+## Communities (36 total, 6 thin omitted)
 
 ### Community 0 - "DHPC Inventory System --- Complete Planning Blueprint"
-Cohesion: 0.05
-Nodes (41): 10.1 Kit Types and Versions, 10.2 Master data access and changes, 10.3 Deletion, deactivation and correction, 10. Master-data governance, 11. Input interfaces and menus, 12. Automated views, 13. Dashboard, 14.1 Contents (+33 more)
+Cohesion: 0.18
+Nodes (11): 11. Input interfaces and menus, 12. Automated views, 13. Dashboard, 16. Backup and recovery, 17. Availability and concurrency, 18. System audit and configuration sheets, 1. Project goals, 20. Development principles and acceptance requirements (+3 more)
 
 ### Community 1 - "Decision Log.md"
-Cohesion: 0.14
-Nodes (12): Backlog, Delivery Plans, Current build, Hub, Plan, build, Before the change, Close (+4 more)
+Cohesion: 0.08
+Nodes (24): Backlog, Delivery Plans, Current build, Hub, Command tag, README, Retrieval path, Facts that bear on a repair transaction (+16 more)
 
 ### Community 2 - "graphify-recall.py"
 Cohesion: 0.17
@@ -74,7 +94,7 @@ Nodes (12): emit(), finish(), first_seed(), log(), main(), parse_graph(), pick_n
 
 ### Community 3 - "SheetStructure.gs"
 Cohesion: 0.10
-Nodes (16): Later, when you ask, Sheet structure, applyFixedTextFormats_(), ensureSheetStructure(), writeHeaderRow_(), sheet-structure, Done when, Goal (+8 more)
+Nodes (17): Later, when you ask, Sheet structure, applyFixedTextFormats_(), ensureSheetStructure(), writeHeaderRow_(), sheet-structure, Done when, Goal (+9 more)
 
 ### Community 4 - "Phases"
 Cohesion: 0.18
@@ -88,25 +108,29 @@ Nodes (7): 19. Proposed complete sheet inventory, Automated views, Input interfa
 Cohesion: 0.20
 Nodes (10): DEC-2026-12-09-001 Workflow and Graphify, DEC-2026-12-09-002 Approved blueprint and the Leanbot serial number, DEC-2026-12-09-003 Static site and the sheet, DEC-2026-12-09-004 Graphify query only, DEC-2026-12-09-005 Five delivery plans, DEC-2026-12-09-006 Named live spreadsheet, DEC-2026-12-09-007 Named Apps Script project, DEC-2026-12-09-008 Office repair returns to the school (+2 more)
 
-### Community 7 - "6. Leanbot movements, locations and partners"
-Cohesion: 0.40
-Nodes (5): 6.1 Supported movement types, 6.2 Movement log, 6.3 Separate location concepts, 6.4 Borrowing, 6. Leanbot movements, locations and partners
+### Community 7 - "MaterialsPostingRules.gs"
+Cohesion: 0.22
+Nodes (15): adjustmentRows_(), fixedBucketForType_(), materialLogRows_(), materialMasterErrors_(), materialMastersById_(), materialQuantity_(), materialRemarks_(), materialRowShell_() (+7 more)
 
 ### Community 8 - "grill-me"
 Cohesion: 0.09
 Nodes (22): 1. Establish the Objective, 1. Verdict, 2. Challenge Assumptions, 2. What You Got Right, 3. Blind Spots, 3. Pressure-Test the Design, 4. Challenge Real-World Scenarios, 4. Recommended Approach (+14 more)
 
 ### Community 9 - "Open Questions"
-Cohesion: 0.40
-Nodes (5): How many numbered delivery plans, How one part cell maps onto Presence, Functionality, and Action, Open Questions, Section 8 authentication is not a login, Where an office repair leaves the Leanbot
+Cohesion: 0.29
+Nodes (7): How many numbered delivery plans, How one part cell maps onto Presence, Functionality, and Action, Leanbot corrections and cancellations, Open Questions, Section 8 authentication is not a login, Where a borrow stores its expected return date, Where an office repair leaves the Leanbot
 
 ### Community 10 - "Phases"
 Cohesion: 0.20
 Nodes (10): Done when, Goal, Out of scope, Phase A — Corrections and cancellations, Phase B — Concurrency and backup, Phase C — Sample acceptance, Phase D — Historical migration (gate), Phase E — Reconcile (+2 more)
 
-### Community 12 - "3. Leanbot identity and migration"
-Cohesion: 0.50
-Nodes (4): 3.1 Primary key, 3.2 Unknown serial numbers, 3.3 Historical migration, 3. Leanbot identity and migration
+### Community 11 - "app.js"
+Cohesion: 0.14
+Nodes (35): bind(), cell(), chartPayload(), countPhrase(), describeCharts(), el(), fillFilters(), formatDate() (+27 more)
+
+### Community 12 - "LeanbotPostingRules.gs"
+Cohesion: 0.13
+Nodes (43): applyStoredMaterialTx_(), assignmentError_(), auditText_(), checklistForKit_(), commitMasterFields_(), deriveLeanbotStanding_(), failPlan_(), findActiveKit_() (+35 more)
 
 ### Community 16 - "Phases"
 Cohesion: 0.22
@@ -116,33 +140,83 @@ Nodes (9): Done when, Goal, Out of scope, Phase A — Automated views, Phase B �
 Cohesion: 0.25
 Nodes (8): Done when, Goal, Out of scope, Phase A — Master and reference, Phase B — Transactions, Phase C — Stock status and views, Phases, Plan 03 — Materials
 
-### Community 19 - "Leanbot checking workbooks"
-Cohesion: 0.50
-Nodes (4): Facts that bear on a repair transaction, Leanbot checking workbooks, Row shape, Where the work happened
+### Community 19 - "charts.js"
+Cohesion: 0.42
+Nodes (8): axis(), canvas(), destroy(), legend(), motion(), palette(), render(), tip()
 
-### Community 20 - "5. Leanbot inspections and checklist configuration"
+### Community 20 - "LeanbotPosting.gs"
+Cohesion: 0.14
+Nodes (34): activeNameMap_(), auditRows_(), beginLeanbotCommit_(), blankMaster_(), buildLeanbotContext_(), commitLeanbotInspection_(), commitLeanbotMovements_(), commitLeanbotRegistration_() (+26 more)
+
+### Community 21 - "7. Materials inventory"
+Cohesion: 0.29
+Nodes (7): 7.1 Scope, 7.2 `MATERIALS_MASTER` fields, 7.3 Material categories, 7.4 Materials transaction log, 7.5 Stock calculations and rules, 7.6 Low-stock logic, 7. Materials inventory
+
+### Community 22 - "leanbot-posting-rules.test.js"
+Cohesion: 0.14
+Nodes (6): assert(), putMaster(), register(), material(), rows(), viewIds()
+
+### Community 23 - "14. Monthly reports"
+Cohesion: 0.40
+Nodes (5): 14.1 Contents, 14.2 Charts, 14.3 Schedule and delivery, 14.4 Suggested report sheets, 14. Monthly reports
+
+### Community 24 - "6. Leanbot movements, locations and partners"
+Cohesion: 0.40
+Nodes (5): 6.1 Supported movement types, 6.2 Movement log, 6.3 Separate location concepts, 6.4 Borrowing, 6. Leanbot movements, locations and partners
+
+### Community 25 - "10. Master-data governance"
+Cohesion: 0.50
+Nodes (4): 10.1 Kit Types and Versions, 10.2 Master data access and changes, 10.3 Deletion, deactivation and correction, 10. Master-data governance
+
+### Community 26 - "3. Leanbot identity and migration"
+Cohesion: 0.50
+Nodes (4): 3.1 Primary key, 3.2 Unknown serial numbers, 3.3 Historical migration, 3. Leanbot identity and migration
+
+### Community 27 - "4. Leanbot master data"
+Cohesion: 0.50
+Nodes (4): 4.1 Proposed `LEANBOT_MASTER` fields, 4.2 Deployability and Current Status are separate fields, 4.3 Overall condition, 4. Leanbot master data
+
+### Community 29 - "5. Leanbot inspections and checklist configuration"
 Cohesion: 0.50
 Nodes (4): 5.1 Checklist configuration, 5.2 Component-level inspection fields, 5.3 Inspection history, 5. Leanbot inspections and checklist configuration
 
-### Community 21 - "README"
+### Community 30 - "8. User management and permissions"
+Cohesion: 0.50
+Nodes (4): 8.1 User IDs, 8.2 User attribution and authentication, 8.3 Permissions selected, 8. User management and permissions
+
+### Community 31 - "15. Transaction search and export"
 Cohesion: 0.67
-Nodes (3): Command tag, README, Retrieval path
+Nodes (3): 15.1 Advanced search, 15.2 Export decisions, 15. Transaction search and export
+
+### Community 32 - "9. Corrections and cancellations"
+Cohesion: 0.67
+Nodes (3): 9.1 Corrections, 9.2 Cancellations, 9. Corrections and cancellations
+
+### Community 33 - "MaterialsPosting.gs"
+Cohesion: 0.60
+Nodes (5): commitMaterialsTransactions_(), findMaterialRow_(), postMaterialsTransactions(), refreshMaterialsCalculated_(), refreshMaterialsStock()
+
+### Community 34 - "WebApp.gs"
+Cohesion: 0.60
+Nodes (5): doGet(), doPost(), handleWebAppPostRaw_(), jsonOutput_(), routeWebAppPost_()
 
 ## Knowledge Gaps
-- **5 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **6 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `DHPC Inventory System --- Complete Planning Blueprint` connect `DHPC Inventory System --- Complete Planning Blueprint` to `Decision Log.md`, `19. Proposed complete sheet inventory`, `6. Leanbot movements, locations and partners`, `3. Leanbot identity and migration`, `5. Leanbot inspections and checklist configuration`?**
-  _High betweenness centrality (0.321) - this node is a cross-community bridge._
-- **Should `DHPC Inventory System --- Complete Planning Blueprint` be split into smaller, more focused modules?**
-  _Cohesion score 0.04878048780487805 - nodes in this community are weakly interconnected._
-- **Why does `Plan 02 — Leanbot operations` connect `Phases` to `Decision Log.md`?**
-  _High betweenness centrality (0.063) - this node is a cross-community bridge._
+- **Why does `DHPC Inventory System --- Complete Planning Blueprint` connect `DHPC Inventory System --- Complete Planning Blueprint` to `9. Corrections and cancellations`, `Decision Log.md`, `19. Proposed complete sheet inventory`, `7. Materials inventory`, `14. Monthly reports`, `6. Leanbot movements, locations and partners`, `10. Master-data governance`, `3. Leanbot identity and migration`, `4. Leanbot master data`, `5. Leanbot inspections and checklist configuration`, `8. User management and permissions`, `15. Transaction search and export`?**
+  _High betweenness centrality (0.102) - this node is a cross-community bridge._
 - **Should `Decision Log.md` be split into smaller, more focused modules?**
-  _Cohesion score 0.13763440860215054 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.08350951374207188 - nodes in this community are weakly interconnected._
+- **Why does `Plan 02 — Leanbot operations` connect `Phases` to `Decision Log.md`?**
+  _High betweenness centrality (0.020) - this node is a cross-community bridge._
 - **Should `SheetStructure.gs` be split into smaller, more focused modules?**
-  _Cohesion score 0.1038961038961039 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.10276679841897234 - nodes in this community are weakly interconnected._
+- **Why does `Plan 01 — Live sheet foundation` connect `SheetStructure.gs` to `Decision Log.md`?**
+  _High betweenness centrality (0.019) - this node is a cross-community bridge._
 - **Should `grill-me` be split into smaller, more focused modules?**
   _Cohesion score 0.08695652173913043 - nodes in this community are weakly interconnected._
+- **Should `app.js` be split into smaller, more focused modules?**
+  _Cohesion score 0.13513513513513514 - nodes in this community are weakly interconnected._

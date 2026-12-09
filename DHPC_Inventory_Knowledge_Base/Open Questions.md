@@ -35,3 +35,19 @@ Stated 2026-12-09 and locked: after a successful office repair, that same transa
 - **decision:** [[Decision Log]] DEC-2026-12-09-009
 
 Stated 2026-12-09 and locked: `Fixed` repairs the part in place and does not change stock. `Replaced` installs a new part, decreases usable stock by 1, and increases damaged stock by 1 because the old part is kept. `Disposed` then decreases damaged stock by 1 when that old part is thrown away. `Added` installs a missing part, decreases usable stock by 1, and leaves damaged stock unchanged. Sections 5.2, 7.5, [[Plan 02 Leanbot operations]], and [[Plan 03 Materials]] say this. Evidence: [[Leanbot checking workbooks]].
+
+## Where a borrow stores its expected return date
+
+- **status:** open
+- **plan section:** 6.4
+- **decision:** none yet
+
+Section 6.4 says an expected return date is optional, and that a supplied date which is overdue flags the borrow. Section 6.2 does not name a column for that date. The movement log therefore has nowhere to keep it, and the posting functions do not accept it. The return movement's transaction date and system timestamp are the actual return. Do not add a column until a decision names the field.
+
+## Leanbot corrections and cancellations
+
+- **status:** open
+- **plan section:** 9
+- **decision:** none yet
+
+[[Plan 02 Leanbot operations]] maps to section 9 on the Leanbot side. The posting source has no correction and no cancellation. Section 9 lets the same person correct or cancel within 24 hours of the system timestamp, and after that only an administrator. Section 8 still does not say how an administrator is proven. Do not post a correction or a cancellation until that is locked.

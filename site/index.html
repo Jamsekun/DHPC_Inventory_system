@@ -2,294 +2,237 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>DHPC Inventory</title>
-  <link rel="stylesheet" href="styles.css">
+  <meta name="theme-color" content="#f6f8fb">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <script>
+    (function () {
+      var saved = localStorage.getItem("dhpc-theme");
+      var theme = saved === "light" || saved === "dark"
+        ? saved
+        : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      document.documentElement.setAttribute("data-theme", theme);
+    })();
+  </script>
 </head>
 <body>
-  <a class="skip" href="#form-receiving">Skip to form</a>
-  <header>
-    <p class="eyebrow">DHPC Inventory</p>
-    <h1>Leanbot movements</h1>
-    <p class="lede">Record one movement. This page does not store it. No spreadsheet is connected.</p>
-    <nav class="site-nav" aria-label="Pages">
-      <a href="index.html" aria-current="page">Movements</a>
-      <a href="dashboard.html">Summary</a>
-      <a href="monthly.html">Monthly report</a>
-    </nav>
+  <a class="skip" href="#overview">Skip to overview</a>
+  <header class="topbar">
+    <button type="button" class="icon-btn menu-btn" id="menu-btn" aria-expanded="false" aria-controls="section-nav" aria-label="Open sections">
+      <i data-lucide="menu"></i>
+    </button>
+    <div class="brand-block">
+      <p class="brand">DHPC Inventory</p>
+      <p class="sample-pill">Sample</p>
+    </div>
+    <label class="search" for="search">
+      <span class="sr-only">Search inventory and repairs</span>
+      <i data-lucide="search" aria-hidden="true"></i>
+      <input id="search" type="search" placeholder="Search items or repairs" autocomplete="off">
+    </label>
+    <button type="button" class="icon-btn" id="theme-btn" aria-label="Switch to dark theme" aria-pressed="false">
+      <i data-lucide="moon"></i>
+    </button>
   </header>
-  <main>
-    <nav class="tabs" aria-label="Movement">
-      <button type="button" data-open="receiving" aria-pressed="true">New inventory</button>
-      <button type="button" data-open="delivery" aria-pressed="false">Delivery</button>
-      <button type="button" data-open="pull-out" aria-pressed="false">Pull-out</button>
-      <button type="button" data-open="repairs" aria-pressed="false">Repairs</button>
+  <div class="backdrop" id="backdrop" hidden></div>
+  <div class="shell">
+    <nav class="section-nav" id="section-nav" aria-label="Sections">
+      <a href="#overview"><i data-lucide="layout-dashboard" aria-hidden="true"></i><span>Overview</span></a>
+      <a href="#inventory"><i data-lucide="package" aria-hidden="true"></i><span>Inventory</span></a>
+      <a href="#repairs"><i data-lucide="wrench" aria-hidden="true"></i><span>Leanbot Repairs</span></a>
+      <a href="#transactions"><i data-lucide="send" aria-hidden="true"></i><span>Post Transaction</span></a>
     </nav>
+    <main>
+      <p class="notice" id="notice" role="note"></p>
 
-    <section class="panel" data-movement="receiving">
-      <h2>New inventory</h2>
-      <form id="form-receiving" data-movement-form action="#" method="post" onsubmit="return false" autocomplete="off" novalidate>
-        <div class="field">
-          <label for="receiving-serial">Serial Number</label>
-          <input id="receiving-serial" name="Serial Number" data-label="Serial Number" type="text" autocomplete="off" spellcheck="false" required>
-          <p class="hint">Text, so a leading zero is kept.</p>
-          <p class="field-note" data-note-for="receiving-serial" role="alert"></p>
+      <section id="overview" aria-labelledby="overview-heading">
+        <div class="section-head">
+          <h2 id="overview-heading">Overview</h2>
         </div>
-        <div class="field">
-          <label for="receiving-type">Transaction Type</label>
-          <input id="receiving-type" name="Transaction Type" data-label="Transaction Type" type="text" value="Receiving new Leanbots" readonly required>
-          <p class="field-note" data-note-for="receiving-type" role="alert"></p>
+        <p class="insight" id="overview-insight"></p>
+        <div class="stats" id="stats"></div>
+        <div class="chart-grid">
+          <figure class="chart-card">
+            <figcaption>Inventory by category</figcaption>
+            <div class="chart-frame">
+              <canvas id="chart-category" role="img" aria-label="Inventory quantity by category"></canvas>
+            </div>
+          </figure>
+          <figure class="chart-card">
+            <figcaption>Repairs opened per month</figcaption>
+            <div class="chart-frame">
+              <canvas id="chart-months" role="img" aria-label="Repairs opened per month"></canvas>
+            </div>
+          </figure>
+          <figure class="chart-card wide">
+            <figcaption>Most common Leanbot faults</figcaption>
+            <div class="chart-frame chart-frame-short">
+              <canvas id="chart-faults" role="img" aria-label="Most common Leanbot faults"></canvas>
+            </div>
+          </figure>
         </div>
-        <div class="field">
-          <label for="receiving-date">Transaction Date</label>
-          <input id="receiving-date" name="Transaction Date" data-label="Transaction Date" type="date" required>
-          <p class="field-note" data-note-for="receiving-date" role="alert"></p>
-        </div>
-        <div class="field">
-          <label for="receiving-previous-location">Previous Location</label>
-          <select id="receiving-previous-location" name="Previous Location" data-label="Previous Location" required>
-            <option value="">No approved locations are loaded</option>
-          </select>
-          <p class="field-note" data-note-for="receiving-previous-location" role="alert"></p>
-        </div>
-        <div class="field">
-          <label for="receiving-new-location">New Location</label>
-          <select id="receiving-new-location" name="New Location" data-label="New Location" required>
-            <option value="">No approved locations are loaded</option>
-          </select>
-          <p class="field-note" data-note-for="receiving-new-location" role="alert"></p>
-        </div>
-        <div class="field">
-          <label for="receiving-previous-custodian">Previous Custodian</label>
-          <input id="receiving-previous-custodian" name="Previous Custodian" data-label="Previous Custodian" type="text" autocomplete="off" required>
-          <p class="field-note" data-note-for="receiving-previous-custodian" role="alert"></p>
-        </div>
-        <div class="field">
-          <label for="receiving-new-custodian">New Custodian</label>
-          <input id="receiving-new-custodian" name="New Custodian" data-label="New Custodian" type="text" autocomplete="off" required>
-          <p class="field-note" data-note-for="receiving-new-custodian" role="alert"></p>
-        </div>
-        <div class="field">
-          <label for="receiving-reference">Reference Document</label>
-          <input id="receiving-reference" name="Reference Document" data-label="Reference Document" type="text" autocomplete="off">
-          <p class="hint">Optional.</p>
-          <p class="field-note" data-note-for="receiving-reference" role="alert"></p>
-        </div>
-        <div class="field">
-          <label for="receiving-processed-by">Processed By</label>
-          <select id="receiving-processed-by" name="Processed By" data-label="Processed By" required>
-            <option value="">No USER_MASTER names are loaded</option>
-          </select>
-          <p class="field-note" data-note-for="receiving-processed-by" role="alert"></p>
-        </div>
-        <div class="field">
-          <label for="receiving-remarks">Remarks</label>
-          <textarea id="receiving-remarks" name="Remarks" data-label="Remarks"></textarea>
-          <p class="field-note" data-note-for="receiving-remarks" role="alert"></p>
-        </div>
-        <button class="submit" type="submit" disabled aria-disabled="true">Submit</button>
-        <p class="connection" role="status">Submit is unavailable. No spreadsheet is connected. This form does not send anything.</p>
-      </form>
-    </section>
+      </section>
 
-    <section class="panel" data-movement="delivery" hidden>
-      <h2>Delivery</h2>
-      <form id="form-delivery" data-movement-form action="#" method="post" onsubmit="return false" autocomplete="off" novalidate>
-        <div class="field">
-          <label for="delivery-serial">Serial Number</label>
-          <input id="delivery-serial" name="Serial Number" data-label="Serial Number" type="text" autocomplete="off" spellcheck="false" required>
-          <p class="hint">Text, so a leading zero is kept.</p>
-          <p class="field-note" data-note-for="delivery-serial" role="alert"></p>
+      <section id="inventory" aria-labelledby="inventory-heading">
+        <div class="section-head">
+          <h2 id="inventory-heading">Inventory</h2>
         </div>
-        <div class="field">
-          <label for="delivery-type">Transaction Type</label>
-          <input id="delivery-type" name="Transaction Type" data-label="Transaction Type" type="text" value="Delivery to schools/business partners" readonly required>
-          <p class="field-note" data-note-for="delivery-type" role="alert"></p>
+        <p class="insight" id="inventory-insight"></p>
+        <div class="toolbar">
+          <div class="field-inline">
+            <label for="category-filter">Category</label>
+            <select id="category-filter">
+              <option value="">All categories</option>
+            </select>
+          </div>
+          <p class="result-count" id="inventory-count" aria-live="polite"></p>
         </div>
-        <div class="field">
-          <label for="delivery-date">Transaction Date</label>
-          <input id="delivery-date" name="Transaction Date" data-label="Transaction Date" type="date" required>
-          <p class="field-note" data-note-for="delivery-date" role="alert"></p>
+        <div class="table-scroll">
+          <div class="data-table inventory-table" id="inventory-table" role="table" aria-labelledby="inventory-heading"></div>
         </div>
-        <div class="field">
-          <label for="delivery-previous-location">Previous Location</label>
-          <select id="delivery-previous-location" name="Previous Location" data-label="Previous Location" required>
-            <option value="">No approved locations are loaded</option>
-          </select>
-          <p class="field-note" data-note-for="delivery-previous-location" role="alert"></p>
-        </div>
-        <div class="field">
-          <label for="delivery-new-location">New Location</label>
-          <select id="delivery-new-location" name="New Location" data-label="New Location" required>
-            <option value="">No approved locations are loaded</option>
-          </select>
-          <p class="field-note" data-note-for="delivery-new-location" role="alert"></p>
-        </div>
-        <div class="field">
-          <label for="delivery-previous-custodian">Previous Custodian</label>
-          <input id="delivery-previous-custodian" name="Previous Custodian" data-label="Previous Custodian" type="text" autocomplete="off" required>
-          <p class="field-note" data-note-for="delivery-previous-custodian" role="alert"></p>
-        </div>
-        <div class="field">
-          <label for="delivery-new-custodian">New Custodian</label>
-          <input id="delivery-new-custodian" name="New Custodian" data-label="New Custodian" type="text" autocomplete="off" required>
-          <p class="field-note" data-note-for="delivery-new-custodian" role="alert"></p>
-        </div>
-        <div class="field">
-          <label for="delivery-reference">Reference Document</label>
-          <input id="delivery-reference" name="Reference Document" data-label="Reference Document" type="text" autocomplete="off">
-          <p class="hint">Optional.</p>
-          <p class="field-note" data-note-for="delivery-reference" role="alert"></p>
-        </div>
-        <div class="field">
-          <label for="delivery-processed-by">Processed By</label>
-          <select id="delivery-processed-by" name="Processed By" data-label="Processed By" required>
-            <option value="">No USER_MASTER names are loaded</option>
-          </select>
-          <p class="field-note" data-note-for="delivery-processed-by" role="alert"></p>
-        </div>
-        <div class="field">
-          <label for="delivery-remarks">Remarks</label>
-          <textarea id="delivery-remarks" name="Remarks" data-label="Remarks"></textarea>
-          <p class="field-note" data-note-for="delivery-remarks" role="alert"></p>
-        </div>
-        <button class="submit" type="submit" disabled aria-disabled="true">Submit</button>
-        <p class="connection" role="status">Submit is unavailable. No spreadsheet is connected. This form does not send anything.</p>
-      </form>
-    </section>
+      </section>
 
-    <section class="panel" data-movement="pull-out" hidden>
-      <h2>Pull-out</h2>
-      <form id="form-pull-out" data-movement-form action="#" method="post" onsubmit="return false" autocomplete="off" novalidate>
-        <div class="field">
-          <label for="pull-out-serial">Serial Number</label>
-          <input id="pull-out-serial" name="Serial Number" data-label="Serial Number" type="text" autocomplete="off" spellcheck="false" required>
-          <p class="hint">Text, so a leading zero is kept.</p>
-          <p class="field-note" data-note-for="pull-out-serial" role="alert"></p>
+      <section id="repairs" aria-labelledby="repairs-heading">
+        <div class="section-head">
+          <h2 id="repairs-heading">Leanbot Repairs</h2>
         </div>
-        <div class="field">
-          <label for="pull-out-type">Transaction Type</label>
-          <input id="pull-out-type" name="Transaction Type" data-label="Transaction Type" type="text" value="Pull-out from school/business partner" readonly required>
-          <p class="field-note" data-note-for="pull-out-type" role="alert"></p>
+        <p class="insight" id="repairs-insight"></p>
+        <div class="toolbar">
+          <div class="field-inline">
+            <label for="status-filter">Status</label>
+            <select id="status-filter">
+              <option value="">All statuses</option>
+            </select>
+          </div>
+          <p class="result-count" id="repairs-count" aria-live="polite"></p>
         </div>
-        <div class="field">
-          <label for="pull-out-date">Transaction Date</label>
-          <input id="pull-out-date" name="Transaction Date" data-label="Transaction Date" type="date" required>
-          <p class="field-note" data-note-for="pull-out-date" role="alert"></p>
+        <div class="table-scroll">
+          <div class="data-table repairs-table" id="repairs-table" role="table" aria-labelledby="repairs-heading"></div>
         </div>
-        <div class="field">
-          <label for="pull-out-previous-location">Previous Location</label>
-          <select id="pull-out-previous-location" name="Previous Location" data-label="Previous Location" required>
-            <option value="">No approved locations are loaded</option>
-          </select>
-          <p class="field-note" data-note-for="pull-out-previous-location" role="alert"></p>
-        </div>
-        <div class="field">
-          <label for="pull-out-new-location">New Location</label>
-          <select id="pull-out-new-location" name="New Location" data-label="New Location" required>
-            <option value="">No approved locations are loaded</option>
-          </select>
-          <p class="field-note" data-note-for="pull-out-new-location" role="alert"></p>
-        </div>
-        <div class="field">
-          <label for="pull-out-previous-custodian">Previous Custodian</label>
-          <input id="pull-out-previous-custodian" name="Previous Custodian" data-label="Previous Custodian" type="text" autocomplete="off" required>
-          <p class="field-note" data-note-for="pull-out-previous-custodian" role="alert"></p>
-        </div>
-        <div class="field">
-          <label for="pull-out-new-custodian">New Custodian</label>
-          <input id="pull-out-new-custodian" name="New Custodian" data-label="New Custodian" type="text" autocomplete="off" required>
-          <p class="field-note" data-note-for="pull-out-new-custodian" role="alert"></p>
-        </div>
-        <div class="field">
-          <label for="pull-out-reference">Reference Document</label>
-          <input id="pull-out-reference" name="Reference Document" data-label="Reference Document" type="text" autocomplete="off">
-          <p class="hint">Optional.</p>
-          <p class="field-note" data-note-for="pull-out-reference" role="alert"></p>
-        </div>
-        <div class="field">
-          <label for="pull-out-processed-by">Processed By</label>
-          <select id="pull-out-processed-by" name="Processed By" data-label="Processed By" required>
-            <option value="">No USER_MASTER names are loaded</option>
-          </select>
-          <p class="field-note" data-note-for="pull-out-processed-by" role="alert"></p>
-        </div>
-        <div class="field">
-          <label for="pull-out-remarks">Remarks</label>
-          <textarea id="pull-out-remarks" name="Remarks" data-label="Remarks"></textarea>
-          <p class="field-note" data-note-for="pull-out-remarks" role="alert"></p>
-        </div>
-        <button class="submit" type="submit" disabled aria-disabled="true">Submit</button>
-        <p class="connection" role="status">Submit is unavailable. No spreadsheet is connected. This form does not send anything.</p>
-      </form>
-    </section>
+      </section>
 
-    <section class="panel" data-movement="repairs" hidden>
-      <h2>Repairs</h2>
-      <form id="form-repairs" data-movement-form action="#" method="post" onsubmit="return false" autocomplete="off" novalidate>
-        <div class="field">
-          <label for="repairs-serial">Serial Number</label>
-          <input id="repairs-serial" name="Serial Number" data-label="Serial Number" type="text" autocomplete="off" spellcheck="false" required>
-          <p class="hint">Text, so a leading zero is kept.</p>
-          <p class="field-note" data-note-for="repairs-serial" role="alert"></p>
+      <section id="transactions" aria-labelledby="transactions-heading">
+        <div class="section-head">
+          <h2 id="transactions-heading">Post Leanbot Transaction</h2>
         </div>
-        <div class="field">
-          <label for="repairs-type">Transaction Type</label>
-          <input id="repairs-type" name="Transaction Type" data-label="Transaction Type" type="text" value="Repair/maintenance" readonly required>
-          <p class="field-note" data-note-for="repairs-type" role="alert"></p>
+        <p class="insight">Posts go directly to the Google Sheet through your Apps Script web app URL. Nothing is stored in GitHub Pages.</p>
+
+        <div class="tx-config">
+          <label class="tx-field">
+            <span>Apps Script Web App URL</span>
+            <input id="tx-webapp-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
+          </label>
+          <label class="tx-field">
+            <span>Processed By (USER_MASTER display name)</span>
+            <input id="tx-processed-by" type="text" placeholder="e.g. James" autocomplete="off">
+          </label>
+          <div class="tx-actions">
+            <button type="button" class="tx-btn tx-btn-secondary" id="tx-ping-btn">Test connection</button>
+          </div>
         </div>
-        <div class="field">
-          <label for="repairs-date">Transaction Date</label>
-          <input id="repairs-date" name="Transaction Date" data-label="Transaction Date" type="date" required>
-          <p class="field-note" data-note-for="repairs-date" role="alert"></p>
+
+        <div class="tx-tabs" role="tablist" aria-label="Transaction forms">
+          <button type="button" class="tx-tab active" role="tab" aria-selected="true" data-tx-tab="register">Register</button>
+          <button type="button" class="tx-tab" role="tab" aria-selected="false" data-tx-tab="move">Movement</button>
+          <button type="button" class="tx-tab" role="tab" aria-selected="false" data-tx-tab="inspect">Inspection</button>
+          <button type="button" class="tx-tab" role="tab" aria-selected="false" data-tx-tab="repair">Repair</button>
         </div>
-        <div class="field">
-          <label for="repairs-previous-location">Previous Location</label>
-          <select id="repairs-previous-location" name="Previous Location" data-label="Previous Location" required>
-            <option value="">No approved locations are loaded</option>
-          </select>
-          <p class="field-note" data-note-for="repairs-previous-location" role="alert"></p>
-        </div>
-        <div class="field">
-          <label for="repairs-new-location">New Location</label>
-          <select id="repairs-new-location" name="New Location" data-label="New Location" required>
-            <option value="">No approved locations are loaded</option>
-          </select>
-          <p class="field-note" data-note-for="repairs-new-location" role="alert"></p>
-        </div>
-        <div class="field">
-          <label for="repairs-previous-custodian">Previous Custodian</label>
-          <input id="repairs-previous-custodian" name="Previous Custodian" data-label="Previous Custodian" type="text" autocomplete="off" required>
-          <p class="field-note" data-note-for="repairs-previous-custodian" role="alert"></p>
-        </div>
-        <div class="field">
-          <label for="repairs-new-custodian">New Custodian</label>
-          <input id="repairs-new-custodian" name="New Custodian" data-label="New Custodian" type="text" autocomplete="off" required>
-          <p class="field-note" data-note-for="repairs-new-custodian" role="alert"></p>
-        </div>
-        <div class="field">
-          <label for="repairs-reference">Reference Document</label>
-          <input id="repairs-reference" name="Reference Document" data-label="Reference Document" type="text" autocomplete="off">
-          <p class="hint">Optional.</p>
-          <p class="field-note" data-note-for="repairs-reference" role="alert"></p>
-        </div>
-        <div class="field">
-          <label for="repairs-processed-by">Processed By</label>
-          <select id="repairs-processed-by" name="Processed By" data-label="Processed By" required>
-            <option value="">No USER_MASTER names are loaded</option>
-          </select>
-          <p class="field-note" data-note-for="repairs-processed-by" role="alert"></p>
-        </div>
-        <div class="field">
-          <label for="repairs-remarks">Remarks</label>
-          <textarea id="repairs-remarks" name="Remarks" data-label="Remarks"></textarea>
-          <p class="field-note" data-note-for="repairs-remarks" role="alert"></p>
-        </div>
-        <button class="submit" type="submit" disabled aria-disabled="true">Submit</button>
-        <p class="connection" role="status">Submit is unavailable. No spreadsheet is connected. This form does not send anything.</p>
-      </form>
-    </section>
-  </main>
-  <script src="app.js"></script>
+
+        <form class="tx-form" id="tx-form-register" data-tx-panel="register">
+          <div class="tx-grid">
+            <label class="tx-field"><span>Serial Number *</span><input name="serialNumber" type="text" required placeholder="Text serial"></label>
+            <label class="tx-field"><span>Kit Type *</span><input name="kitType" type="text" required placeholder="e.g. Leanbot Standard"></label>
+            <label class="tx-field"><span>Version *</span><input name="version" type="text" required placeholder="e.g. V1"></label>
+            <label class="tx-field">
+              <span>Sold or Leased *</span>
+              <select name="soldOrLeased" required>
+                <option value="">Select...</option>
+                <option value="Sold">Sold</option>
+                <option value="Leased">Leased</option>
+              </select>
+            </label>
+            <label class="tx-field"><span>Physical Location</span><input name="physicalLocation" type="text" placeholder="e.g. Black Box A"></label>
+            <label class="tx-field"><span>Assigned School</span><input name="assignedSchool" type="text" placeholder="Optional"></label>
+            <label class="tx-field"><span>Assigned Business Partner</span><input name="assignedBusinessPartner" type="text" placeholder="Optional"></label>
+            <label class="tx-field"><span>Remarks</span><input name="remarks" type="text" placeholder="Optional"></label>
+          </div>
+          <button type="submit" class="tx-btn">Submit registration</button>
+        </form>
+
+        <form class="tx-form" id="tx-form-move" data-tx-panel="move" hidden>
+          <div class="tx-grid">
+            <label class="tx-field">
+              <span>Movement Type *</span>
+              <select name="movementType" required>
+                <option value="Receiving new Leanbots">Receiving new Leanbots</option>
+                <option value="Delivery to schools/business partners">Delivery to schools/business partners</option>
+                <option value="Borrowing for events, demonstrations or temporary use">Borrowing for events, demonstrations or temporary use</option>
+                <option value="Returning borrowed Leanbots">Returning borrowed Leanbots</option>
+                <option value="Pull-out">Pull-out</option>
+                <option value="Repair/maintenance">Repair/maintenance</option>
+                <option value="Repair will not be attempted again">Repair will not be attempted again</option>
+                <option value="Retirement/disposal">Retirement/disposal</option>
+                <option value="Transfer between schools, offices, or storage locations">Transfer between schools, offices, or storage locations</option>
+              </select>
+            </label>
+            <label class="tx-field"><span>Serial Number(s) *</span><input name="serialNumbers" type="text" required placeholder="Comma-separated for bulk"></label>
+            <label class="tx-field"><span>Transaction Date</span><input name="transactionDate" type="date"></label>
+            <label class="tx-field"><span>New Physical Location</span><input name="newPhysicalLocation" type="text" placeholder="Approved location"></label>
+            <label class="tx-field"><span>New Assigned School</span><input name="newAssignedSchool" type="text" placeholder="Optional"></label>
+            <label class="tx-field"><span>New Assigned Business Partner</span><input name="newAssignedBusinessPartner" type="text" placeholder="Optional"></label>
+            <label class="tx-field"><span>Reference Document</span><input name="referenceDocument" type="text" placeholder="Optional"></label>
+            <label class="tx-field"><span>Remarks</span><input name="remarks" type="text" placeholder="Optional"></label>
+            <label class="tx-check"><input name="endBusinessPartner" type="checkbox"><span>End business partner (clears school &amp; partner, moves to DHPC storage)</span></label>
+          </div>
+          <button type="submit" class="tx-btn">Submit movement</button>
+        </form>
+
+        <form class="tx-form" id="tx-form-inspect" data-tx-panel="inspect" hidden>
+          <div class="tx-grid">
+            <label class="tx-field"><span>Serial Number *</span><input name="serialNumber" type="text" required placeholder="Text serial"></label>
+            <label class="tx-field"><span>Inspection Date</span><input name="inspectionDate" type="date"></label>
+            <label class="tx-field"><span>Remarks</span><input name="remarks" type="text" placeholder="Optional"></label>
+            <label class="tx-check"><input name="isDraft" type="checkbox"><span>Save as incomplete draft (does not overwrite completed result)</span></label>
+          </div>
+          <button type="submit" class="tx-btn">Submit inspection</button>
+        </form>
+
+        <form class="tx-form" id="tx-form-repair" data-tx-panel="repair" hidden>
+          <div class="tx-grid">
+            <label class="tx-field"><span>Serial Number *</span><input name="serialNumber" type="text" required placeholder="Text serial"></label>
+            <label class="tx-field">
+              <span>Outcome *</span>
+              <select name="outcome" required>
+                <option value="succeeded">Repaired (Functional)</option>
+                <option value="failed">Failed visit (stays Under Repair / Defective)</option>
+                <option value="stopTrying">Repair will not be attempted again (Sold only)</option>
+                <option value="leasedTakeOut">Take defective serial out (Leased only)</option>
+              </select>
+            </label>
+            <label class="tx-field"><span>Visit Location</span><input name="visitLocation" type="text" placeholder="School or DHPC place"></label>
+            <label class="tx-field"><span>Storage Location (Leased take-out)</span><input name="storageLocation" type="text" placeholder="DHPC storage place"></label>
+            <label class="tx-field"><span>Reference Document</span><input name="referenceDocument" type="text" placeholder="Optional"></label>
+            <label class="tx-field"><span>Remarks</span><input name="remarks" type="text" placeholder="Optional"></label>
+          </div>
+          <button type="submit" class="tx-btn">Submit repair</button>
+        </form>
+
+        <div class="tx-result" id="tx-result" role="status" aria-live="polite" hidden></div>
+      </section>
+
+      <p class="foot">Overview, Inventory, and Repairs tables read sample data from <code>js/data.js</code>. Transactions post to the configured Apps Script web app URL.</p>
+    </main>
+  </div>
+  <noscript><p class="notice">Turn on JavaScript to calculate the sample figures.</p></noscript>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.511.0/dist/umd/lucide.min.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/submit.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 # Plan 01 — Live sheet foundation
 
-**Status:** in progress (catalog headers match revised §4 and §6 as of 2026-12-09; the live sheet still has the Phase B headers until a structure run is asked; Phase D protection list recorded and not applied; Phase C blocked until that run and until seed values are named)  
+**Status:** in progress (Phase C seed written 2026-12-09; Phase D protection list recorded and not applied)  
 **Maps to:** blueprint §21 steps 1–2; sheet inventory §19; field sections cited in `apps-script/SheetStructure.gs`  
 **Target spreadsheet:** `1mebwpx8IJ7H_Fmd746NmN_waftwQDGIlMp4DvNzO6Ro`  
 **URL:** https://docs.google.com/spreadsheets/d/1mebwpx8IJ7H_Fmd746NmN_waftwQDGIlMp4DvNzO6Ro/edit  
@@ -25,22 +25,29 @@ Create or update every tab and named header from the catalog on the named spread
 1. Applied the catalog to the named spreadsheet via Sheets API (same tabs/headers as `ensureSheetStructure`).
 2. Created 37 §19 tabs with headers where the plan lists columns. Did not invent columns.
 3. Leanbot serial and User ID columns set as text. Name-only tabs have no invented headers. Default `Sheet1` left in place.
-4. Those headers are the catalog from before the section 4 and 6 revision. The live sheet still has one assigned partner and a custodian. Do not treat Phase B as matching the revised fields.
+4. Those headers were the catalog from before the section 4 and 6 revision. Phase B live headers later replaced the assigned-partner, organization, and custodian header cells. Do not treat this Phase B pass as matching the revised fields.
 
 ### Phase B catalog revision — done in the repo 2026-12-09
 
 1. `LEANBOT_MASTER` in `apps-script/SheetStructure.gs` now follows section 4.1: Current Physical Location ID, Assigned School ID, Assigned Business Partner ID, and Sold or Leased. Sold or Leased stays a stored field and is not a dropdown.
 2. `LEANBOT_MOVEMENT_LOG` now follows section 6.2: previous and new physical location, assigned school, and assigned business partner.
 3. The section 6.1 movement list now includes Pull-out, Repair will not be attempted again, and Transfer between schools, offices, or storage locations. The section 5.2 action list uses `Fixed` (DEC-2026-12-09-009).
-4. `ensureSheetStructure` was not run. The named spreadsheet, Apps Script project, and `site/` were not changed.
+4. `ensureSheetStructure` was not run in that pass. The named spreadsheet, Apps Script project, and `site/` were not changed in that pass.
 
-### Phase C — Seed reference data
+### Phase B live headers — done 2026-12-09
 
-1. Wait until a later message asks for the structure run that writes these revised headers onto the named spreadsheet. The catalog already has them. The live sheet still has the Phase B headers.
-2. `DROPDOWN_OPTIONS` receives only the closed lists named in sections 4.2, 4.3, 5.2, 6.1, 7.4, and 7.6. It does not copy masters.
-3. `LOCATION_MASTER` is the physical-location dropdown. Values may be a school name or a DHPC place such as Black Box A. `PARTNER_MASTER` holds schools and business partners as separate rows. Sold or Leased is a field on the kit, not a dropdown list.
-4. Seed locations, schools, business partners, kit types, versions, and sample `USER_MASTER` rows only from names the plan or the user has supplied. Do not import historical Leanbots or materials stock.
-5. Section 8 auth stays open; a selected name attributes actions and is not a login.
+1. Wrote the revised catalog headers onto `LEANBOT_MASTER` (`A1:X1`) and `LEANBOT_MOVEMENT_LOG` (`A1:N1`) in workbook `DHPC_Inventory_System` (`1mebwpx8IJ7H_Fmd746NmN_waftwQDGIlMp4DvNzO6Ro`). Rows under those headers were empty.
+2. Serial Number stayed text: column A on `LEANBOT_MASTER`, column B on `LEANBOT_MOVEMENT_LOG`. The header row stayed frozen. Other tabs were left as Phase B created them.
+3. Apps Script was not synced. No rows were seeded. Protections were not applied. `site/` was not changed.
+
+### Phase C — Seed reference data — written 2026-12-09
+
+1. The revised headers are on the named spreadsheet. This pass seeded only names the user supplied, plus the closed lists the plan already names, plus five units chosen in that pass.
+2. `DROPDOWN_OPTIONS` has one column per closed list in sections 4.2, 4.3, 5.2, 6.1, 7.4, and 7.6: Deployability, Current Status, Overall Condition, Presence, Functionality, Action, Movement Type, Material Transaction Type, Stock Bucket, and Stock Status. It does not copy masters. Sold or Leased, material categories, and Active/Inactive are not columns on that tab.
+3. `LOCATION_MASTER` column `Location Name` holds Black Box A, Black Box B, Brown Box A, James room, and each of the 22 school names. Business partners are not locations.
+4. `PARTNER_MASTER` columns are `Partner Name` and `Partner Kind` (`School` or `Business Partner`). The 22 schools and four business partners are separate rows. Kit types are Standard Kit, Advanced kit, and IoT kit. Sample users are USR-0001 James Balolong Admin Active, USR-0002 Juis Astronomo User Active, USR-0003 Miss Bev Admin Active, and USR-0004 Hillard Genovia User Inactive. Created and updated fields were left blank. Units are Boxes, pieces, sets, packs, rolls, meters, and liters. Boxes and pieces were named by the user. The other five were chosen in this pass.
+5. `VERSION_MASTER` columns are `Kit Type` and `Version`. Standard Kit, Advanced kit, and IoT kit each have V1, V2, and V3.
+6. No historical Leanbots or materials stock were imported. Material categories stayed unseeded. Section 8 auth stays open. These headings are not a plan column list. `headersAreComplete` stays false.
 
 ### Phase D — Protection intent — recorded 2026-12-09
 
@@ -72,7 +79,7 @@ Views — calculated outputs. Blueprint §12 lists these protected views and say
 ## Done when
 
 - The named spreadsheet has the §19 tab set the catalog knows how to create.
-- The catalog matches the revised section 4 and 6 fields. The live sheet still has the Phase B headers until a structure run is asked.
+- The named spreadsheet's `LEANBOT_MASTER` and `LEANBOT_MOVEMENT_LOG` headers match the revised section 4 and 6 fields.
 - No live transaction API yet.
 - Hub notes that this spreadsheet is connected and structure was run (after it actually runs).
 

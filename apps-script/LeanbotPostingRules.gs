@@ -1,0 +1,1019 @@
+/**
+ * Pure Leanbot posting rules. No SpreadsheetApp.
+ *
+ * Registration, movement, inspection, and repair all send master changes
+ * through commitMasterFields_. That function is the only place that writes
+ * Deployability and Current Status (section 4.2).
+ *
+ * Serial Number stays text (section 3.1). Sold or Leased is stored only
+ * from an explicit registration value (sections 4.1 and 6.3).
+ */
+
+var LEANBOT_MOVEMENT_TYPES = [
+  'Receiving new Leanbots',
+  'Delivery to schools/business partners',
+  'Borrowing for events, demonstrations or temporary use',
+  'Returning borrowed Leanbots',
+  'Pull-out',
+  'Repair/maintenance',
+  'Repair will not be attempted again',
+  'Retirement/disposal',
+  'Transfer between schools, offices, or storage locations'
+];
+
+var LEANBOT_COMPONENT_WORDS = {
+  'Working': { presence: 'Present', functionality: 'Working', action: 'None' },
+  'Present': { presence: 'Present', functionality: 'Not Tested', action: 'None' },
+  'Missing': { presence: 'Missing', functionality: 'N/A', action: 'None' },
+  'Not Present': { presence: 'Missing', functionality: 'N/A', action: 'None' },
+  'Defective': { presence: 'Present', functionality: 'Defective', action: 'None' },
+  'Not Working': { presence: 'Present', functionality: 'Defective', action: 'None' },
+  'Fixed': { presence: 'Present', functionality: 'Working', action: 'Fixed' },
+  'Replaced': { presence: 'Present', functionality: 'Working', action: 'Replaced' },
+  'Added': { presence: 'Present', functionality: 'Working', action: 'Added' }
+};
+
+var LEANBOT_UNMAPPED_WORDS = ['Fixed/Replaced', 'Fixed/Repair', 'Fixed/Replace'];
+
+var LEANBOT_AUDIT_FIELDS = [
+  'Kit Type',
+  'Version',
+  'Model',
+  'Acquisition Date',
+  'Year Arrived',
+  'Acquisition Reference',
+  'Current Physical Location ID',
+  'Assigned School ID',
+  'Assigned Business Partner ID',
+  'Sold or Leased',
+  'Deployability',
+  'Current Status',
+  'Overall Condition',
+  'Latest Completed Inspection Date',
+  'Latest Inspection ID',
+  'Repair Status',
+  'Remarks'
+];
+
+function leanbotError_(serial, code, message) {
+  return { serialNumber: serial || '', code: code, message: message };
+}
+
+function leanbotTextSerial_(value) {
+  if (typeof value === 'number') {
+    return {
+      ok: false,
+      error: leanbotError_('', 'SERIAL_TEXT', 'Serial Number must be text so leading zeros stay (section 3.1).')
+    };
+  }
+  if (value === null || value === undefined) {
+    return { ok: false, error: leanbotError_('', 'VALIDATION', 'Serial Number is required.') };
+  }
+  var serial = String(value).trim();
+  if (!serial) {
+    return { ok: false, error: leanbotError_('', 'VALIDATION', 'Serial Number is required.') };
+  }
+  return { ok: true, serial: serial };
+}
+
+function serialKey_(value) {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'number' && isFinite(value)) return String(value);
+  return String(value).trim();
+}
+
+function auditText_(value) {
+  if (value instanceof Date) return value.toISOString();
+  if (value === null || value === undefined) return '';
+  return String(value);
+}
+
+function pickPatch_(patch, key, fallback) {
+  if (patch && Object.prototype.hasOwnProperty.call(patch, key)) {
+    var value = patch[key];
+    if (value === null || value === undefined) return '';
+    return value;
+  }
+  return fallback === undefined || fallback === null ? '' : fallback;
+}
+
+function pickBool_(patch, key, fallback) {
+  if (patch && Object.prototype.hasOwnProperty.call(patch, key)) return !!patch[key];
+  return !!fallback;
+}
+
+function hasText_(input, key) {
+  return !!(input && Object.prototype.hasOwnProperty.call(input, key) && String(input[key]).trim() !== '');
+}
+
+function textOf_(input, key) {
+  return hasText_(input, key) ? String(input[key]).trim() : '';
+}
+
+function isInactiveValue_(value) {
+  return String(value || '').trim() === 'Inactive';
+}
+
+function isRequiredMark_(value) {
+  var text = String(value || '').trim().toLowerCase();
+  return text === 'yes' || text === 'required' || text === 'true';
+}
+
+function dhpcPlaceNames_(locationNames, schoolNames) {
+  var schools = schoolNames || [];
+  return (locationNames || []).filter(function (name) {
+    return schools.indexOf(name) === -1;
+  });
+}
+
+function knownName_(map, name) {
+  return !!(name && map && Object.prototype.hasOwnProperty.call(map, name));
+}
+
+function assignmentError_(map, name, label, currentName) {
+  if (!name) return '';
+  if (!knownName_(map, name)) return label + ' "' + name + '" is not on the master list.';
+  if (map[name] === false && name !== currentName) {
+    return label + ' "' + name + '" is inactive and cannot be newly assigned (section 10.3).';
+  }
+  return '';
+}
+
+function formatSequenceId_(prefix, number) {
+  var body = String(number);
+  while (body.length < 4) body = '0' + body;
+  return prefix + '-' + body;
+}
+
+function nextSequenceIds_(values, prefix, count) {
+  var pattern = new RegExp('^' + prefix + '-(\\d+)$');
+  var max = 0;
+  (values || []).forEach(function (value) {
+    var match = pattern.exec(String(value || '').trim());
+    if (match) max = Math.max(max, Number(match[1]));
+  });
+  var ids = [];
+  var n;
+  for (n = 1; n <= count; n++) ids.push(formatSequenceId_(prefix, max + n));
+  return ids;
+}
+
+function deriveLeanbotStanding_(state) {
+  var school = state.assignedSchool || '';
+  var retired = !!state.retired;
+  var borrowed = !!state.borrowed && !retired;
+  var repairOpen = !!state.repairOpen && !!school && !retired;
+  var condition = state.overallCondition || 'Incomplete';
+  if (condition !== 'Functional' && condition !== 'Defective' && condition !== 'Incomplete') {
+    condition = 'Incomplete';
+  }
+  var deployability;
+  var currentStatus;
+  if (retired) {
+    deployability = 'Not Deployable';
+    currentStatus = 'Retired';
+  } else if (school) {
+    // Section 4.2: a school keeps Deployability at Already Deployed, including repair.
+    deployability = 'Already Deployed';
+    currentStatus = repairOpen ? 'Under Repair' : 'Deployed';
+  } else if (borrowed) {
+    deployability = condition === 'Functional' ? 'Deployable' : 'Not Deployable';
+    currentStatus = 'Borrowed';
+  } else if (condition === 'Functional' && state.atDhpcPlace) {
+    deployability = 'Deployable';
+    currentStatus = 'In Storage';
+  } else {
+    // No school and not functional at a DHPC place. A defective kit here is
+    // In Storage, not Under Repair (section 4.2).
+    deployability = 'Not Deployable';
+    currentStatus = 'In Storage';
+  }
+  return {
+    deployability: deployability,
+    currentStatus: currentStatus,
+    overallCondition: condition,
+    repairOpen: currentStatus === 'Under Repair',
+    borrowed: currentStatus === 'Borrowed',
+    retired: currentStatus === 'Retired'
+  };
+}
+
+function masterStateFromRow_(row) {
+  var source = row || {};
+  var status = source['Current Status'] || '';
+  return {
+    serialNumber: serialKey_(source['Serial Number']),
+    kitType: source['Kit Type'] || '',
+    version: source['Version'] || '',
+    model: source['Model'] || '',
+    soldOrLeased: source['Sold or Leased'] || '',
+    physicalLocation: source['Current Physical Location ID'] || '',
+    assignedSchool: source['Assigned School ID'] || '',
+    assignedBusinessPartner: source['Assigned Business Partner ID'] || '',
+    overallCondition: source['Overall Condition'] || 'Incomplete',
+    repairStatus: source['Repair Status'] || '',
+    latestInspectionId: source['Latest Inspection ID'] || '',
+    latestInspectionDate: source['Latest Completed Inspection Date'] || '',
+    remarks: source['Remarks'] || '',
+    repairOpen: status === 'Under Repair',
+    borrowed: status === 'Borrowed',
+    retired: status === 'Retired'
+  };
+}
+
+function commitMasterFields_(currentRow, patch, dhpcPlaces, stamp) {
+  var current = masterStateFromRow_(currentRow);
+  var school = pickPatch_(patch, 'assignedSchool', current.assignedSchool);
+  var partner = pickPatch_(patch, 'assignedBusinessPartner', current.assignedBusinessPartner);
+  var location = pickPatch_(patch, 'physicalLocation', current.physicalLocation);
+  var retired = pickBool_(patch, 'retired', current.retired);
+  var borrowed = pickBool_(patch, 'borrowed', current.borrowed);
+  var repairOpen = pickBool_(patch, 'repairOpen', current.repairOpen);
+  var repairStatus = pickPatch_(patch, 'repairStatus', current.repairStatus);
+  if (retired) {
+    // Section 4.2 and 6.3: retirement clears the school and the business partner.
+    school = '';
+    partner = '';
+    borrowed = false;
+    repairOpen = false;
+  }
+  if (!school) repairOpen = false;
+  if (!school && repairStatus === 'Under Repair') repairStatus = '';
+  var standing = deriveLeanbotStanding_({
+    assignedSchool: school,
+    atDhpcPlace: (dhpcPlaces || []).indexOf(location) !== -1,
+    overallCondition: pickPatch_(patch, 'overallCondition', current.overallCondition || 'Incomplete'),
+    repairOpen: repairOpen,
+    borrowed: borrowed,
+    retired: retired
+  });
+  var createdAt = currentRow && currentRow['Created At'] ? currentRow['Created At'] : '';
+  var createdBy = currentRow && currentRow['Created By'] ? currentRow['Created By'] : '';
+  if (stamp && stamp.isNew) {
+    createdAt = stamp.now;
+    createdBy = stamp.user;
+  }
+  var next = {
+    'Serial Number': pickPatch_(patch, 'serialNumber', current.serialNumber),
+    'Kit Type ID': pickPatch_(patch, 'kitType', current.kitType),
+    'Kit Type': pickPatch_(patch, 'kitType', current.kitType),
+    'Version ID': pickPatch_(patch, 'version', current.version),
+    'Version': pickPatch_(patch, 'version', current.version),
+    'Model': pickPatch_(patch, 'model', current.model),
+    'Acquisition Date': pickPatch_(patch, 'acquisitionDate', currentRow ? currentRow['Acquisition Date'] : ''),
+    'Year Arrived': pickPatch_(patch, 'yearArrived', currentRow ? currentRow['Year Arrived'] : ''),
+    'Acquisition Reference': pickPatch_(patch, 'acquisitionReference', currentRow ? currentRow['Acquisition Reference'] : ''),
+    'Current Physical Location ID': location,
+    'Assigned School ID': school,
+    'Assigned Business Partner ID': partner,
+    'Sold or Leased': pickPatch_(patch, 'soldOrLeased', current.soldOrLeased),
+    'Deployability': standing.deployability,
+    'Current Status': standing.currentStatus,
+    'Overall Condition': standing.overallCondition,
+    'Latest Completed Inspection Date': Object.prototype.hasOwnProperty.call(patch, 'latestInspectionDate')
+      ? patch.latestInspectionDate
+      : (current.latestInspectionDate || ''),
+    'Latest Inspection ID': Object.prototype.hasOwnProperty.call(patch, 'latestInspectionId')
+      ? patch.latestInspectionId
+      : (current.latestInspectionId || ''),
+    'Repair Status': repairStatus,
+    'Remarks': pickPatch_(patch, 'remarks', current.remarks),
+    'Created At': createdAt,
+    'Created By': createdBy,
+    'Updated At': stamp ? stamp.now : '',
+    'Updated By': stamp ? stamp.user : ''
+  };
+  var previous = currentRow || {};
+  var diffs = [];
+  LEANBOT_AUDIT_FIELDS.forEach(function (field) {
+    if (auditText_(previous[field]) !== auditText_(next[field])) {
+      diffs.push({
+        field: field,
+        previous: auditText_(previous[field]),
+        next: auditText_(next[field])
+      });
+    }
+  });
+  return { values: next, diffs: diffs, standing: standing };
+}
+
+function movementRecord_(current, patch, type, overrides) {
+  var extra = overrides || {};
+  var location = Object.prototype.hasOwnProperty.call(patch, 'physicalLocation')
+    ? (patch.physicalLocation || '')
+    : current.physicalLocation;
+  var school = Object.prototype.hasOwnProperty.call(patch, 'assignedSchool')
+    ? (patch.assignedSchool || '')
+    : current.assignedSchool;
+  var partner = Object.prototype.hasOwnProperty.call(patch, 'assignedBusinessPartner')
+    ? (patch.assignedBusinessPartner || '')
+    : current.assignedBusinessPartner;
+  if (patch.retired) {
+    school = '';
+    partner = '';
+  }
+  return {
+    ok: true,
+    patch: patch,
+    movementType: type,
+    writeRepairLog: !!extra.writeRepairLog,
+    logPreviousLocation: extra.logPreviousLocation !== undefined ? extra.logPreviousLocation : (current.physicalLocation || ''),
+    logNewLocation: extra.logNewLocation !== undefined ? extra.logNewLocation : location,
+    logPreviousSchool: current.assignedSchool || '',
+    logNewSchool: school,
+    logPreviousPartner: current.assignedBusinessPartner || '',
+    logNewPartner: partner,
+    remarks: extra.remarks || '',
+    referenceDocument: extra.referenceDocument || ''
+  };
+}
+
+function failPlan_(serial, code, message) {
+  return { ok: false, errors: [leanbotError_(serial, code, message)] };
+}
+
+function locationError_(context, name, currentName) {
+  if (!knownName_(context.locations, name)) {
+    return 'Physical location "' + name + '" is not on LOCATION_MASTER. There is no free-text location (section 6.3).';
+  }
+  return assignmentError_(context.locations, name, 'Physical location', currentName);
+}
+
+function planMovement_(current, input, context) {
+  var type = input.movementType;
+  if (LEANBOT_MOVEMENT_TYPES.indexOf(type) === -1) {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'Movement type is not one of the section 6.1 types.');
+  }
+  if (current.retired) {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'A retired Leanbot stays retired.');
+  }
+  if (input.endBusinessPartner && type !== 'Transfer between schools, offices, or storage locations') {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'Ending the business partner clears the school and sets a DHPC storage place. It is not a pull-out, and it is not retirement (section 6.3).');
+  }
+  if (type === 'Receiving new Leanbots') return planReceiving_(current, input, context);
+  if (type === 'Delivery to schools/business partners') return planDelivery_(current, input, context);
+  if (type === 'Borrowing for events, demonstrations or temporary use') return planBorrow_(current, input, context);
+  if (type === 'Returning borrowed Leanbots') return planReturnBorrow_(current, input, context);
+  if (type === 'Pull-out') return planPullOut_(current, input, context);
+  if (type === 'Repair/maintenance') return planRepairMove_(current, input, context);
+  if (type === 'Repair will not be attempted again') return planStopRepair_(current, input, context);
+  if (type === 'Retirement/disposal') return planRetirement_(current, input, context);
+  return planTransfer_(current, input, context);
+}
+
+function planReceiving_(current, input, context) {
+  if (current.assignedSchool || current.borrowed || current.repairOpen) {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'Receiving new Leanbots is for a kit that is not already assigned, borrowed, or under repair.');
+  }
+  if (hasText_(input, 'newAssignedSchool') || hasText_(input, 'newAssignedBusinessPartner')) {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'Receiving does not assign a school or a business partner.');
+  }
+  var location = textOf_(input, 'newPhysicalLocation');
+  if (!location || context.dhpcPlaces.indexOf(location) === -1) {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'Receiving must set the physical location to a DHPC storage place.');
+  }
+  var locError = locationError_(context, location, current.physicalLocation);
+  if (locError) return failPlan_(current.serialNumber, 'VALIDATION', locError);
+  return movementRecord_(current, { physicalLocation: location }, input.movementType, input);
+}
+
+function planDelivery_(current, input, context) {
+  if (current.borrowed) {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'Borrowed blocks a new deployment. Return the Leanbot first (section 4.2).');
+  }
+  if (current.repairOpen) {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'A Leanbot under repair is not delivered into classes.');
+  }
+  var school = hasText_(input, 'newAssignedSchool') ? textOf_(input, 'newAssignedSchool') : '';
+  var partner = hasText_(input, 'newAssignedBusinessPartner') ? textOf_(input, 'newAssignedBusinessPartner') : '';
+  var location = textOf_(input, 'newPhysicalLocation');
+  if (!school && !partner) {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'Delivery needs a school, a business partner, or both.');
+  }
+  if (!location) return failPlan_(current.serialNumber, 'VALIDATION', 'Delivery needs a physical location.');
+  var locError = locationError_(context, location, current.physicalLocation);
+  if (locError) return failPlan_(current.serialNumber, 'VALIDATION', locError);
+  if (school) {
+    if (!knownName_(context.schools, school)) {
+      return failPlan_(current.serialNumber, 'VALIDATION', 'Assigned school "' + school + '" is not a school on PARTNER_MASTER.');
+    }
+    var schoolError = assignmentError_(context.schools, school, 'Assigned school', current.assignedSchool);
+    if (schoolError) return failPlan_(current.serialNumber, 'VALIDATION', schoolError);
+  }
+  if (partner) {
+    if (!knownName_(context.partners, partner)) {
+      return failPlan_(current.serialNumber, 'VALIDATION', 'Assigned business partner "' + partner + '" is not a business partner on PARTNER_MASTER.');
+    }
+    var partnerError = assignmentError_(context.partners, partner, 'Assigned business partner', current.assignedBusinessPartner);
+    if (partnerError) return failPlan_(current.serialNumber, 'VALIDATION', partnerError);
+  }
+  if (school && current.overallCondition === 'Defective') {
+    return failPlan_(current.serialNumber, 'DEFECTIVE_IN_CLASSES', 'A Defective kit cannot be put into classes (section 4.2).');
+  }
+  var patch = { physicalLocation: location, repairOpen: false, borrowed: false };
+  if (school) patch.assignedSchool = school;
+  if (partner) patch.assignedBusinessPartner = partner;
+  return movementRecord_(current, patch, input.movementType, input);
+}
+
+function planBorrow_(current, input, context) {
+  if (current.assignedSchool) {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'Borrowing keeps the assigned school empty (section 4.2). This kit already has a school.');
+  }
+  if (current.repairOpen || current.borrowed) {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'This Leanbot is already borrowed or under repair.');
+  }
+  if (current.overallCondition !== 'Functional') {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'Only a Functional kit can be borrowed (section 4.2).');
+  }
+  if (context.dhpcPlaces.indexOf(current.physicalLocation) === -1) {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'Borrowing starts from a DHPC storage place (section 4.2).');
+  }
+  var location = textOf_(input, 'newPhysicalLocation');
+  if (!location) return failPlan_(current.serialNumber, 'VALIDATION', 'Borrowing needs the physical location of the temporary use.');
+  var locError = locationError_(context, location, current.physicalLocation);
+  if (locError) return failPlan_(current.serialNumber, 'VALIDATION', locError);
+  if (hasText_(input, 'newAssignedSchool') || hasText_(input, 'newAssignedBusinessPartner')) {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'Borrowing does not assign a school or a business partner.');
+  }
+  return movementRecord_(current, { physicalLocation: location, borrowed: true, repairOpen: false }, input.movementType, input);
+}
+
+function planReturnBorrow_(current, input, context) {
+  if (!current.borrowed) {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'Returning borrowed Leanbots applies only to a kit that is Borrowed.');
+  }
+  var location = textOf_(input, 'newPhysicalLocation');
+  if (!location || context.dhpcPlaces.indexOf(location) === -1) {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'The return must set the physical location to a DHPC storage place.');
+  }
+  var locError = locationError_(context, location, current.physicalLocation);
+  if (locError) return failPlan_(current.serialNumber, 'VALIDATION', locError);
+  return movementRecord_(current, { physicalLocation: location, borrowed: false }, input.movementType, input);
+}
+
+function planPullOut_(current, input, context) {
+  if (hasText_(input, 'newAssignedSchool') || hasText_(input, 'newAssignedBusinessPartner')) {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'Pull-out changes the physical location only (section 6.1).');
+  }
+  var location = textOf_(input, 'newPhysicalLocation');
+  if (!location) return failPlan_(current.serialNumber, 'VALIDATION', 'Pull-out needs the new physical location.');
+  if (location === current.physicalLocation) {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'Pull-out needs a different physical location.');
+  }
+  var locError = locationError_(context, location, current.physicalLocation);
+  if (locError) return failPlan_(current.serialNumber, 'VALIDATION', locError);
+  return movementRecord_(current, { physicalLocation: location }, input.movementType, input);
+}
+
+function planRepairMove_(current, input, context) {
+  if (hasText_(input, 'newAssignedSchool') || hasText_(input, 'newAssignedBusinessPartner')) {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'A repair move does not change the school or the business partner.');
+  }
+  var patch = { repairOpen: true };
+  if (current.assignedSchool) patch.repairStatus = 'Under Repair';
+  if (hasText_(input, 'newPhysicalLocation')) {
+    var location = textOf_(input, 'newPhysicalLocation');
+    var locError = locationError_(context, location, current.physicalLocation);
+    if (locError) return failPlan_(current.serialNumber, 'VALIDATION', locError);
+    if (knownName_(context.schools, location) && location !== current.assignedSchool) {
+      return failPlan_(current.serialNumber, 'DEFECTIVE_IN_CLASSES', 'A repair move cannot put the kit at a different school.');
+    }
+    patch.physicalLocation = location;
+  }
+  var record = movementRecord_(current, patch, input.movementType, input);
+  record.writeRepairLog = true;
+  return record;
+}
+
+function planStopRepair_(current, input, context) {
+  if (current.soldOrLeased !== 'Sold') {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'Repair will not be attempted again is for Sold kits only (section 6.3).');
+  }
+  if (!current.assignedSchool) {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'Repair will not be attempted again leaves the kit assigned to its school.');
+  }
+  if (current.overallCondition !== 'Defective') {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'Repair will not be attempted again is for a Defective Sold kit.');
+  }
+  if (hasText_(input, 'newPhysicalLocation') || hasText_(input, 'newAssignedSchool') || hasText_(input, 'newAssignedBusinessPartner')) {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'That movement leaves the school, the business partner, and the location as they are (section 6.3).');
+  }
+  var record = movementRecord_(current, {
+    repairOpen: false,
+    overallCondition: 'Defective',
+    repairStatus: 'Repair will not be attempted again'
+  }, 'Repair will not be attempted again', input);
+  record.writeRepairLog = true;
+  return record;
+}
+
+function planRetirement_(current, input, context) {
+  if (hasText_(input, 'newPhysicalLocation') && textOf_(input, 'newPhysicalLocation') !== current.physicalLocation) {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'Retirement leaves the physical location as it is (section 6.3).');
+  }
+  if (hasText_(input, 'newAssignedSchool') || hasText_(input, 'newAssignedBusinessPartner')) {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'Retirement clears the school and the business partner. Do not send a new assignment.');
+  }
+  return movementRecord_(current, {
+    retired: true,
+    assignedSchool: '',
+    assignedBusinessPartner: '',
+    repairOpen: false,
+    borrowed: false
+  }, input.movementType, input);
+}
+
+function planTransfer_(current, input, context) {
+  if (current.borrowed || current.repairOpen) {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'Return a borrowed kit, or use Repair/maintenance, before a transfer.');
+  }
+  if (input.endBusinessPartner) {
+    // Section 6.3. The closed section 6.1 list has no separate label, so the
+    // post stays a transfer and the partner columns show the end.
+    if (hasText_(input, 'newAssignedSchool') || hasText_(input, 'newAssignedBusinessPartner')) {
+      return failPlan_(current.serialNumber, 'VALIDATION', 'Ending the business partner clears the school and the partner.');
+    }
+    var storage = textOf_(input, 'newPhysicalLocation');
+    if (!storage || context.dhpcPlaces.indexOf(storage) === -1) {
+      return failPlan_(current.serialNumber, 'VALIDATION', 'Ending the business partner sets the location to a DHPC storage place in that same post (section 6.3).');
+    }
+    var storageError = locationError_(context, storage, current.physicalLocation);
+    if (storageError) return failPlan_(current.serialNumber, 'VALIDATION', storageError);
+    return movementRecord_(current, {
+      physicalLocation: storage,
+      assignedSchool: '',
+      assignedBusinessPartner: '',
+      repairOpen: false,
+      borrowed: false
+    }, input.movementType, input);
+  }
+  if (hasText_(input, 'newAssignedBusinessPartner') && textOf_(input, 'newAssignedBusinessPartner') !== current.assignedBusinessPartner) {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'A transfer may change the school. The business partner stays (section 6.1).');
+  }
+  var patch = {};
+  var changed = false;
+  if (hasText_(input, 'newAssignedSchool') && textOf_(input, 'newAssignedSchool') !== current.assignedSchool) {
+    var school = textOf_(input, 'newAssignedSchool');
+    if (!knownName_(context.schools, school)) {
+      return failPlan_(current.serialNumber, 'VALIDATION', 'Assigned school "' + school + '" is not a school on PARTNER_MASTER.');
+    }
+    var schoolError = assignmentError_(context.schools, school, 'Assigned school', current.assignedSchool);
+    if (schoolError) return failPlan_(current.serialNumber, 'VALIDATION', schoolError);
+    if (current.overallCondition === 'Defective') {
+      return failPlan_(current.serialNumber, 'DEFECTIVE_IN_CLASSES', 'A Defective kit cannot be put into classes (section 4.2).');
+    }
+    patch.assignedSchool = school;
+    changed = true;
+  }
+  if (hasText_(input, 'newPhysicalLocation') && textOf_(input, 'newPhysicalLocation') !== current.physicalLocation) {
+    var location = textOf_(input, 'newPhysicalLocation');
+    var locError = locationError_(context, location, current.physicalLocation);
+    if (locError) return failPlan_(current.serialNumber, 'VALIDATION', locError);
+    patch.physicalLocation = location;
+    changed = true;
+  }
+  if (!changed) {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'A transfer needs a different school or a different physical location.');
+  }
+  return movementRecord_(current, patch, input.movementType, input);
+}
+
+function planRepair_(current, input, context) {
+  var outcome = input.outcome;
+  if (outcome === 'stopTrying') {
+    return planStopRepair_(current, {
+      movementType: 'Repair will not be attempted again',
+      remarks: input.remarks,
+      referenceDocument: input.referenceDocument
+    }, context);
+  }
+  var visit = String(input.visitLocation || '').trim();
+  if (!visit) return failPlan_(current.serialNumber, 'VALIDATION', 'A repair visit needs the place where the work happened.');
+  var visitError = locationError_(context, visit, current.physicalLocation);
+  if (visitError) return failPlan_(current.serialNumber, 'VALIDATION', visitError);
+  var office = context.dhpcPlaces.indexOf(visit) !== -1;
+  var atAssignedSchool = !!(current.assignedSchool && visit === current.assignedSchool);
+  if (outcome === 'succeeded') return planRepairSuccess_(current, input, context, visit, office, atAssignedSchool);
+  if (outcome === 'failed') return planRepairFailed_(current, input, visit, office, atAssignedSchool);
+  if (outcome === 'leasedTakeOut') return planLeasedTakeOut_(current, input, context, visit, office);
+  return failPlan_(current.serialNumber, 'VALIDATION', 'Repair outcome must be succeeded, failed, stopTrying, or leasedTakeOut.');
+}
+
+function planRepairSuccess_(current, input, context, visit, office, atAssignedSchool) {
+  if (atAssignedSchool) {
+    var record = movementRecord_(current, {
+      overallCondition: 'Functional',
+      repairOpen: false,
+      repairStatus: ''
+    }, 'Repair/maintenance', input);
+    record.writeRepairLog = true;
+    return record;
+  }
+  if (!office) {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'A successful repair is either at the assigned school or at a DHPC place (section 4.2).');
+  }
+  if (current.assignedSchool) {
+    if (!knownName_(context.locations, current.assignedSchool)) {
+      return failPlan_(current.serialNumber, 'VALIDATION', 'The assigned school is not a physical location, so the office repair cannot return the kit there.');
+    }
+    // DEC-2026-12-09-008: the same transaction returns the kit and logs both places.
+    var returned = movementRecord_(current, {
+      physicalLocation: current.assignedSchool,
+      overallCondition: 'Functional',
+      repairOpen: false,
+      repairStatus: ''
+    }, 'Repair/maintenance', input);
+    returned.logPreviousLocation = visit;
+    returned.logNewLocation = current.assignedSchool;
+    returned.writeRepairLog = true;
+    return returned;
+  }
+  var stayed = movementRecord_(current, {
+    physicalLocation: visit,
+    overallCondition: 'Functional',
+    repairOpen: false,
+    repairStatus: ''
+  }, 'Repair/maintenance', input);
+  stayed.writeRepairLog = true;
+  return stayed;
+}
+
+function planRepairFailed_(current, input, visit, office, atAssignedSchool) {
+  if (!office && !atAssignedSchool) {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'A failed repair visit stays at the assigned school or at the DHPC place where it happened.');
+  }
+  var record = movementRecord_(current, {
+    physicalLocation: visit,
+    overallCondition: 'Defective',
+    repairOpen: true,
+    repairStatus: current.assignedSchool ? 'Under Repair' : ''
+  }, 'Repair/maintenance', input);
+  record.writeRepairLog = true;
+  return record;
+}
+
+function planLeasedTakeOut_(current, input, context, visit, office) {
+  if (current.soldOrLeased !== 'Leased') {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'Taking a defective serial out is for a Leased kit. A Sold kit uses Repair will not be attempted again (section 6.3).');
+  }
+  if (current.overallCondition !== 'Defective') {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'Only a Defective leased serial is taken out.');
+  }
+  var storage = String(input.storageLocation || '').trim();
+  if (!storage && office) storage = visit;
+  if (!storage || context.dhpcPlaces.indexOf(storage) === -1) {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'Taking the leased serial out sets its location to a DHPC storage place (section 6.3).');
+  }
+  var storageError = locationError_(context, storage, current.physicalLocation);
+  if (storageError) return failPlan_(current.serialNumber, 'VALIDATION', storageError);
+  var record = movementRecord_(current, {
+    physicalLocation: storage,
+    assignedSchool: '',
+    assignedBusinessPartner: '',
+    overallCondition: 'Defective',
+    repairOpen: false,
+    borrowed: false,
+    repairStatus: ''
+  }, 'Repair/maintenance', input);
+  record.writeRepairLog = true;
+  record.replacementSerial = false;
+  return record;
+}
+
+function findActiveKit_(context, kitType, version) {
+  if (!kitType || !knownName_(context.kitTypes, kitType)) {
+    return { ok: false, message: 'Kit type "' + kitType + '" is not on KIT_TYPE_MASTER.' };
+  }
+  if (context.kitTypes[kitType] === false) {
+    return { ok: false, message: 'Kit type "' + kitType + '" is inactive. New registration cannot use it (section 10.1).' };
+  }
+  var match = (context.versions || []).filter(function (row) {
+    return row.kitType === kitType && row.version === version;
+  })[0];
+  if (!match) {
+    return { ok: false, message: 'Version "' + version + '" is not on VERSION_MASTER for that kit type.' };
+  }
+  if (match.active === false) {
+    return { ok: false, message: 'Version "' + version + '" is inactive. New registration cannot use it (section 10.1).' };
+  }
+  return { ok: true };
+}
+
+function planRegistration_(input, context) {
+  var serial = leanbotTextSerial_(input.serialNumber);
+  if (!serial.ok) return { ok: false, errors: [serial.error] };
+  var sold = input.soldOrLeased;
+  if (sold !== 'Sold' && sold !== 'Leased') {
+    return failPlan_(serial.serial, 'VALIDATION', 'Registration must record Sold or Leased on the kit. It is not inferred from the school or the business partner (section 6.3).');
+  }
+  var kit = findActiveKit_(context, String(input.kitType || '').trim(), String(input.version || '').trim());
+  if (!kit.ok) return failPlan_(serial.serial, 'INACTIVE_KIT', kit.message);
+  var location = String(input.physicalLocation || '').trim();
+  var school = String(input.assignedSchool || '').trim();
+  var partner = String(input.assignedBusinessPartner || '').trim();
+  if (location) {
+    var locError = locationError_(context, location, '');
+    if (locError) return failPlan_(serial.serial, 'VALIDATION', locError);
+  }
+  if (school) {
+    if (!knownName_(context.schools, school)) {
+      return failPlan_(serial.serial, 'VALIDATION', 'Assigned school "' + school + '" is not a school on PARTNER_MASTER.');
+    }
+    var schoolError = assignmentError_(context.schools, school, 'Assigned school', '');
+    if (schoolError) return failPlan_(serial.serial, 'VALIDATION', schoolError);
+  }
+  if (partner) {
+    if (!knownName_(context.partners, partner)) {
+      return failPlan_(serial.serial, 'VALIDATION', 'Assigned business partner "' + partner + '" is not a business partner on PARTNER_MASTER.');
+    }
+    var partnerError = assignmentError_(context.partners, partner, 'Assigned business partner', '');
+    if (partnerError) return failPlan_(serial.serial, 'VALIDATION', partnerError);
+  }
+  return {
+    ok: true,
+    serial: serial.serial,
+    patch: {
+      serialNumber: serial.serial,
+      kitType: String(input.kitType).trim(),
+      version: String(input.version).trim(),
+      model: input.model || '',
+      acquisitionDate: input.acquisitionDate || '',
+      yearArrived: input.yearArrived || '',
+      acquisitionReference: input.acquisitionReference || '',
+      remarks: input.remarks || '',
+      soldOrLeased: sold,
+      physicalLocation: location,
+      assignedSchool: school,
+      assignedBusinessPartner: partner,
+      overallCondition: 'Incomplete',
+      repairOpen: false,
+      borrowed: false,
+      retired: false,
+      repairStatus: ''
+    }
+  };
+}
+
+function normalizeComponentLine_(raw) {
+  var source = raw || {};
+  var word = source.word !== undefined ? String(source.word).trim() : '';
+  if (LEANBOT_UNMAPPED_WORDS.indexOf(word) !== -1) {
+    return {
+      ok: false,
+      error: 'A checking cell that only says ' + word + ' does not choose Fixed or Replaced and does not change stock (section 5.2).'
+    };
+  }
+  var presence = source.presence;
+  var functionality = source.functionality;
+  var action = source.action;
+  if (word) {
+    var mapped = LEANBOT_COMPONENT_WORDS[word];
+    if (!mapped) return { ok: false, error: 'Component word "' + word + '" is not a section 5.2 value.' };
+    presence = mapped.presence;
+    functionality = mapped.functionality;
+    action = mapped.action;
+  }
+  presence = presence || '';
+  functionality = functionality || '';
+  action = action || '';
+  if (['Present', 'Missing', 'N/A'].indexOf(presence) === -1) {
+    return { ok: false, error: 'Presence must be Present, Missing, or N/A.' };
+  }
+  if (['Working', 'Defective', 'Not Tested', 'N/A'].indexOf(functionality) === -1) {
+    return { ok: false, error: 'Functionality must be Working, Defective, Not Tested, or N/A.' };
+  }
+  if (['None', 'Fixed', 'Replaced', 'Added', 'Removed'].indexOf(action) === -1) {
+    return { ok: false, error: 'Action must be None, Fixed, Replaced, Added, or Removed.' };
+  }
+  if ((action === 'Fixed' || action === 'Replaced' || action === 'Added') && (presence !== 'Present' || functionality !== 'Working')) {
+    return { ok: false, error: action + ' records the part as Present and Working (section 5.2).' };
+  }
+  if (source.disposed && action !== 'Replaced') {
+    return { ok: false, error: 'Disposed follows Replaced, when the old part is thrown away (section 5.2).' };
+  }
+  var materialId = String(source.materialId || source['Material ID'] || '').trim();
+  if (!materialId) return { ok: false, error: 'Each component line needs its Material ID (section 5.2).' };
+  return {
+    ok: true,
+    line: {
+      materialId: materialId,
+      presence: presence,
+      functionality: functionality,
+      action: action,
+      remarks: source.remarks || '',
+      disposed: !!source.disposed
+    }
+  };
+}
+
+function checklistForKit_(context, kitType, version) {
+  return (context.checklist || []).filter(function (row) {
+    return row.kitType === kitType && row.version === version;
+  });
+}
+
+function inspectionOutcome_(requiredIds, lines) {
+  var byId = {};
+  lines.forEach(function (line) { byId[line.materialId] = line; });
+  var defective = false;
+  var untested = false;
+  requiredIds.forEach(function (id) {
+    var line = byId[id];
+    if (!line) {
+      untested = true;
+      return;
+    }
+    if (line.presence === 'Missing' || line.functionality === 'Defective') {
+      defective = true;
+      return;
+    }
+    if (line.presence === 'N/A' || line.functionality === 'N/A') return;
+    if (line.presence !== 'Present' || line.functionality !== 'Working') untested = true;
+  });
+  if (defective) return 'Defective';
+  if (untested || !requiredIds.length) return 'Incomplete';
+  return 'Functional';
+}
+
+function stockLinesForComponents_(lines) {
+  var stock = [];
+  lines.forEach(function (line) {
+    if (line.action === 'Replaced') {
+      stock.push({ materialId: line.materialId, transactionType: 'Releasing', bucket: 'Usable', quantity: 1, direction: 'decrease', action: 'Replaced' });
+      stock.push({ materialId: line.materialId, transactionType: 'Recording newly damaged stock', bucket: 'Damaged', quantity: 1, direction: 'increase', action: 'Replaced' });
+      if (line.disposed) {
+        stock.push({ materialId: line.materialId, transactionType: 'Damaged stock disposal', bucket: 'Damaged', quantity: 1, direction: 'decrease', action: 'Disposed' });
+      }
+    } else if (line.action === 'Added') {
+      stock.push({ materialId: line.materialId, transactionType: 'Releasing', bucket: 'Usable', quantity: 1, direction: 'decrease', action: 'Added' });
+    }
+  });
+  return stock;
+}
+
+function planComponentSet_(current, input, context) {
+  var rawLines = input.components || [];
+  if (!rawLines.length) return { ok: true, skipped: true };
+  var draft = !!input.draft;
+  var lines = [];
+  var errors = [];
+  var seen = {};
+  rawLines.forEach(function (raw) {
+    var normalized = normalizeComponentLine_(raw);
+    if (!normalized.ok) {
+      errors.push(leanbotError_(current.serialNumber, 'VALIDATION', normalized.error));
+      return;
+    }
+    if (seen[normalized.line.materialId]) {
+      errors.push(leanbotError_(current.serialNumber, 'VALIDATION', 'Material ID ' + normalized.line.materialId + ' is repeated on this inspection.'));
+      return;
+    }
+    seen[normalized.line.materialId] = true;
+    lines.push(normalized.line);
+  });
+  if (errors.length) return { ok: false, errors: errors };
+  var config = checklistForKit_(context, current.kitType, current.version);
+  if (config.length) {
+    var allowed = {};
+    config.forEach(function (row) { allowed[row.materialId] = true; });
+    lines.forEach(function (line) {
+      if (!allowed[line.materialId]) {
+        errors.push(leanbotError_(current.serialNumber, 'VALIDATION', 'Material ID ' + line.materialId + ' is not on the checklist for this kit type and version.'));
+      }
+    });
+  }
+  if (errors.length) return { ok: false, errors: errors };
+  var requiredIds = config.filter(function (row) { return row.required; }).map(function (row) { return row.materialId; });
+  var condition = inspectionOutcome_(requiredIds, lines);
+  if (!draft && !requiredIds.length) {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'KIT_COMPONENT_CONFIG has no required components for this kit type and version, so the inspection cannot be finalized (section 5.1).');
+  }
+  if (!draft && condition === 'Incomplete') {
+    return failPlan_(current.serialNumber, 'INSPECTION_INCOMPLETE', 'This inspection is Incomplete. Save it as a draft. A draft does not overwrite the latest completed inspection (section 5.3).');
+  }
+  var stock = draft ? [] : stockLinesForComponents_(lines);
+  stock.forEach(function (line) {
+    if (!context.materialIds || !context.materialIds[line.materialId]) {
+      errors.push(leanbotError_(current.serialNumber, 'VALIDATION', 'Material ID ' + line.materialId + ' is not on MATERIALS_MASTER.'));
+    }
+  });
+  if (errors.length) return { ok: false, errors: errors };
+  return { ok: true, draft: draft, condition: condition, components: lines, stockLines: stock };
+}
+
+function repairAgreesWithInspection_(outcome, condition) {
+  if (outcome === 'succeeded' && condition !== 'Functional') {
+    return 'A successful repair sets Overall Condition to Functional. The checklist does not.';
+  }
+  if (outcome !== 'succeeded' && condition === 'Functional') {
+    return 'This repair outcome leaves the kit Defective. The checklist says Functional.';
+  }
+  return '';
+}
+
+function foldMaterialBalances_(masterRows, txRows) {
+  var balances = {};
+  (masterRows || []).forEach(function (row) {
+    var id = String(row['Material ID'] || '').trim();
+    if (!id) return;
+    var beginning = Number(row['Beginning Stock']);
+    balances[id] = {
+      usable: isFinite(beginning) ? beginning : 0,
+      damaged: 0,
+      unreadAdjustment: false
+    };
+  });
+  (txRows || []).forEach(function (row) {
+    var id = String(row['Material ID'] || '').trim();
+    if (!id) return;
+    if (!balances[id]) balances[id] = { usable: 0, damaged: 0, unreadAdjustment: false };
+    applyStoredMaterialTx_(balances[id], row, masterRows);
+  });
+  return balances;
+}
+
+function applyStoredMaterialTx_(balance, row, masterRows) {
+  var type = row['Transaction Type'];
+  var bucket = row['Stock Bucket'] || '';
+  var quantity = Number(row['Quantity']);
+  var id = String(row['Material ID'] || '').trim();
+  if (!isFinite(quantity)) {
+    balance.unreadAdjustment = true;
+    return;
+  }
+  if (type === 'Stock adjustments') {
+    if (bucket === 'Usable') balance.usable += quantity;
+    else if (bucket === 'Damaged') balance.damaged += quantity;
+    else balance.unreadAdjustment = true;
+    return;
+  }
+  if (quantity < 0) {
+    balance.unreadAdjustment = true;
+    return;
+  }
+  if (type === 'Opening balances' && bucket === 'Usable') {
+    if (!Number(masterBeginning_(masterRows, id))) balance.usable += quantity;
+    return;
+  }
+  if (type === 'Opening balances' && bucket === 'Damaged') {
+    balance.damaged += quantity;
+    return;
+  }
+  if ((type === 'Receiving' || type === 'Good-condition returns') && (bucket === 'Usable' || bucket === '')) {
+    balance.usable += quantity;
+    return;
+  }
+  if (type === 'Releasing' && bucket === 'Usable') {
+    balance.usable -= quantity;
+    return;
+  }
+  if (type === 'Recording newly damaged stock' && bucket === 'Usable') {
+    balance.usable -= quantity;
+    return;
+  }
+  if ((type === 'Damaged returns' || type === 'Recording newly damaged stock') && (bucket === 'Damaged' || bucket === '')) {
+    balance.damaged += quantity;
+    return;
+  }
+  if (type === 'Damaged stock disposal' && bucket === 'Damaged') {
+    balance.damaged -= quantity;
+    return;
+  }
+  balance.unreadAdjustment = true;
+}
+
+function masterBeginning_(masterRows, id) {
+  var found = (masterRows || []).filter(function (row) {
+    return String(row['Material ID'] || '').trim() === id;
+  })[0];
+  return found ? found['Beginning Stock'] : 0;
+}
+
+function stockCoverErrors_(balances, lines) {
+  var running = {};
+  Object.keys(balances || {}).forEach(function (id) {
+    running[id] = { usable: balances[id].usable, damaged: balances[id].damaged };
+  });
+  var blocked = [];
+  lines.forEach(function (line) {
+    if (balances[line.materialId] && balances[line.materialId].unreadAdjustment) {
+      blocked.push(line.materialId);
+    }
+    if (!running[line.materialId]) running[line.materialId] = { usable: 0, damaged: 0 };
+    var slot = running[line.materialId];
+    if (line.bucket === 'Usable' && line.direction === 'decrease') slot.usable -= line.quantity;
+    if (line.bucket === 'Damaged' && line.direction === 'increase') slot.damaged += line.quantity;
+    if (line.bucket === 'Damaged' && line.direction === 'decrease') slot.damaged -= line.quantity;
+  });
+  var errors = [];
+  blocked.filter(function (id, index, list) { return list.indexOf(id) === index; }).forEach(function (id) {
+    errors.push(leanbotError_('', 'NEGATIVE_STOCK', 'Material ' + id + ' has a stock adjustment this posting path does not interpret, so the balance cannot be rechecked (section 7.5).'));
+  });
+  Object.keys(running).forEach(function (id) {
+    if (running[id].usable < 0 || running[id].damaged < 0) {
+      errors.push(leanbotError_('', 'NEGATIVE_STOCK', 'Material ' + id + ' would go below zero. Usable stock cannot go below zero (section 5.2).'));
+    }
+  });
+  return errors;
+}

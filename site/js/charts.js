@@ -1,0 +1,167 @@
+/* Chart.js 4.4.6 (pinned CDN). Three charts, redrawn when the theme changes. */
+(function () {
+  var charts = [];
+  var FONT = "Inter, Segoe UI, sans-serif";
+
+  function palette(theme) {
+    var dark = theme === "dark";
+    return {
+      slices: dark ? ["#93c5fd", "#60a5fa", "#3b82f6"] : ["#1d4ed8", "#3b82f6", "#93c5fd"],
+      bar: dark ? "#60a5fa" : "#2563eb",
+      ink: dark ? "#e2e8f0" : "#334155",
+      muted: dark ? "#94a3b8" : "#64748b",
+      card: dark ? "#1e293b" : "#ffffff",
+      tip: dark ? "#0f172a" : "#ffffff"
+    };
+  }
+
+  function legend(colors) {
+    return {
+      position: "bottom",
+      labels: {
+        color: colors.ink,
+        boxWidth: 8,
+        boxHeight: 8,
+        usePointStyle: true,
+        pointStyle: "circle",
+        padding: 16,
+        font: { family: FONT, size: 12 }
+      }
+    };
+  }
+
+  function tip(colors) {
+    return {
+      backgroundColor: colors.tip,
+      titleColor: colors.ink,
+      bodyColor: colors.ink,
+      borderColor: colors.muted,
+      borderWidth: 1,
+      padding: 10,
+      boxPadding: 4
+    };
+  }
+
+  function axis(colors) {
+    return {
+      beginAtZero: true,
+      grid: { display: false },
+      border: { display: false },
+      ticks: {
+        color: colors.muted,
+        precision: 0,
+        font: { family: FONT, size: 12 }
+      }
+    };
+  }
+
+  function motion() {
+    var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    return reduce ? false : { duration: 400 };
+  }
+
+  function destroy() {
+    charts.forEach(function (chart) { chart.destroy(); });
+    charts = [];
+  }
+
+  function canvas(id) {
+    return document.getElementById(id);
+  }
+
+  function render(payload, theme) {
+    destroy();
+    if (typeof Chart === "undefined") {
+      return false;
+    }
+    var colors = palette(theme);
+    var category = canvas("chart-category");
+    var months = canvas("chart-months");
+    var faults = canvas("chart-faults");
+
+    if (category) {
+      charts.push(new Chart(category, {
+        type: "doughnut",
+        data: {
+          labels: payload.categories.labels,
+          datasets: [{
+            label: "On hand",
+            data: payload.categories.values,
+            backgroundColor: payload.categories.values.map(function (_, index) {
+              return colors.slices[index % colors.slices.length];
+            }),
+            borderColor: colors.card,
+            borderWidth: 2,
+            hoverOffset: 4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "68%",
+          animation: motion(),
+          plugins: { legend: legend(colors), tooltip: tip(colors) }
+        }
+      }));
+    }
+
+    if (months) {
+      charts.push(new Chart(months, {
+        type: "bar",
+        data: {
+          labels: payload.months.labels,
+          datasets: [{
+            label: "Opened",
+            data: payload.months.values,
+            backgroundColor: colors.bar,
+            borderRadius: 6,
+            borderSkipped: false,
+            maxBarThickness: 32
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: motion(),
+          plugins: { legend: legend(colors), tooltip: tip(colors) },
+          scales: { x: axis(colors), y: axis(colors) }
+        }
+      }));
+    }
+
+    if (faults) {
+      charts.push(new Chart(faults, {
+        type: "bar",
+        data: {
+          labels: payload.faults.labels,
+          datasets: [{
+            label: "Cases",
+            data: payload.faults.values,
+            backgroundColor: colors.bar,
+            borderRadius: 6,
+            borderSkipped: false,
+            maxBarThickness: 18
+          }]
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: motion(),
+          plugins: { legend: legend(colors), tooltip: tip(colors) },
+          scales: {
+            x: axis(colors),
+            y: {
+              grid: { display: false },
+              border: { display: false },
+              ticks: { color: colors.ink, font: { family: FONT, size: 12 } }
+            }
+          }
+        }
+      }));
+    }
+    return true;
+  }
+
+  window.DHPCCharts = { render: render, destroy: destroy };
+})();

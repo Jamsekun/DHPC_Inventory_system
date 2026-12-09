@@ -1,6 +1,6 @@
 # Plan 02 — Leanbot operations
 
-**Status:** planned  
+**Status:** in progress (phases A–D are source in `apps-script/` as of 2026-12-09; not synced or run on the spreadsheet; phase E still blocked)  
 **Maps to:** blueprint §21 steps 3–4; §§3–6, 9 (Leanbot side), 11 (Leanbot inputs), 17 (locks for Leanbot posts)  
 **Target spreadsheet:** `1mebwpx8IJ7H_Fmd746NmN_waftwQDGIlMp4DvNzO6Ro` (DEC-2026-12-09-006)  
 **Depends on:** [[Plan 01 Live sheet foundation]] structure on that spreadsheet  
@@ -29,7 +29,7 @@ Post Leanbot registration, movements, inspections, and repairs into the named sh
 
 ### Phase C — Movements
 
-1. Support all §6.1 movement types on the log, including pull-out (physical location only), transfer (the school may change while the business partner stays), and "Repair will not be attempted again" (Sold kits only). Site forms cover the four already built first.
+1. Support all §6.1 movement types on the log, including pull-out (physical location only), transfer (the school may change while the business partner stays), and "Repair will not be attempted again" (Sold kits only). The posting functions cover those types. The page does not post them.
 2. Bulk movement: one shared transaction reference, one line per serial; all-or-nothing.
 3. A successful post updates physical location, assigned school, and assigned business partner. Do not write a custodian.
 4. A pull-out changes the physical location only. An explicit end of the business partner clears the school and sets the location to a DHPC storage place in that same post. Retirement clears the school and the business partner and leaves the location as it is.

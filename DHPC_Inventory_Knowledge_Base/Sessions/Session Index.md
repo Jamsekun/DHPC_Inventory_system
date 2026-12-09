@@ -13,4 +13,13 @@ Sessions are history. They stay out of the graph on purpose.
 - [[Session 2026-12-09 fixed replaced added stock]] — Fixed, Replaced, Added, and disposal now have stock rules in the plan. Not locked.
 - [[Session 2026-12-09 repair decisions locked]] — Office return and part-action stock rules locked as DEC-2026-12-09-008 and DEC-2026-12-09-009.
 - [[Session 2026-12-09 revised section 4 and 6 catalog]] — Catalog headers match revised sections 4 and 6. Live sheet not updated.
+- [[Session 2026-12-09 revised headers on the sheet]] — Revised section 4 and 6 headers written on the named spreadsheet. Seed values still unnamed.
+- [[Session 2026-12-09 phase c seed]] — Named seed rows written, including versions V1–V3.
+- [[Session 2026-12-09 schools as locations]] — Each school is also a location. Each kit type has V1, V2, and V3.
 - [[Session 2026-12-09 boss view pages]] — Static summary and monthly report shells. Figures stay unconnected.
+- [[Session 2026-12-09 sample dashboard]] — Replaced the static pages with a labeled sample dashboard. Decision log unchanged.
+- [[Session 2026-12-09 review command]] — Added read-only `review` command in `docs/commands/review.md`. Not locked.
+- [[Session 2026-12-09 leanbot posting engine]] — Plan 02 phases A–D as Apps Script source. Not synced, not run on the sheet, not locked.
+- [[Session 2026-12-09 materials posting]] — Plan 03 phases A–C as Apps Script source. Not synced, not run on the sheet, not locked.
+- [[Session 2026-12-09 plan 01 status review]] — Plan 01 Done when matches the repo record. Status still says in progress. Hub unchanged.
+- [[Session 2026-12-09 plan 02 review]] — Plan 02 phases A–D match the repo except borrowing from a non-DHPC place, which now rejects. Expected return date and section 9 stay open.
