@@ -1,0 +1,37 @@
+# Open Questions
+
+Keep the question text after it is answered. Mark it answered, and link the decision row. Do not delete the question.
+
+## Section 8 authentication is not a login
+
+- **status:** open
+- **plan section:** 8
+- **decision:** none yet
+
+A selected name from USER_MASTER attributes the action and is not a login. Privilege escalation must not be self-service. The authentication mechanism is unresolved.
+
+Sheet structure and the static forms may proceed without it. See [[Decision Log]] DEC-2026-12-09-002 and [[Hub]].
+
+## How many numbered delivery plans
+
+- **status:** answered
+- **plan section:** 21
+- **decision:** [[Decision Log]] DEC-2026-12-09-005
+
+Five numbered delivery plans with phases. Files live under `DHPC_Inventory_Knowledge_Base/Delivery Plans/`. The live spreadsheet is locked in DEC-2026-12-09-006.
+
+## Where an office repair leaves the Leanbot
+
+- **status:** answered
+- **plan section:** 6
+- **decision:** [[Decision Log]] DEC-2026-12-09-008
+
+Stated 2026-12-09 and locked: after a successful office repair, that same transaction returns the Leanbot to its assigned school and logs the return. Sections 4.2 and 6.3 and [[Plan 02 Leanbot operations]] say this. Evidence: [[Leanbot checking workbooks]].
+
+## How one part cell maps onto Presence, Functionality, and Action
+
+- **status:** answered
+- **plan section:** 5.2
+- **decision:** [[Decision Log]] DEC-2026-12-09-009
+
+Stated 2026-12-09 and locked: `Fixed` repairs the part in place and does not change stock. `Replaced` installs a new part, decreases usable stock by 1, and increases damaged stock by 1 because the old part is kept. `Disposed` then decreases damaged stock by 1 when that old part is thrown away. `Added` installs a missing part, decreases usable stock by 1, and leaves damaged stock unchanged. Sections 5.2, 7.5, [[Plan 02 Leanbot operations]], and [[Plan 03 Materials]] say this. Evidence: [[Leanbot checking workbooks]].

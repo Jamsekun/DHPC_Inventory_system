@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DHPC Inventory</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#form-receiving">Skip to form</a>
+  <header>
+    <p class="eyebrow">DHPC Inventory</p>
+    <h1>Leanbot movements</h1>
+    <p class="lede">Record one movement. This page does not store it. No spreadsheet is connected.</p>
+    <nav class="site-nav" aria-label="Pages">
+      <a href="index.html" aria-current="page">Movements</a>
+      <a href="dashboard.html">Summary</a>
+      <a href="monthly.html">Monthly report</a>
+    </nav>
+  </header>
+  <main>
+    <nav class="tabs" aria-label="Movement">
+      <button type="button" data-open="receiving" aria-pressed="true">New inventory</button>
+      <button type="button" data-open="delivery" aria-pressed="false">Delivery</button>
+      <button type="button" data-open="pull-out" aria-pressed="false">Pull-out</button>
+      <button type="button" data-open="repairs" aria-pressed="false">Repairs</button>
+    </nav>
+
+    <section class="panel" data-movement="receiving">
+      <h2>New inventory</h2>
+      <form id="form-receiving" data-movement-form action="#" method="post" onsubmit="return false" autocomplete="off" novalidate>
+        <div class="field">
+          <label for="receiving-serial">Serial Number</label>
+          <input id="receiving-serial" name="Serial Number" data-label="Serial Number" type="text" autocomplete="off" spellcheck="false" required>
+          <p class="hint">Text, so a leading zero is kept.</p>
+          <p class="field-note" data-note-for="receiving-serial" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="receiving-type">Transaction Type</label>
+          <input id="receiving-type" name="Transaction Type" data-label="Transaction Type" type="text" value="Receiving new Leanbots" readonly required>
+          <p class="field-note" data-note-for="receiving-type" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="receiving-date">Transaction Date</label>
+          <input id="receiving-date" name="Transaction Date" data-label="Transaction Date" type="date" required>
+          <p class="field-note" data-note-for="receiving-date" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="receiving-previous-location">Previous Location</label>
+          <select id="receiving-previous-location" name="Previous Location" data-label="Previous Location" required>
+            <option value="">No approved locations are loaded</option>
+          </select>
+          <p class="field-note" data-note-for="receiving-previous-location" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="receiving-new-location">New Location</label>
+          <select id="receiving-new-location" name="New Location" data-label="New Location" required>
+            <option value="">No approved locations are loaded</option>
+          </select>
+          <p class="field-note" data-note-for="receiving-new-location" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="receiving-previous-custodian">Previous Custodian</label>
+          <input id="receiving-previous-custodian" name="Previous Custodian" data-label="Previous Custodian" type="text" autocomplete="off" required>
+          <p class="field-note" data-note-for="receiving-previous-custodian" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="receiving-new-custodian">New Custodian</label>
+          <input id="receiving-new-custodian" name="New Custodian" data-label="New Custodian" type="text" autocomplete="off" required>
+          <p class="field-note" data-note-for="receiving-new-custodian" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="receiving-reference">Reference Document</label>
+          <input id="receiving-reference" name="Reference Document" data-label="Reference Document" type="text" autocomplete="off">
+          <p class="hint">Optional.</p>
+          <p class="field-note" data-note-for="receiving-reference" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="receiving-processed-by">Processed By</label>
+          <select id="receiving-processed-by" name="Processed By" data-label="Processed By" required>
+            <option value="">No USER_MASTER names are loaded</option>
+          </select>
+          <p class="field-note" data-note-for="receiving-processed-by" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="receiving-remarks">Remarks</label>
+          <textarea id="receiving-remarks" name="Remarks" data-label="Remarks"></textarea>
+          <p class="field-note" data-note-for="receiving-remarks" role="alert"></p>
+        </div>
+        <button class="submit" type="submit" disabled aria-disabled="true">Submit</button>
+        <p class="connection" role="status">Submit is unavailable. No spreadsheet is connected. This form does not send anything.</p>
+      </form>
+    </section>
+
+    <section class="panel" data-movement="delivery" hidden>
+      <h2>Delivery</h2>
+      <form id="form-delivery" data-movement-form action="#" method="post" onsubmit="return false" autocomplete="off" novalidate>
+        <div class="field">
+          <label for="delivery-serial">Serial Number</label>
+          <input id="delivery-serial" name="Serial Number" data-label="Serial Number" type="text" autocomplete="off" spellcheck="false" required>
+          <p class="hint">Text, so a leading zero is kept.</p>
+          <p class="field-note" data-note-for="delivery-serial" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="delivery-type">Transaction Type</label>
+          <input id="delivery-type" name="Transaction Type" data-label="Transaction Type" type="text" value="Delivery to schools/business partners" readonly required>
+          <p class="field-note" data-note-for="delivery-type" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="delivery-date">Transaction Date</label>
+          <input id="delivery-date" name="Transaction Date" data-label="Transaction Date" type="date" required>
+          <p class="field-note" data-note-for="delivery-date" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="delivery-previous-location">Previous Location</label>
+          <select id="delivery-previous-location" name="Previous Location" data-label="Previous Location" required>
+            <option value="">No approved locations are loaded</option>
+          </select>
+          <p class="field-note" data-note-for="delivery-previous-location" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="delivery-new-location">New Location</label>
+          <select id="delivery-new-location" name="New Location" data-label="New Location" required>
+            <option value="">No approved locations are loaded</option>
+          </select>
+          <p class="field-note" data-note-for="delivery-new-location" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="delivery-previous-custodian">Previous Custodian</label>
+          <input id="delivery-previous-custodian" name="Previous Custodian" data-label="Previous Custodian" type="text" autocomplete="off" required>
+          <p class="field-note" data-note-for="delivery-previous-custodian" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="delivery-new-custodian">New Custodian</label>
+          <input id="delivery-new-custodian" name="New Custodian" data-label="New Custodian" type="text" autocomplete="off" required>
+          <p class="field-note" data-note-for="delivery-new-custodian" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="delivery-reference">Reference Document</label>
+          <input id="delivery-reference" name="Reference Document" data-label="Reference Document" type="text" autocomplete="off">
+          <p class="hint">Optional.</p>
+          <p class="field-note" data-note-for="delivery-reference" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="delivery-processed-by">Processed By</label>
+          <select id="delivery-processed-by" name="Processed By" data-label="Processed By" required>
+            <option value="">No USER_MASTER names are loaded</option>
+          </select>
+          <p class="field-note" data-note-for="delivery-processed-by" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="delivery-remarks">Remarks</label>
+          <textarea id="delivery-remarks" name="Remarks" data-label="Remarks"></textarea>
+          <p class="field-note" data-note-for="delivery-remarks" role="alert"></p>
+        </div>
+        <button class="submit" type="submit" disabled aria-disabled="true">Submit</button>
+        <p class="connection" role="status">Submit is unavailable. No spreadsheet is connected. This form does not send anything.</p>
+      </form>
+    </section>
+
+    <section class="panel" data-movement="pull-out" hidden>
+      <h2>Pull-out</h2>
+      <form id="form-pull-out" data-movement-form action="#" method="post" onsubmit="return false" autocomplete="off" novalidate>
+        <div class="field">
+          <label for="pull-out-serial">Serial Number</label>
+          <input id="pull-out-serial" name="Serial Number" data-label="Serial Number" type="text" autocomplete="off" spellcheck="false" required>
+          <p class="hint">Text, so a leading zero is kept.</p>
+          <p class="field-note" data-note-for="pull-out-serial" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="pull-out-type">Transaction Type</label>
+          <input id="pull-out-type" name="Transaction Type" data-label="Transaction Type" type="text" value="Pull-out from school/business partner" readonly required>
+          <p class="field-note" data-note-for="pull-out-type" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="pull-out-date">Transaction Date</label>
+          <input id="pull-out-date" name="Transaction Date" data-label="Transaction Date" type="date" required>
+          <p class="field-note" data-note-for="pull-out-date" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="pull-out-previous-location">Previous Location</label>
+          <select id="pull-out-previous-location" name="Previous Location" data-label="Previous Location" required>
+            <option value="">No approved locations are loaded</option>
+          </select>
+          <p class="field-note" data-note-for="pull-out-previous-location" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="pull-out-new-location">New Location</label>
+          <select id="pull-out-new-location" name="New Location" data-label="New Location" required>
+            <option value="">No approved locations are loaded</option>
+          </select>
+          <p class="field-note" data-note-for="pull-out-new-location" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="pull-out-previous-custodian">Previous Custodian</label>
+          <input id="pull-out-previous-custodian" name="Previous Custodian" data-label="Previous Custodian" type="text" autocomplete="off" required>
+          <p class="field-note" data-note-for="pull-out-previous-custodian" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="pull-out-new-custodian">New Custodian</label>
+          <input id="pull-out-new-custodian" name="New Custodian" data-label="New Custodian" type="text" autocomplete="off" required>
+          <p class="field-note" data-note-for="pull-out-new-custodian" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="pull-out-reference">Reference Document</label>
+          <input id="pull-out-reference" name="Reference Document" data-label="Reference Document" type="text" autocomplete="off">
+          <p class="hint">Optional.</p>
+          <p class="field-note" data-note-for="pull-out-reference" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="pull-out-processed-by">Processed By</label>
+          <select id="pull-out-processed-by" name="Processed By" data-label="Processed By" required>
+            <option value="">No USER_MASTER names are loaded</option>
+          </select>
+          <p class="field-note" data-note-for="pull-out-processed-by" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="pull-out-remarks">Remarks</label>
+          <textarea id="pull-out-remarks" name="Remarks" data-label="Remarks"></textarea>
+          <p class="field-note" data-note-for="pull-out-remarks" role="alert"></p>
+        </div>
+        <button class="submit" type="submit" disabled aria-disabled="true">Submit</button>
+        <p class="connection" role="status">Submit is unavailable. No spreadsheet is connected. This form does not send anything.</p>
+      </form>
+    </section>
+
+    <section class="panel" data-movement="repairs" hidden>
+      <h2>Repairs</h2>
+      <form id="form-repairs" data-movement-form action="#" method="post" onsubmit="return false" autocomplete="off" novalidate>
+        <div class="field">
+          <label for="repairs-serial">Serial Number</label>
+          <input id="repairs-serial" name="Serial Number" data-label="Serial Number" type="text" autocomplete="off" spellcheck="false" required>
+          <p class="hint">Text, so a leading zero is kept.</p>
+          <p class="field-note" data-note-for="repairs-serial" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="repairs-type">Transaction Type</label>
+          <input id="repairs-type" name="Transaction Type" data-label="Transaction Type" type="text" value="Repair/maintenance" readonly required>
+          <p class="field-note" data-note-for="repairs-type" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="repairs-date">Transaction Date</label>
+          <input id="repairs-date" name="Transaction Date" data-label="Transaction Date" type="date" required>
+          <p class="field-note" data-note-for="repairs-date" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="repairs-previous-location">Previous Location</label>
+          <select id="repairs-previous-location" name="Previous Location" data-label="Previous Location" required>
+            <option value="">No approved locations are loaded</option>
+          </select>
+          <p class="field-note" data-note-for="repairs-previous-location" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="repairs-new-location">New Location</label>
+          <select id="repairs-new-location" name="New Location" data-label="New Location" required>
+            <option value="">No approved locations are loaded</option>
+          </select>
+          <p class="field-note" data-note-for="repairs-new-location" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="repairs-previous-custodian">Previous Custodian</label>
+          <input id="repairs-previous-custodian" name="Previous Custodian" data-label="Previous Custodian" type="text" autocomplete="off" required>
+          <p class="field-note" data-note-for="repairs-previous-custodian" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="repairs-new-custodian">New Custodian</label>
+          <input id="repairs-new-custodian" name="New Custodian" data-label="New Custodian" type="text" autocomplete="off" required>
+          <p class="field-note" data-note-for="repairs-new-custodian" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="repairs-reference">Reference Document</label>
+          <input id="repairs-reference" name="Reference Document" data-label="Reference Document" type="text" autocomplete="off">
+          <p class="hint">Optional.</p>
+          <p class="field-note" data-note-for="repairs-reference" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="repairs-processed-by">Processed By</label>
+          <select id="repairs-processed-by" name="Processed By" data-label="Processed By" required>
+            <option value="">No USER_MASTER names are loaded</option>
+          </select>
+          <p class="field-note" data-note-for="repairs-processed-by" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="repairs-remarks">Remarks</label>
+          <textarea id="repairs-remarks" name="Remarks" data-label="Remarks"></textarea>
+          <p class="field-note" data-note-for="repairs-remarks" role="alert"></p>
+        </div>
+        <button class="submit" type="submit" disabled aria-disabled="true">Submit</button>
+        <p class="connection" role="status">Submit is unavailable. No spreadsheet is connected. This form does not send anything.</p>
+      </form>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

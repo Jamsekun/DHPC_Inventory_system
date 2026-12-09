@@ -1,0 +1,16 @@
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+credentials.json
+*credentials*.json
+*service-account*.json
+*token*.json
+
+docs/NEW Leanbot Inventory.xlsx
+docs/Leanbot_Checking/*.xlsx
+
+graphify-out/.graphify_python
+graphify-out/graph.html

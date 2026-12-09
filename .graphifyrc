@@ -1,0 +1,2 @@
+# Apps Script is JavaScript. graphify update can read .gs with the AST extractor.
+language.gs=javascript

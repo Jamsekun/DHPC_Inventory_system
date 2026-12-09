@@ -1,0 +1,36 @@
+# Real serials and partners may sit in the workbook. Any xlsx stays out.
+*.xlsx
+docs/NEW Leanbot Inventory.xlsx
+
+# Secrets and account keys.
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+credentials.json
+*credentials*.json
+*service-account*.json
+*token*.json
+
+# Session history is excluded from the graph on purpose.
+DHPC_Inventory_Knowledge_Base/Sessions/
+DHPC_Inventory_Knowledge_Base/Sessions/**
+
+# Files whose name ends in Index.md.
+*Index.md
+
+# The generated graph is not part of the corpus.
+graphify-out/
+graphify-out/**
+
+# Negation wins on the last match. A parent gitignore must not drop the
+# knowledge base or the plan. These patterns do not match Sessions/ or Index.md.
+!DHPC_Inventory_Knowledge_Base/
+!DHPC_Inventory_Knowledge_Base/*.md
+!DHPC_Inventory_Knowledge_Base/Lessons/
+!DHPC_Inventory_Knowledge_Base/Lessons/*.md
+!DHPC_Inventory_Knowledge_Base/Source/
+!DHPC_Inventory_Knowledge_Base/Source/*.md
+!docs/DHPC_Inventory_Complete_Plan.md
