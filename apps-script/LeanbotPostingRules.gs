@@ -111,10 +111,6 @@ function textOf_(input, key) {
   return hasText_(input, key) ? String(input[key]).trim() : '';
 }
 
-function isInactiveValue_(value) {
-  return String(value || '').trim() === 'Inactive';
-}
-
 function isRequiredMark_(value) {
   var text = String(value || '').trim().toLowerCase();
   return text === 'yes' || text === 'required' || text === 'true';

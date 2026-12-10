@@ -651,7 +651,16 @@
     });
   }
 
+  function keepBlankOption(id) {
+    var select = document.getElementById(id);
+    if (!select) return;
+    while (select.options.length > 1) select.remove(1);
+  }
+
   function fillFilters() {
+    keepBlankOption("year-filter");
+    keepBlankOption("kit-filter");
+    keepBlankOption("status-filter");
     var years = [];
     var kits = [];
     (data.leanbots || []).forEach(function (unit) {
@@ -922,7 +931,7 @@
     if (!processedBy) {
       return Promise.resolve({
         ok: false,
-        errors: [{ message: "Enter a USER_MASTER display name before the sheet can be updated." }]
+        errors: [{ message: "Select a USER_MASTER display name before the sheet can be updated." }]
       });
     }
     return fetch(url, {
@@ -1087,14 +1096,16 @@
       downloadText(name, csv);
       var notice = document.getElementById("monthly-notice");
       notice.hidden = false;
-      notice.textContent = "Downloaded " + name + ". The counts are the labeled sample on this page. MONTHLY_REPORT was not written.";
+      notice.textContent = data.sample
+        ? "Downloaded " + name + ". The counts are the labeled sample on this page. MONTHLY_REPORT was not written."
+        : "Downloaded " + name + ". The counts are the rows read from the spreadsheet. MONTHLY_REPORT was not written.";
     });
     document.getElementById("theme-btn").addEventListener("click", function () {
       var next = themeName() === "dark" ? "light" : "dark";
       document.documentElement.setAttribute("data-theme", next);
       localStorage.setItem("dhpc-theme", next);
       syncThemeButton();
-      paintCharts(payload);
+      paintCharts(chartPayload(referenceDate()));
     });
     document.getElementById("menu-btn").addEventListener("click", function () {
       var open = document.getElementById("menu-btn").getAttribute("aria-expanded") !== "true";
@@ -1141,18 +1152,41 @@
     spy();
   }
 
+  function paintAll() {
+    var now = referenceDate();
+    var summary = summarize(now);
+    fillFilters();
+    renderInsights(summary);
+    renderStats(summary);
+    renderLeanbots();
+    renderInventory();
+    renderRepairs();
+    renderHistory();
+    renderReport(now);
+    paintCharts(chartPayload(now));
+    var historyInsight = document.getElementById("history-insight");
+    if (historyInsight && !data.sample) {
+      historyInsight.textContent = "Filter by kit type, serial number, and version. The notes are the movement remarks read from the spreadsheet.";
+    }
+  }
+
+  window.DHPC_APPLY_SHEET = function (next) {
+    if (!next || !Array.isArray(next.leanbots)) return;
+    data = next;
+    data.inventory = next.inventory || [];
+    data.repairs = next.repairs || [];
+    data.sample = false;
+    state.leanbotPage = 1;
+    state.stockPage = 1;
+    state.repairPage = 1;
+    state.historyPage = 1;
+    state.historySelected = "";
+    paintAll();
+  };
+
   var now = referenceDate();
-  var summary = summarize(now);
   var payload = chartPayload(now);
-  fillFilters();
-  renderInsights(summary);
-  renderStats(summary);
-  renderLeanbots();
-  renderInventory();
-  renderRepairs();
-  renderHistory();
-  renderReport(now);
+  paintAll();
   syncThemeButton();
-  paintCharts(payload);
   bind(payload);
 })();

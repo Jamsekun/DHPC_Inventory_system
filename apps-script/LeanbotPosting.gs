@@ -571,7 +571,7 @@ function movementInput_(request, line) {
     remarks: line.remarks !== undefined && line.remarks !== null ? line.remarks : (request.remarks || ''),
     referenceDocument: line.referenceDocument || request.referenceDocument || ''
   };
-  ['newPhysicalLocation', 'newAssignedSchool', 'newAssignedBusinessPartner'].forEach(function (key) {
+  ['newPhysicalLocation', 'newAssignedSchool', 'newAssignedBusinessPartner', 'expectedReturnDate'].forEach(function (key) {
     if (Object.prototype.hasOwnProperty.call(line, key) && line[key] !== undefined && String(line[key]).trim() !== '') {
       input[key] = String(line[key]).trim();
     }
@@ -661,6 +661,10 @@ function findLeanbot_(store, serial) {
     if (serialKey_(rows[i].values['Serial Number']) === serial) return rows[i];
   }
   return null;
+}
+
+function isInactiveValue_(value) {
+  return String(value || '').trim() === 'Inactive';
 }
 
 function buildLeanbotContext_(store) {

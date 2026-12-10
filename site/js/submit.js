@@ -35,6 +35,7 @@
     'TGSI (The Gifted Solutions Inc.)'
   ];
   var KIT_TYPES = ['Standard Kit', 'Advanced kit', 'IoT kit'];
+  var USERS = ['James Balolong', 'Juis Astronomo', 'Miss Bev'];
   var VERSIONS = ['V1', 'V2', 'V3'];
   var LOCATIONS = DHPC_PLACES.concat(SCHOOLS);
 
@@ -88,7 +89,10 @@
 
   var TEST_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxboKbDq07NMvgMrvUbQ6DQGgA88X1PRIKVC5N1RDtRI8D1nyE7ua8Z9CVs_IILhb9o7w/exec';
   urlInput.value = localStorage.getItem(URL_KEY) || TEST_WEB_APP_URL;
-  userInput.value = localStorage.getItem(USER_KEY) || '';
+  fillSelect(userInput, USERS);
+  var savedUser = localStorage.getItem(USER_KEY) || '';
+  if (USERS.indexOf(savedUser) !== -1) userInput.value = savedUser;
+  if (window.DHPC_LOAD_SHEET) window.DHPC_LOAD_SHEET(urlInput.value.trim());
 
   urlInput.addEventListener('change', function () {
     localStorage.setItem(URL_KEY, urlInput.value.trim());
@@ -131,10 +135,15 @@
       if (!options.silent) showResult(false, 'Missing Apps Script Web App URL.', 'Paste your /exec URL above before submitting.');
       return Promise.resolve({ ok: false, json: { errors: [{ message: 'Missing Apps Script Web App URL.' }] } });
     }
+    if (/script\.googleusercontent\.com|\/macros\/echo/i.test(url) || !/\/exec\/?$/.test(url.split('?')[0])) {
+      var urlHint = 'Paste the deployment URL that ends with /exec. In Apps Script open Deploy, then Manage deployments, and copy the Web app URL. Do not copy the address bar after Google redirects to script.googleusercontent.com.';
+      if (!options.silent) showResult(false, 'That is not a web app URL.', urlHint);
+      return Promise.resolve({ ok: false, json: { errors: [{ message: urlHint }] } });
+    }
     var processedBy = userInput.value.trim();
     if (action !== 'ping' && !processedBy) {
-      if (!options.silent) showResult(false, 'Missing Processed By.', 'Enter a USER_MASTER display name before submitting.');
-      return Promise.resolve({ ok: false, json: { errors: [{ message: 'Missing Processed By.' }] } });
+      if (!options.silent) showResult(false, 'Missing Processed By.', 'Select a USER_MASTER display name before submitting.');
+      return Promise.resolve({ ok: false, json: { errors: [{ message: 'Select a USER_MASTER display name before submitting.' }] } });
     }
     localStorage.setItem(URL_KEY, url);
     if (processedBy) localStorage.setItem(USER_KEY, processedBy);
@@ -170,6 +179,9 @@
       })
       .catch(function (err) {
         var message = String(err && err.message ? err.message : err);
+        if (/failed to fetch/i.test(message)) {
+          message += '\nThe browser blocked the call. Use the /exec URL from Deploy → Manage deployments, and set Who has access to Anyone.';
+        }
         if (!options.silent) showResult(false, 'Request failed', message);
         return { ok: false, json: { errors: [{ message: message }] } };
       })
@@ -400,7 +412,7 @@
           return;
         }
         if (!userInput.value.trim()) {
-          showBulk(noticeId, false, 'Read the file. Enter your name in Processed By before uploading.');
+          showBulk(noticeId, false, 'Read the file. Select a USER_MASTER display name before uploading.');
           return;
         }
         showBulk(noticeId, true, 'Sending ' + count + ' ' + (count === 1 ? 'row' : 'rows') + '.');

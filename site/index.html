@@ -157,7 +157,7 @@
         <div class="section-head">
           <h2 id="history-heading" class="has-tip" tabindex="0" data-tip="The dated notes for one Leanbot.">Leanbot History</h2>
         </div>
-        <p class="insight">Filter by kit type, serial number, and version. Select a result to see that Leanbot's dated remarks as a timeline. These events are sample notes until a sheet read is connected.</p>
+        <p class="insight" id="history-insight">Filter by kit type, serial number, and version. Select a result to see that Leanbot's dated remarks as a timeline.</p>
         <div class="toolbar">
           <div class="field-inline">
             <label for="history-kit">Kit type</label>
@@ -227,7 +227,9 @@
           </label>
           <label class="tx-field">
             <span>Processed By (USER_MASTER display name)</span>
-            <input id="tx-processed-by" type="text" placeholder="e.g. James" autocomplete="off">
+            <select id="tx-processed-by">
+              <option value="">Select...</option>
+            </select>
           </label>
           <div class="tx-actions">
             <button type="button" class="tx-btn tx-btn-secondary" id="tx-ping-btn">Test connection</button>
@@ -411,7 +413,7 @@
           <li><strong>3. Leanbot Repairs</strong> See which units are waiting, being fixed, already fixed, or cannot be fixed.</li>
           <li><strong>4. Leanbot History</strong> Choose a kit, type a serial, and choose a version. The notes for that one Leanbot show in date order.</li>
           <li><strong>5. Monthly Report</strong> See how many Leanbots are ready this month, then download the CSV. The download does not change the sheet.</li>
-          <li><strong>6. Post Transaction</strong> This is the only place that writes to the sheet. The test web app link is already in the box. Type your name and press Test connection. Your name must match a name on the user list.</li>
+          <li><strong>6. Post Transaction</strong> This is the only place that writes to the sheet. The link in the box must end with /exec. Copy it from Apps Script under Deploy, then Manage deployments. Do not copy the address bar after the page redirects. Choose your name from the user list and press Test connection.</li>
           <li><strong>Register</strong> Adds a new Leanbot. Fill the form for one unit. For many units, download the Excel template, pick from the dropdowns, and upload the file.</li>
           <li><strong>Movement</strong> Records where a Leanbot went. Fill the form, or use the Excel template the same way. Type the date as yyyy-mm-dd.</li>
           <li><strong>Inspection and repair</strong> These go together. Fill the check and the repair, then press submit once. For a whole batch, download the checking Excel file, fill one row per Leanbot, and upload it.</li>
@@ -431,6 +433,7 @@
   <script src="js/sheet-template.js"></script>
   <script src="js/monthly-report.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/sheet-read.js"></script>
   <script src="js/submit.js"></script>
 </body>
 </html>
