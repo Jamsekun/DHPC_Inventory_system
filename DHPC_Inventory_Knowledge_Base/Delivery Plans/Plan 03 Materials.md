@@ -1,6 +1,6 @@
 # Plan 03 — Materials
 
-**Status:** planned  
+**Status:** in progress (phases A–C are source in `apps-script/` as of 2026-12-09; not synced or run on the spreadsheet)  
 **Maps to:** blueprint §21 step 5; §7; materials parts of §§11–12  
 **Target spreadsheet:** `1mebwpx8IJ7H_Fmd746NmN_waftwQDGIlMp4DvNzO6Ro` (DEC-2026-12-09-006)  
 **Depends on:** [[Plan 01 Live sheet foundation]]; posting patterns from [[Plan 02 Leanbot operations]]  

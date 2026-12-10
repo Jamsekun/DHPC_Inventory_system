@@ -17,6 +17,12 @@ Authority sits in [[README]]. The spec is [[Plan]]. Section 8 stays in [[Open Qu
 | DEC-2026-12-09-007 | 2026-12-09 | accepted | none | The Apps Script project for this inventory is https://script.google.com/u/0/home/projects/1cdrSbzKN-ZByKOGjESUstH0U3X_bTX2lsVW3QMOAkNNbO6zb-D_kp5lk/edit (script id 1cdrSbzKN-ZByKOGjESUstH0U3X_bTX2lsVW3QMOAkNNbO6zb-D_kp5lk). Repo apps-script/ sources target that project only. | User named this Apps Script project. | Deploying the script or publishing a web app still waits for an explicit yes. Do not create a second Apps Script project for inventory. |
 | DEC-2026-12-09-008 | 2026-12-09 | accepted | none | A successful office repair returns the Leanbot to its assigned school in the same logged transaction. The school and the business partner stay. The log records the previous physical location and the new location. A failed office visit leaves the Leanbot at the DHPC place. A repair at the assigned school leaves the location as it is. With no assigned school, the location stays at the DHPC place. | User locked the office-return rule written in sections 4.2 and 6.3. | Sold and Leased repair-stop rules stay as written. Section 8 stays open. |
 | DEC-2026-12-09-009 | 2026-12-09 | accepted | none | Fixed leaves usable and damaged stock unchanged. Replaced decreases usable stock by 1 and increases damaged stock by 1, because the old part is kept. Disposed decreases that damaged stock by 1 when the old part is thrown away. Added decreases usable stock by 1 and leaves damaged stock unchanged. A historical Fixed/Replaced cell does not post stock until someone classifies it as Fixed or Replaced. A storeroom unit that becomes damaged still transfers from usable to damaged. | User locked the part-action stock rules written in sections 5.2 and 7.5. | Removed has no stock effect. Quantity per Fixed, Replaced, or Added action is 1. Section 8 stays open. The live spreadsheet and Apps Script were not changed by this lock. |
+| DEC-2026-12-09-010 | 2026-12-09 | accepted | none | The monthly report the page offers is a CSV download. | The page had no monthly report. The user locked a downloadable .csv. | Plan 04 still generates MONTHLY_SNAPSHOT in Apps Script source. That source is not deployed. The page CSV does not write MONTHLY_REPORT. PDF is not added. Section 14.3 in the plan is unchanged. |
+| DEC-2026-12-09-011 | 2026-12-09 | accepted | none | Version is not detected. The registration dropdown offers only V1, V2, and V3, whether or not a kit type is selected. A checking row must say V1, V2, or V3. A blank or other version holds the file. The upload does not change the Version stored on LEANBOT_MASTER. | The Version list was empty until a kit type was chosen. The user locked V1, V2, and V3 only, with no automatic detection. | An inactive version on VERSION_MASTER still blocks a new registration (section 10.1). The serial number stays the text key. |
+| DEC-2026-12-09-012 | 2026-12-09 | accepted | none | Sold or Leased may be Sold, Leased, or N/A. N/A is an explicit value for stock that is not sold and not leased, including stock at the DHPC office. A blank value is still rejected and is not inferred from the school or the partner. | The form offered only Sold and Leased. Office stock had no allowed value. | DEC-2026-12-09-008 stays. A Sold kit still uses "Repair will not be attempted again." A Leased kit still uses the take-out rule. The sheet column stays stored text, not a sheet dropdown. |
+| DEC-2026-12-09-013 | 2026-12-09 | accepted | none | Leanbot Repairs downloads a CSV in the column shape of the ICA checking workbook, then accepts the filled file. One row is one repair. The batch is all-or-nothing. The page lists every serial it updated. Fixed/Replaced holds the file and does not change stock. The template has no Material ID, so the upload does not post stock. A serial missing from LEANBOT_MASTER holds the sheet write and does not append PENDING_SERIAL_REVIEW. | The repair list had no download, upload, or bulk notice. The user locked that workflow. | The one-serial repair form stays. Inspection history is still not exported. The live spreadsheet and the Apps Script project are not updated by this lock. |
+| DEC-2026-12-09-014 | 2026-12-09 | accepted | none | Leanbot History filters by kit type, serial number, and version. Choosing a result shows that unit's dated remarks as a vertical timeline: filled marks for earlier events, an open mark for the latest event, and the date and note beside each mark. | Remarks were dated lines in a sheet cell. The user locked this timeline for the sidebar. | The timeline reads sample events on the page until a sheet read is named. It does not export inspection history. |
+| DEC-2026-12-10-001 | 2026-12-10 | accepted | none | Active stock categories are Components and Materials. Components are Leanbot parts, consumed when a repair uses the part, with no unit of measurement. Materials are office materials, consumed, each with one unit. The locked component names are the checking columns. Section 7.3's six names stay as inactive history. | The user locked these two categories and both lists. | DEC-2026-12-09-013 still says the checking file does not post stock. The live spreadsheet in DEC-2026-12-09-006 was not edited by this lock. Section 8 stays open. |
 
 ## DEC-2026-12-09-001 Workflow and Graphify
 
@@ -107,3 +113,63 @@ Authority sits in [[README]]. The spec is [[Plan]]. Section 8 stays in [[Open Qu
 - **decision:** `Fixed` leaves usable and damaged stock unchanged. `Replaced` decreases usable stock by 1 and increases damaged stock by 1, because the old part is kept. `Disposed` decreases that damaged stock by 1 when the old part is thrown away. `Added` decreases usable stock by 1 and leaves damaged stock unchanged. A historical Fixed/Replaced cell does not post stock until someone classifies it as Fixed or Replaced. A storeroom unit that becomes damaged still transfers from usable to damaged.
 - **why:** The user locked the part-action stock rules written in sections 5.2 and 7.5.
 - **what stays unchanged:** `Removed` has no stock effect. Quantity per Fixed, Replaced, or Added action is 1. Section 8 stays open. The live spreadsheet and Apps Script were not changed by this lock.
+
+## DEC-2026-12-09-010 Monthly report CSV
+
+- **id:** DEC-2026-12-09-010
+- **date:** 2026-12-09
+- **status:** accepted
+- **supersedes:** none
+- **decision:** The monthly report the page offers is a CSV download.
+- **why:** The page had no monthly report. The user locked a downloadable .csv.
+- **what stays unchanged:** Plan 04 still generates `MONTHLY_SNAPSHOT` in Apps Script source. That source is not deployed. The page CSV does not write `MONTHLY_REPORT`. PDF is not added. Section 14.3 in the plan is unchanged.
+
+## DEC-2026-12-09-011 Version is V1, V2, or V3
+
+- **id:** DEC-2026-12-09-011
+- **date:** 2026-12-09
+- **status:** accepted
+- **supersedes:** none
+- **decision:** Version is not detected. The registration dropdown offers only V1, V2, and V3, whether or not a kit type is selected. A checking row must say V1, V2, or V3. A blank or other version holds the file. The upload does not change the Version stored on `LEANBOT_MASTER`.
+- **why:** The Version list was empty until a kit type was chosen. The user locked V1, V2, and V3 only, with no automatic detection.
+- **what stays unchanged:** An inactive version on `VERSION_MASTER` still blocks a new registration (section 10.1). The serial number stays the text key.
+
+## DEC-2026-12-09-012 Sold, Leased, or N/A
+
+- **id:** DEC-2026-12-09-012
+- **date:** 2026-12-09
+- **status:** accepted
+- **supersedes:** none
+- **decision:** Sold or Leased may be Sold, Leased, or N/A. N/A is an explicit value for stock that is not sold and not leased, including stock at the DHPC office. A blank value is still rejected and is not inferred from the school or the partner.
+- **why:** The form offered only Sold and Leased. Office stock had no allowed value.
+- **what stays unchanged:** DEC-2026-12-09-008 stays. A Sold kit still uses "Repair will not be attempted again." A Leased kit still uses the take-out rule. The sheet column stays stored text, not a sheet dropdown.
+
+## DEC-2026-12-09-013 Checking-file repair upload
+
+- **id:** DEC-2026-12-09-013
+- **date:** 2026-12-09
+- **status:** accepted
+- **supersedes:** none
+- **decision:** Leanbot Repairs downloads a CSV in the column shape of the ICA checking workbook, then accepts the filled file. One row is one repair. The batch is all-or-nothing. The page lists every serial it updated. Fixed/Replaced holds the file and does not change stock. The template has no Material ID, so the upload does not post stock. A serial missing from `LEANBOT_MASTER` holds the sheet write and does not append `PENDING_SERIAL_REVIEW`.
+- **why:** The repair list had no download, upload, or bulk notice. The user locked that workflow.
+- **what stays unchanged:** The one-serial repair form stays. Inspection history is still not exported. The live spreadsheet and the Apps Script project are not updated by this lock.
+
+## DEC-2026-12-09-014 Leanbot History timeline
+
+- **id:** DEC-2026-12-09-014
+- **date:** 2026-12-09
+- **status:** accepted
+- **supersedes:** none
+- **decision:** Leanbot History filters by kit type, serial number, and version. Choosing a result shows that unit's dated remarks as a vertical timeline: filled marks for earlier events, an open mark for the latest event, and the date and note beside each mark.
+- **why:** Remarks were dated lines in a sheet cell. The user locked this timeline for the sidebar.
+- **what stays unchanged:** The timeline reads sample events on the page until a sheet read is named. It does not export inspection history.
+
+## DEC-2026-12-10-001 Components and office materials
+
+- **id:** DEC-2026-12-10-001
+- **date:** 2026-12-10
+- **status:** accepted
+- **supersedes:** none
+- **decision:** Active stock categories are Components and Materials. A component is a part of a Leanbot. A repair consumes it. It has no unit of measurement. A material is an office material. It can be consumed and it has one unit of measurement. The locked component names, in checking-column order, are Arduino Nano, Left Servo, Right Servo, RGB LEDs, Ultrasonic Sensor HC-SR04, Stepper Motor Left, Stepper Motor Right, IR Sensors (8x) ITR20001/T, Bluetooth Module HC-05, Color & Gesture Sensor APDS-9960, Sound Sensor MAX4466, Gyro Sensor MPU6050, WiFi Module ESP-01S, Soil Moisture Sensor HW-390, Temperature & Humidity Sensor BME/BMP280 (0x76, A4/A5), Pulse Oximeter MAX30102, OLED Display SSD1306 128×64 I2C, Motion Detector HC-SR501, IOT Extension, Type C Converter, Download Cable, Red Remover, Power Bank, Main Board, Power Meter, Lithium Battery 3.2V, and Power Button. The locked office materials are Masking Tape, Packaging Tape, Double Sided Tape, Ballpen, AIROC 2025 Field Model Kits, AIROC 2026 Field Model Kits, Green Jenga Block, Blue Jenga Block, Dgital Nexus Tarp 4x4 (FT 2024), Number Grid 2x4, Line Follower 2x4, Mars Line Follower 2x4, Terra Protocol Tarp 4x4 (FT 2025), Smart AgricultureTarp 2x4, ACSI + DHPC Banner, Line follow AgricultureTarp 2x4, DHPC Banner, Smart Parking Tarp 2x4, and Brochure DHPC 2025 version.
+- **why:** The user locked these two categories and both lists.
+- **what stays unchanged:** DEC-2026-12-09-013 still says a checking file does not post stock, because the template has no Material ID. The live spreadsheet in DEC-2026-12-09-006 was not edited by this lock. Section 8 stays open. The serial number stays the text key.

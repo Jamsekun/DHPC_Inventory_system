@@ -2,6 +2,83 @@
   var URL_KEY = 'dhpc-webapp-url';
   var USER_KEY = 'dhpc-processed-by';
 
+  // Seeded masters from Plan 01 Phase C. These are the dropdown choices.
+  var DHPC_PLACES = ['Black Box A', 'Black Box B', 'Brown Box A', 'James room'];
+  var SCHOOLS = [
+    'International Christian Academy',
+    'MGC New Life Christian Academy',
+    'Fortridge Asian School',
+    'Merry Sunshine Montessori School',
+    'Berean Crosspointe International (BCI)',
+    'Miriam College',
+    'Gracel Christian College Foundation',
+    'Victoria Heights School - Manila',
+    'Thy Covenant Montessori School',
+    'Harrell Horne Integrated School',
+    'The Little Farm House Holistic Education and Development Center',
+    'The Manila Times College of Subic',
+    'United Christian Academy',
+    'Bestlink College of the Philippines',
+    'San Lorenzo School of Polomolok',
+    "Davao Doctor's College",
+    'Harmony Heights Montessori',
+    'The College of Maasin',
+    'SJC',
+    'San Vicente Parochial School',
+    'San Beda College Alabang',
+    'St. Paul College Pasig'
+  ];
+  var PARTNERS = [
+    'OITC (OPTIMUS)',
+    'DHPC (Digital Hub PH Corp)',
+    'ACSI (Association of Christian School International)',
+    'TGSI (The Gifted Solutions Inc.)'
+  ];
+  var KIT_TYPES = ['Standard Kit', 'Advanced kit', 'IoT kit'];
+  var VERSIONS = ['V1', 'V2', 'V3'];
+  var LOCATIONS = DHPC_PLACES.concat(SCHOOLS);
+
+  function fillSelect(select, values) {
+    if (!select) return;
+    var current = select.value;
+    var blank = select.querySelector('option[value=""]');
+    var label = blank ? blank.textContent : 'Select...';
+    select.innerHTML = '';
+    var empty = document.createElement('option');
+    empty.value = '';
+    empty.textContent = label;
+    select.appendChild(empty);
+    values.forEach(function (name) {
+      var option = document.createElement('option');
+      option.value = name;
+      option.textContent = name;
+      select.appendChild(option);
+    });
+    if (values.indexOf(current) !== -1) select.value = current;
+  }
+
+  function fillNamed(form, name, values) {
+    if (!form) return;
+    fillSelect(form.querySelector('[name="' + name + '"]'), values);
+  }
+
+  var regForm = document.getElementById('tx-form-register');
+  var moveForm = document.getElementById('tx-form-move');
+  var repairForm = document.getElementById('tx-form-repair');
+
+  fillNamed(regForm, 'kitType', KIT_TYPES);
+  fillNamed(regForm, 'physicalLocation', LOCATIONS);
+  fillNamed(regForm, 'assignedSchool', SCHOOLS);
+  fillNamed(regForm, 'assignedBusinessPartner', PARTNERS);
+  fillNamed(moveForm, 'newPhysicalLocation', LOCATIONS);
+  fillNamed(moveForm, 'newAssignedSchool', SCHOOLS);
+  fillNamed(moveForm, 'newAssignedBusinessPartner', PARTNERS);
+  fillNamed(repairForm, 'visitLocation', LOCATIONS);
+  fillNamed(repairForm, 'storageLocation', DHPC_PLACES);
+
+  var versionSelect = regForm && regForm.querySelector('[name="version"]');
+  fillSelect(versionSelect, VERSIONS);
+
   var urlInput = document.getElementById('tx-webapp-url');
   var userInput = document.getElementById('tx-processed-by');
   var pingBtn = document.getElementById('tx-ping-btn');
@@ -103,7 +180,6 @@
     return out;
   }
 
-  var regForm = document.getElementById('tx-form-register');
   if (regForm) {
     regForm.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -113,7 +189,6 @@
     });
   }
 
-  var moveForm = document.getElementById('tx-form-move');
   if (moveForm) {
     moveForm.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -160,7 +235,6 @@
     });
   }
 
-  var repairForm = document.getElementById('tx-form-repair');
   if (repairForm) {
     repairForm.addEventListener('submit', function (e) {
       e.preventDefault();

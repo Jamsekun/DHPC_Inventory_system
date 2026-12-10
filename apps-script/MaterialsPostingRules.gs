@@ -3,7 +3,8 @@
  *
  * Material ID is the key already stored on MATERIALS_MASTER. This file does
  * not generate a material-id pattern. One fixed UOM comes from UOM_MASTER.
- * Location ID, when set, must be a LOCATION_MASTER name.
+ * Location ID, when set, must be a LOCATION_MASTER name that is not a
+ * school or a business partner on PARTNER_MASTER.
  *
  * Recording newly damaged stock on Damaged increases damaged stock only.
  * The same type on Usable is the storeroom transfer out of usable stock.
@@ -194,6 +195,8 @@ function materialMasterErrors_(master, source) {
   var location = String(master['Location ID'] || '').trim();
   if (location && !knownName_(source.locations, location)) {
     errors.push(leanbotError_(id, 'VALIDATION', 'Location ID "' + location + '" is not a physical location on LOCATION_MASTER (section 7.2).'));
+  } else if (location && (knownName_(source.schools, location) || knownName_(source.partners, location))) {
+    errors.push(leanbotError_(id, 'VALIDATION', 'Location ID "' + location + '" is a school or a business partner, not a materials storage place (section 7.2).'));
   }
   return errors;
 }

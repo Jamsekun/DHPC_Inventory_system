@@ -37,6 +37,8 @@ function commitMaterialsTransactions_(store, request) {
     masters: masterRows.map(function (row) { return row.values; }),
     txRows: txRows,
     locations: begun.context.locations,
+    schools: begun.context.schools,
+    partners: begun.context.partners,
     uoms: approvedMaterialUoms_(store),
     balances: begun.context.balances
   });
@@ -100,10 +102,9 @@ function commitMaterialsTransactions_(store, request) {
   if (!appended.ok) return missingColumnResult_(appended.missing);
   appended = store.appendObjects('AUDIT_LOG', audits);
   if (!appended.ok) return missingColumnResult_(appended.missing);
-  var refreshed = refreshMaterialsCalculated_(store, {
-    user: begun.user.displayName,
-    now: begun.now
-  });
+  var refreshed = typeof refreshCalculatedViews_ === 'function'
+    ? refreshCalculatedViews_(store, { user: begun.user.displayName, now: begun.now })
+    : refreshMaterialsCalculated_(store, { user: begun.user.displayName, now: begun.now });
   if (!refreshed.ok) return refreshed;
   var result = {
     ok: true,
@@ -124,7 +125,10 @@ function refreshMaterialsCalculated_(store, meta) {
   if (missing.length) return missingColumnResult_(missing);
   var masterRows = store.listRows('MATERIALS_MASTER');
   var txRows = store.listRows('MATERIALS_TRANSACTION_LOG').map(function (row) { return row.values; });
-  var balances = foldMaterialBalances_(masterRows.map(function (row) { return row.values; }), txRows);
+  var cancelled = typeof auditCancelledMap_ === 'function'
+    ? auditCancelledMap_(store.listRows('AUDIT_LOG').map(function (row) { return row.values; }))
+    : null;
+  var balances = foldMaterialBalances_(masterRows.map(function (row) { return row.values; }), txRows, cancelled);
   var inventory = [];
   var low = [];
   var out = [];

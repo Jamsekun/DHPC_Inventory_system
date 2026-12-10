@@ -15,8 +15,8 @@
  * the one named in DEC-2026-12-09-006. Running ensureSheetStructure waits
  * for an explicit yes. Leanbot posting lives in LeanbotPosting.gs.
  * Materials posting lives in MaterialsPosting.gs. Neither calls this
- * function. The dashboard, reports, exports, backup, and migration stay
- * out of this file.
+ * function. Views, the dashboard, and monthly report headers live in this
+ * catalog. Backup and migration stay out of this file.
  */
 
 var DHPC_ID_FORMATS = {
@@ -62,7 +62,8 @@ var DHPC_FIXED_VALUES = {
   presence: ['Present', 'Missing', 'N/A'],
   functionality: ['Working', 'Defective', 'Not Tested', 'N/A'],
   action: ['None', 'Fixed', 'Replaced', 'Added', 'Removed'],
-  materialCategory: [
+  materialCategory: ['Components', 'Materials'],
+  materialCategoryInactive: [
     'Consumables',
     'Electronic Components',
     'Tools',
@@ -187,7 +188,7 @@ var DHPC_SHEET_STRUCTURE = [
     protection: DHPC_PROTECTION.master,
     primaryKey: ['Serial Number'],
     headersAreComplete: true,
-    note: 'Serial Number is the text primary key (section 3.1). Physical location, assigned school, and assigned business partner are separate stored facts. Sold or Leased is stored on the kit and is not a dropdown (sections 4.1 and 6.3). Deployability, Current Status, and Overall Condition are the calculated fields. Retired is a Current Status value, not its own column (section 4.1).',
+    note: 'Serial Number is the text primary key (section 3.1). Physical location, assigned school, and assigned business partner are separate stored facts. Sold or Leased is stored text on the kit, not a sheet dropdown (sections 4.1 and 6.3). Allowed values are Sold, Leased, and N/A (DEC-2026-12-09-012). Deployability, Current Status, and Overall Condition are the calculated fields. Retired is a Current Status value, not its own column (section 4.1).',
     columns: [
       column_('Serial Number', '3.1', 'stored', { primaryKey: true, textFormat: 'text', idPattern: 'text' }),
       column_('Kit Type ID', '4.1', 'stored'),
@@ -201,7 +202,7 @@ var DHPC_SHEET_STRUCTURE = [
       column_('Current Physical Location ID', '4.1', 'stored'),
       column_('Assigned School ID', '4.1', 'stored'),
       column_('Assigned Business Partner ID', '4.1', 'stored'),
-      column_('Sold or Leased', '4.1', 'stored', { note: 'Stored on the kit. Not a dropdown list (section 6.3).' }),
+      column_('Sold or Leased', '4.1', 'stored', { note: 'Stored text on the kit. Not a sheet dropdown (section 6.3). Allowed values are Sold, Leased, and N/A. N/A is explicit and is not inferred from an empty school (DEC-2026-12-09-012).' }),
       column_('Deployability', '4.2', 'calculated', { allowedValues: DHPC_FIXED_VALUES.deployability, derivationNote: 'Section 4.2. Precedence is not implemented in step 2.' }),
       column_('Current Status', '4.2', 'calculated', { allowedValues: DHPC_FIXED_VALUES.currentStatus, derivationNote: 'Section 4.2. Precedence is not implemented in step 2.' }),
       column_('Overall Condition', '4.3', 'calculated', { allowedValues: DHPC_FIXED_VALUES.overallCondition, derivationNote: 'Section 4.3. Only a finalized complete inspection updates official condition. Not implemented in step 2.' }),
@@ -226,7 +227,7 @@ var DHPC_SHEET_STRUCTURE = [
     columns: [
       column_('Material ID', '7.2', 'stored', { primaryKey: true, idPattern: '' }),
       column_('Material Name', '7.2', 'stored'),
-      column_('Category', '7.2', 'stored', { allowedValues: DHPC_FIXED_VALUES.materialCategory }),
+      column_('Category', '7.2', 'stored', { allowedValues: ['Materials'], note: 'Office materials only. Components stay on COMPONENT_MASTER and have no unit (DEC-2026-12-10-001).' }),
       column_('Unit of Measurement', '7.2', 'stored'),
       column_('Beginning Stock', '7.2', 'stored'),
       column_('Minimum Stock', '7.2', 'stored'),
@@ -241,7 +242,20 @@ var DHPC_SHEET_STRUCTURE = [
       column_('Updated By', '7.2', 'stored')
     ]
   }),
-  bareSheet_('COMPONENT_MASTER', 'Master data', '5', DHPC_PROTECTION.master, 'Section 19 lists the sheet. Section 5 describes components and checklists. The plan does not list COMPONENT_MASTER columns, so no headers are written.'),
+  fieldedSheet_({
+    name: 'COMPONENT_MASTER',
+    group: 'Master data',
+    planSection: '5',
+    protection: DHPC_PROTECTION.master,
+    primaryKey: ['Component Name'],
+    headersAreComplete: false,
+    note: 'DEC-2026-12-10-001. A component is a Leanbot part used on the checking template. It has no unit of measurement. Category is Components.',
+    columns: [
+      column_('Component Name', '5', 'stored', { primaryKey: true }),
+      column_('Category', '7.3', 'stored', { allowedValues: ['Components'] }),
+      column_('Notes', '5', 'stored', { optional: true })
+    ]
+  }),
   fieldedSheet_({
     name: 'LOCATION_MASTER',
     group: 'Master data',
@@ -328,7 +342,21 @@ var DHPC_SHEET_STRUCTURE = [
       column_('Required', '5.1', 'stored', { note: 'Yes marks a required component. Only required components affect completion and overall condition.' })
     ]
   }),
-  bareSheet_('MATERIAL_CATEGORY_MASTER', 'Master data', '7.3', DHPC_PROTECTION.master, 'Section 7.3 names the initial categories. They are planNamedValues, not header columns and not seeded rows. The plan does not list columns, so no headers are written.', { planNamedValues: DHPC_FIXED_VALUES.materialCategory }),
+  fieldedSheet_({
+    name: 'MATERIAL_CATEGORY_MASTER',
+    group: 'Master data',
+    planSection: '7.3',
+    protection: DHPC_PROTECTION.master,
+    primaryKey: ['Category'],
+    headersAreComplete: false,
+    note: 'DEC-2026-12-10-001. Active categories are Components and Materials. Components have no unit. Materials are office materials and have a unit. The section 7.3 names stay on this sheet as Inactive so older rows remain understandable.',
+    columns: [
+      column_('Category', '7.3', 'stored', { primaryKey: true }),
+      column_('Kind', '7.3', 'stored'),
+      column_('Unit of Measurement', '7.5', 'stored', { optional: true }),
+      column_('Active/Inactive', '10.3', 'stored', { allowedValues: DHPC_FIXED_VALUES.activeInactive })
+    ]
+  }),
   fieldedSheet_({
     name: 'UOM_MASTER',
     group: 'Master data',
@@ -481,12 +509,140 @@ var DHPC_SHEET_STRUCTURE = [
     ]
   }),
 
-  bareSheet_('LEANBOT_INPUT', 'Input interfaces', '11', DHPC_PROTECTION.input, 'Section 11 bulk input for Leanbot registration. Section 4 lists the master fields. This sheet has no separate column list, so no headers are written.'),
-  bareSheet_('LEANBOT_CHECKING_INPUT', 'Input interfaces', '11', DHPC_PROTECTION.input, 'Section 11 bulk checking. Section 5 describes the inspection. This sheet has no separate column list, so no headers are written.'),
-  bareSheet_('LEANBOT_MOVEMENT_INPUT', 'Input interfaces', '11', DHPC_PROTECTION.input, 'Section 11 bulk movement input. Section 6.2 lists the movement fields. This sheet has no separate column list, so no headers are written.'),
-  bareSheet_('MATERIALS_INPUT', 'Input interfaces', '11', DHPC_PROTECTION.input, 'Section 11 bulk materials input. Section 7.4 lists the transaction fields. This sheet has no separate column list, so no headers are written.'),
+  fieldedSheet_({
+    name: 'LEANBOT_INPUT',
+    group: 'Input interfaces',
+    planSection: '11',
+    protection: DHPC_PROTECTION.input,
+    primaryKey: [],
+    headersAreComplete: false,
+    note: 'Section 11 bulk registration. Headers are the registration facts the form already collects, plus Year Arrived. This sheet is staging. It is not the inventory record.',
+    columns: [
+      column_('Serial Number', '3.1', 'stored', { textFormat: 'text', idPattern: 'text' }),
+      column_('Kit Type', '4.1', 'stored'),
+      column_('Version', '4.1', 'stored'),
+      column_('Year Arrived', '4.1', 'stored'),
+      column_('Sold or Leased', '4.1', 'stored'),
+      column_('Physical Location', '6.3', 'stored'),
+      column_('Assigned School', '6.3', 'stored'),
+      column_('Assigned Business Partner', '6.3', 'stored'),
+      column_('Remarks', '4.1', 'stored', { optional: true })
+    ]
+  }),
+  fieldedSheet_({
+    name: 'LEANBOT_CHECKING_INPUT',
+    group: 'Input interfaces',
+    planSection: '11',
+    protection: DHPC_PROTECTION.input,
+    primaryKey: [],
+    headersAreComplete: false,
+    note: 'Section 11 bulk checking. Headers match the checking workbook: identity columns, then the locked component names, then Action Required and Remarks. Staging only.',
+    columns: [
+      column_('No.', '5', 'stored', { optional: true }),
+      column_('Leanbot Serial No.', '3.1', 'stored', { textFormat: 'text', idPattern: 'text' }),
+      column_('Version', '4.1', 'stored'),
+      column_('Inspection by: [Name]', '5', 'stored', { optional: true }),
+      column_('Arduino Nano', '5', 'stored', { optional: true }),
+      column_('Left Servo', '5', 'stored', { optional: true }),
+      column_('Right Servo', '5', 'stored', { optional: true }),
+      column_('RGB LEDs', '5', 'stored', { optional: true }),
+      column_('Ultrasonic Sensor HC-SR04', '5', 'stored', { optional: true }),
+      column_('Stepper Motor Left', '5', 'stored', { optional: true }),
+      column_('Stepper Motor Right', '5', 'stored', { optional: true }),
+      column_('IR Sensors (8x) ITR20001/T', '5', 'stored', { optional: true }),
+      column_('Bluetooth Module HC-05', '5', 'stored', { optional: true }),
+      column_('Color & Gesture Sensor APDS-9960', '5', 'stored', { optional: true }),
+      column_('Sound Sensor MAX4466', '5', 'stored', { optional: true }),
+      column_('Gyro Sensor MPU6050', '5', 'stored', { optional: true }),
+      column_('WiFi Module ESP-01S', '5', 'stored', { optional: true }),
+      column_('Soil Moisture Sensor HW-390', '5', 'stored', { optional: true }),
+      column_('Temperature & Humidity Sensor BME/BMP280 (0x76, A4/A5)', '5', 'stored', { optional: true }),
+      column_('Pulse Oximeter MAX30102', '5', 'stored', { optional: true }),
+      column_('OLED Display SSD1306 128×64 I2C', '5', 'stored', { optional: true }),
+      column_('Motion Detector HC-SR501', '5', 'stored', { optional: true }),
+      column_('IOT Extension', '5', 'stored', { optional: true }),
+      column_('Type C Converter', '5', 'stored', { optional: true }),
+      column_('Download Cable', '5', 'stored', { optional: true }),
+      column_('Red Remover', '5', 'stored', { optional: true }),
+      column_('Power Bank', '5', 'stored', { optional: true }),
+      column_('Main Board', '5', 'stored', { optional: true }),
+      column_('Power Meter', '5', 'stored', { optional: true }),
+      column_('Lithium Battery 3.2V', '5', 'stored', { optional: true }),
+      column_('Power Button', '5', 'stored', { optional: true }),
+      column_('Action Required (Auto)', '5', 'stored', { optional: true }),
+      column_('Remarks', '5', 'stored', { optional: true })
+    ]
+  }),
+  fieldedSheet_({
+    name: 'LEANBOT_MOVEMENT_INPUT',
+    group: 'Input interfaces',
+    planSection: '11',
+    protection: DHPC_PROTECTION.input,
+    primaryKey: [],
+    headersAreComplete: false,
+    note: 'Section 11 bulk movement staging. Headers are the movement facts the form collects. This sheet is not the movement log.',
+    columns: [
+      column_('Serial Number', '3.1', 'stored', { textFormat: 'text', idPattern: 'text' }),
+      column_('Movement Type', '6.1', 'stored', { allowedValues: DHPC_FIXED_VALUES.movementType }),
+      column_('Transaction Date', '6.2', 'stored', { optional: true }),
+      column_('New Physical Location', '6.3', 'stored', { optional: true }),
+      column_('New Assigned School', '6.3', 'stored', { optional: true }),
+      column_('New Assigned Business Partner', '6.3', 'stored', { optional: true }),
+      column_('Reference Document', '6.2', 'stored', { optional: true }),
+      column_('Remarks', '6.2', 'stored', { optional: true })
+    ]
+  }),
+  fieldedSheet_({
+    name: 'MATERIALS_INPUT',
+    group: 'Input interfaces',
+    planSection: '11',
+    protection: DHPC_PROTECTION.input,
+    primaryKey: [],
+    headersAreComplete: false,
+    note: 'Section 11 bulk materials staging. Headers follow section 7.4. This sheet is not the transaction log. Components are not entered here because they have no unit of measurement.',
+    columns: [
+      column_('Material ID', '7.4', 'stored'),
+      column_('Transaction Type', '7.4', 'stored', { allowedValues: DHPC_FIXED_VALUES.materialTransactionType }),
+      column_('Quantity', '7.4', 'stored'),
+      column_('Stock Bucket', '7.4', 'stored', { allowedValues: DHPC_FIXED_VALUES.stockBucket }),
+      column_('Date', '7.4', 'stored', { optional: true }),
+      column_('Received From / Released To', '7.4', 'stored', { optional: true }),
+      column_('Remarks', '7.4', 'stored', { optional: true })
+    ]
+  }),
 
-  bareSheet_('LEANBOT_INVENTORY_VIEW', 'Automated views', '12', DHPC_PROTECTION.view, 'Calculated view. The plan does not list columns, so no headers are written.', { calculated: true }),
+  fieldedSheet_({
+    name: 'LEANBOT_INVENTORY_VIEW',
+    group: 'Automated views',
+    planSection: '12',
+    protection: DHPC_PROTECTION.view,
+    primaryKey: [],
+    headersAreComplete: false,
+    note: 'Calculated view (section 12). Columns are the section 4.1 inventory facts, including the three location facts in section 6.3. Created At and Created By stay on LEANBOT_MASTER. The plan does not call this a complete column list.',
+    calculated: true,
+    columns: [
+      column_('Serial Number', '3.1', 'calculated', { textFormat: 'text', idPattern: 'text' }),
+      column_('Kit Type ID', '4.1', 'calculated'),
+      column_('Kit Type', '4.1', 'calculated'),
+      column_('Version ID', '4.1', 'calculated'),
+      column_('Version', '4.1', 'calculated'),
+      column_('Model', '4.1', 'calculated'),
+      column_('Acquisition Date', '4.1', 'calculated'),
+      column_('Year Arrived', '4.1', 'calculated'),
+      column_('Acquisition Reference', '4.1', 'calculated'),
+      column_('Current Physical Location ID', '4.1', 'calculated'),
+      column_('Assigned School ID', '4.1', 'calculated'),
+      column_('Assigned Business Partner ID', '4.1', 'calculated'),
+      column_('Sold or Leased', '4.1', 'calculated'),
+      column_('Deployability', '4.2', 'calculated', { allowedValues: DHPC_FIXED_VALUES.deployability }),
+      column_('Current Status', '4.2', 'calculated', { allowedValues: DHPC_FIXED_VALUES.currentStatus }),
+      column_('Overall Condition', '4.3', 'calculated', { allowedValues: DHPC_FIXED_VALUES.overallCondition }),
+      column_('Latest Completed Inspection Date', '4.1', 'calculated'),
+      column_('Latest Inspection ID', '4.1', 'calculated'),
+      column_('Repair Status', '4.1', 'calculated'),
+      column_('Remarks', '4.1', 'calculated')
+    ]
+  }),
   fieldedSheet_({
     name: 'MATERIALS_INVENTORY_VIEW',
     group: 'Automated views',
@@ -509,8 +665,60 @@ var DHPC_SHEET_STRUCTURE = [
       column_('Location ID', '7.2', 'calculated')
     ]
   }),
-  bareSheet_('LEANBOT_DEFECTIVES_VIEW', 'Automated views', '12', DHPC_PROTECTION.view, 'Calculated view. The plan does not list columns, so no headers are written.', { calculated: true }),
-  bareSheet_('LEANBOT_DEPLOYMENT_VIEW', 'Automated views', '12', DHPC_PROTECTION.view, 'Calculated view. The plan does not list columns, so no headers are written.', { calculated: true }),
+  fieldedSheet_({
+    name: 'LEANBOT_DEFECTIVES_VIEW',
+    group: 'Automated views',
+    planSection: '12',
+    protection: DHPC_PROTECTION.view,
+    primaryKey: [],
+    headersAreComplete: false,
+    note: 'Calculated view. Rows are inventory rows whose Overall Condition is Defective (sections 4.3 and 12). Same columns as LEANBOT_INVENTORY_VIEW. The plan does not call this a complete column list.',
+    calculated: true,
+    columns: [
+      column_('Serial Number', '3.1', 'calculated', { textFormat: 'text', idPattern: 'text' }),
+      column_('Kit Type ID', '4.1', 'calculated'),
+      column_('Kit Type', '4.1', 'calculated'),
+      column_('Version ID', '4.1', 'calculated'),
+      column_('Version', '4.1', 'calculated'),
+      column_('Model', '4.1', 'calculated'),
+      column_('Acquisition Date', '4.1', 'calculated'),
+      column_('Year Arrived', '4.1', 'calculated'),
+      column_('Acquisition Reference', '4.1', 'calculated'),
+      column_('Current Physical Location ID', '4.1', 'calculated'),
+      column_('Assigned School ID', '4.1', 'calculated'),
+      column_('Assigned Business Partner ID', '4.1', 'calculated'),
+      column_('Sold or Leased', '4.1', 'calculated'),
+      column_('Deployability', '4.2', 'calculated', { allowedValues: DHPC_FIXED_VALUES.deployability }),
+      column_('Current Status', '4.2', 'calculated', { allowedValues: DHPC_FIXED_VALUES.currentStatus }),
+      column_('Overall Condition', '4.3', 'calculated', { allowedValues: DHPC_FIXED_VALUES.overallCondition }),
+      column_('Latest Completed Inspection Date', '4.1', 'calculated'),
+      column_('Latest Inspection ID', '4.1', 'calculated'),
+      column_('Repair Status', '4.1', 'calculated'),
+      column_('Remarks', '4.1', 'calculated')
+    ]
+  }),
+  fieldedSheet_({
+    name: 'LEANBOT_DEPLOYMENT_VIEW',
+    group: 'Automated views',
+    planSection: '12',
+    protection: DHPC_PROTECTION.view,
+    primaryKey: [],
+    headersAreComplete: false,
+    note: 'Calculated view of every registered Leanbot. Deployability, Current Status, and the three location facts stay separate (sections 4.2 and 6.3). Already Deployed includes a Sold kit that will not be repaired again. The plan does not call this a complete column list.',
+    calculated: true,
+    columns: [
+      column_('Serial Number', '3.1', 'calculated', { textFormat: 'text', idPattern: 'text' }),
+      column_('Kit Type', '4.1', 'calculated'),
+      column_('Version', '4.1', 'calculated'),
+      column_('Sold or Leased', '4.1', 'calculated'),
+      column_('Deployability', '4.2', 'calculated', { allowedValues: DHPC_FIXED_VALUES.deployability }),
+      column_('Current Status', '4.2', 'calculated', { allowedValues: DHPC_FIXED_VALUES.currentStatus }),
+      column_('Overall Condition', '4.3', 'calculated', { allowedValues: DHPC_FIXED_VALUES.overallCondition }),
+      column_('Current Physical Location ID', '6.3', 'calculated'),
+      column_('Assigned School ID', '6.3', 'calculated'),
+      column_('Assigned Business Partner ID', '6.3', 'calculated')
+    ]
+  }),
   fieldedSheet_({
     name: 'LOW_STOCK_VIEW',
     group: 'Automated views',
@@ -562,14 +770,125 @@ var DHPC_SHEET_STRUCTURE = [
       column_('Date/Time', '18', 'stored')
     ]
   }),
-  bareSheet_('TRANSACTION_HISTORY_VIEW', 'Automated views', '12', DHPC_PROTECTION.view, 'Calculated view. Users may view history without editing the logs (section 15.1). The plan does not list columns, so no headers are written.', { calculated: true }),
+  fieldedSheet_({
+    name: 'TRANSACTION_HISTORY_VIEW',
+    group: 'Automated views',
+    planSection: '15.1',
+    protection: DHPC_PROTECTION.view,
+    primaryKey: [],
+    headersAreComplete: false,
+    note: 'Calculated view of LEANBOT_MOVEMENT_LOG and MATERIALS_TRANSACTION_LOG. Users may view it without editing those logs (section 15.1). Transaction Status is Cancelled only when the reference is in the cancelled set. Inspection history is not in this view and is not exported (section 15.2). The plan does not call this a complete column list.',
+    calculated: true,
+    columns: [
+      column_('Log', '15.1', 'calculated'),
+      column_('Transaction Reference', '15.1', 'calculated'),
+      column_('Line ID', '7.4', 'calculated'),
+      column_('Transaction Type', '15.1', 'calculated'),
+      column_('Transaction Date', '15.1', 'calculated'),
+      column_('Serial Number', '3.1', 'calculated', { textFormat: 'text', idPattern: 'text' }),
+      column_('Material ID', '7.4', 'calculated'),
+      column_('Quantity', '7.4', 'calculated'),
+      column_('Stock Bucket', '7.4', 'calculated'),
+      column_('Previous Physical Location', '6.2', 'calculated'),
+      column_('New Physical Location', '6.2', 'calculated'),
+      column_('Previous Assigned School', '6.2', 'calculated'),
+      column_('New Assigned School', '6.2', 'calculated'),
+      column_('Previous Assigned Business Partner', '6.2', 'calculated'),
+      column_('New Assigned Business Partner', '6.2', 'calculated'),
+      column_('Received From / Released To', '7.4', 'calculated'),
+      column_('Processed By', '15.1', 'calculated'),
+      column_('Remarks', '15.1', 'calculated'),
+      column_('System Timestamp', '6.2', 'calculated'),
+      column_('Transaction Status', '15.1', 'calculated')
+    ]
+  }),
 
-  bareSheet_('DASHBOARD', 'Reports', '13', DHPC_PROTECTION.report, 'Section 13 names seven sections and the advanced filters. Those are not written as columns. Dashboard figures are not implemented in step 2.', { calculated: true }),
-  bareSheet_('MONTHLY_REPORT', 'Reports', '14', DHPC_PROTECTION.report, 'Section 14. Columns are not listed, so no headers are written. Report generation is not part of step 2.'),
-  bareSheet_('MONTHLY_SNAPSHOT', 'Reports', '14.3', DHPC_PROTECTION.snapshot, 'Section 14.3. Snapshots are permanent. A corrected report is saved separately and does not overwrite the original. Columns are not listed, so no headers are written.'),
-  bareSheet_('REPORT_HISTORY', 'Reports', '14.4', DHPC_PROTECTION.snapshot, 'Sections 14.4 and 18. Report generation history. Columns are not listed, so no headers are written.'),
+  fieldedSheet_({
+    name: 'DASHBOARD',
+    group: 'Reports',
+    planSection: '13',
+    protection: DHPC_PROTECTION.report,
+    primaryKey: [],
+    headersAreComplete: false,
+    note: 'Section 13 seven areas as rows: Section, Label, Detail, and Value. The sheet shows current inventory. Kit type, version, location, school, partner, condition, deployability, and status filters narrow the Leanbot rows. A date range does not change these counts. The plan does not list dashboard columns.',
+    calculated: true,
+    columns: [
+      column_('Section', '13', 'calculated'),
+      column_('Label', '13', 'calculated'),
+      column_('Detail', '13', 'calculated'),
+      column_('Value', '13', 'calculated')
+    ]
+  }),
+  fieldedSheet_({
+    name: 'MONTHLY_REPORT',
+    group: 'Reports',
+    planSection: '14',
+    protection: DHPC_PROTECTION.report,
+    primaryKey: [],
+    headersAreComplete: false,
+    note: 'Latest monthly report display (sections 14.1 and 14.2). Replaced when a new run or a corrected run is saved. Chart series rows feed the Functional vs Defective and per-unit materials charts. The permanent copy is MONTHLY_SNAPSHOT. The plan does not list these columns.',
+    columns: [
+      column_('Month', '14.3', 'calculated'),
+      column_('Report Kind', '14.3', 'calculated'),
+      column_('Generated At', '14.3', 'calculated'),
+      column_('Section', '14.1', 'calculated'),
+      column_('Label', '14.1', 'calculated'),
+      column_('Detail', '14.1', 'calculated'),
+      column_('Value', '14.1', 'calculated'),
+      column_('Unit', '14.1', 'calculated')
+    ]
+  }),
+  fieldedSheet_({
+    name: 'MONTHLY_SNAPSHOT',
+    group: 'Reports',
+    planSection: '14.3',
+    protection: DHPC_PROTECTION.snapshot,
+    primaryKey: [],
+    headersAreComplete: false,
+    note: 'Permanent snapshots (section 14.3). An original month is appended once. A corrected report is appended and does not replace the original rows. Time zone is Asia/Manila. The plan does not list these columns.',
+    columns: [
+      column_('Month', '14.3', 'stored'),
+      column_('Report Kind', '14.3', 'stored'),
+      column_('Generated At', '14.3', 'stored'),
+      column_('Section', '14.1', 'stored'),
+      column_('Label', '14.1', 'stored'),
+      column_('Detail', '14.1', 'stored'),
+      column_('Value', '14.1', 'stored'),
+      column_('Unit', '14.1', 'stored')
+    ]
+  }),
+  fieldedSheet_({
+    name: 'REPORT_HISTORY',
+    group: 'Reports',
+    planSection: '14.4',
+    protection: DHPC_PROTECTION.snapshot,
+    primaryKey: [],
+    headersAreComplete: false,
+    note: 'Report generation history (sections 14.3 and 14.4). Failed retries are recorded here. USER_MASTER has no contact column, so a failed run is not emailed. The plan does not list these columns.',
+    columns: [
+      column_('Month', '14.3', 'stored'),
+      column_('Report Kind', '14.3', 'stored'),
+      column_('Generated At', '14.3', 'stored'),
+      column_('Result', '14.3', 'stored'),
+      column_('Attempt', '14.3', 'stored'),
+      column_('Requested By', '14.3', 'stored'),
+      column_('Note', '14.3', 'stored')
+    ]
+  }),
 
-  bareSheet_('SYSTEM_CONFIG', 'System', '18', DHPC_PROTECTION.system, 'Section 18. Columns are not listed, so no headers are written. Step 2 does not write settings. Time zone Asia/Manila belongs to monthly reports (section 14.3), which are out of step 2.'),
+  fieldedSheet_({
+    name: 'SYSTEM_CONFIG',
+    group: 'System',
+    planSection: '18',
+    protection: DHPC_PROTECTION.system,
+    primaryKey: ['Setting'],
+    headersAreComplete: false,
+    note: 'Section 18 settings the page and the reports already use. Setting and Value are the headings chosen so the tab can be read. Time zone Asia/Manila belongs to monthly reports (section 14.3).',
+    columns: [
+      column_('Setting', '18', 'stored', { primaryKey: true }),
+      column_('Value', '18', 'stored')
+    ]
+  }),
   fieldedSheet_({
     name: 'DROPDOWN_OPTIONS',
     group: 'System',
@@ -591,7 +910,20 @@ var DHPC_SHEET_STRUCTURE = [
       column_('Stock Status', '7.6', 'stored', { allowedValues: DHPC_FIXED_VALUES.stockStatus })
     ]
   }),
-  bareSheet_('BACKUP_HISTORY', 'System', '16', DHPC_PROTECTION.snapshot, 'Sections 16 and 19. Records backup creation and restoration. Columns are not listed, so no headers are written. Backup is not part of step 2.')
+  fieldedSheet_({
+    name: 'BACKUP_HISTORY',
+    group: 'System',
+    planSection: '16',
+    protection: DHPC_PROTECTION.snapshot,
+    primaryKey: [],
+    headersAreComplete: false,
+    note: 'Sections 16 and 19. Records backup creation and restoration. Date/Time, Action, and Note are the headings chosen so the tab can be read. Backup itself is not part of step 2.',
+    columns: [
+      column_('Date/Time', '16', 'stored'),
+      column_('Action', '16', 'stored'),
+      column_('Note', '16', 'stored', { optional: true })
+    ]
+  })
 ];
 
 /**

@@ -12,7 +12,14 @@ var WEB_APP_ACTIONS_ = {
   register: 'postLeanbotRegistration',
   move: 'postLeanbotMovements',
   inspect: 'postLeanbotInspection',
-  repair: 'postLeanbotRepair'
+  repair: 'postLeanbotRepair',
+  repairBulk: 'postLeanbotRepairBulk',
+  correct: 'correctLeanbotTransaction',
+  cancel: 'cancelLeanbotTransaction',
+  masterChange: 'changeMasterData',
+  backup: 'createInventoryBackup',
+  restore: 'restoreInventoryBackup',
+  migrate: 'migrateHistoricalInventory'
 };
 
 function doGet() {

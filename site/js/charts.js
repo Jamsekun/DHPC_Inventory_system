@@ -78,6 +78,7 @@
     var category = canvas("chart-category");
     var months = canvas("chart-months");
     var faults = canvas("chart-faults");
+    var report = canvas("chart-report");
 
     if (category) {
       charts.push(new Chart(category, {
@@ -85,7 +86,7 @@
         data: {
           labels: payload.categories.labels,
           datasets: [{
-            label: "On hand",
+            label: "Leanbots",
             data: payload.categories.values,
             backgroundColor: payload.categories.values.map(function (_, index) {
               return colors.slices[index % colors.slices.length];
@@ -135,12 +136,44 @@
         data: {
           labels: payload.faults.labels,
           datasets: [{
-            label: "Cases",
+            label: "Leanbots",
             data: payload.faults.values,
             backgroundColor: colors.bar,
             borderRadius: 6,
             borderSkipped: false,
             maxBarThickness: 18
+          }]
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: motion(),
+          plugins: { legend: legend(colors), tooltip: tip(colors) },
+          scales: {
+            x: axis(colors),
+            y: {
+              grid: { display: false },
+              border: { display: false },
+              ticks: { color: colors.ink, font: { family: FONT, size: 12 } }
+            }
+          }
+        }
+      }));
+    }
+
+    if (report && report.getContext && payload.report) {
+      charts.push(new Chart(report, {
+        type: "bar",
+        data: {
+          labels: payload.report.labels,
+          datasets: [{
+            label: "Available and complete",
+            data: payload.report.values,
+            backgroundColor: colors.bar,
+            borderRadius: 6,
+            borderSkipped: false,
+            maxBarThickness: 22
           }]
         },
         options: {

@@ -16,4 +16,4 @@ To change what the page shows, edit `js/data.js` only:
 
 Styles live in `css/styles.css`. Page behavior is `js/app.js`. Charts are `js/charts.js` (Chart.js 4.4.6 and Lucide 0.511.0 from the CDN).
 
-The movement forms, the summary shell, and the monthly shell were removed in this build after an explicit direction. Nothing on this page posts. The Google Sheet remains the only inventory record. A later message must name the spreadsheet and an Apps Script web app URL before the page can read or write the sheet. GitHub Pages stays off until you ask.
+The movement forms, the summary shell, and the monthly shell were removed in this build after an explicit direction. Nothing on this page posts. The Google Sheet remains the only inventory record. A later message must name the spreadsheet and an Apps Script web app URL before the page can read or write the sheet. GitHub Pages publishes this folder as static files.

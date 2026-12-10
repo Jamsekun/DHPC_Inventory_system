@@ -32,7 +32,7 @@
     <label class="search" for="search">
       <span class="sr-only">Search inventory and repairs</span>
       <i data-lucide="search" aria-hidden="true"></i>
-      <input id="search" type="search" placeholder="Search items or repairs" autocomplete="off">
+      <input id="search" type="search" placeholder="Search serials, parts, or repairs" autocomplete="off">
     </label>
     <button type="button" class="icon-btn" id="theme-btn" aria-label="Switch to dark theme" aria-pressed="false">
       <i data-lucide="moon"></i>
@@ -44,6 +44,8 @@
       <a href="#overview"><i data-lucide="layout-dashboard" aria-hidden="true"></i><span>Overview</span></a>
       <a href="#inventory"><i data-lucide="package" aria-hidden="true"></i><span>Inventory</span></a>
       <a href="#repairs"><i data-lucide="wrench" aria-hidden="true"></i><span>Leanbot Repairs</span></a>
+      <a href="#history"><i data-lucide="history" aria-hidden="true"></i><span>Leanbot History</span></a>
+      <a href="#reports"><i data-lucide="file-down" aria-hidden="true"></i><span>Monthly Report</span></a>
       <a href="#transactions"><i data-lucide="send" aria-hidden="true"></i><span>Post Transaction</span></a>
     </nav>
     <main>
@@ -57,9 +59,9 @@
         <div class="stats" id="stats"></div>
         <div class="chart-grid">
           <figure class="chart-card">
-            <figcaption>Inventory by category</figcaption>
+            <figcaption>Leanbots by deployability</figcaption>
             <div class="chart-frame">
-              <canvas id="chart-category" role="img" aria-label="Inventory quantity by category"></canvas>
+              <canvas id="chart-category" role="img" aria-label="Leanbots by deployability"></canvas>
             </div>
           </figure>
           <figure class="chart-card">
@@ -69,9 +71,9 @@
             </div>
           </figure>
           <figure class="chart-card wide">
-            <figcaption>Most common Leanbot faults</figcaption>
+            <figcaption>Overall condition</figcaption>
             <div class="chart-frame chart-frame-short">
-              <canvas id="chart-faults" role="img" aria-label="Most common Leanbot faults"></canvas>
+              <canvas id="chart-faults" role="img" aria-label="Leanbots by overall condition"></canvas>
             </div>
           </figure>
         </div>
@@ -82,18 +84,50 @@
           <h2 id="inventory-heading">Inventory</h2>
         </div>
         <p class="insight" id="inventory-insight"></p>
+        <h3 class="subhead" id="leanbot-heading">Leanbots</h3>
+        <div class="toolbar">
+          <div class="field-inline">
+            <label for="year-filter">Year arrived</label>
+            <select id="year-filter">
+              <option value="">All years</option>
+            </select>
+          </div>
+          <div class="field-inline">
+            <label for="kit-filter">Kit type</label>
+            <select id="kit-filter">
+              <option value="">All kit types</option>
+            </select>
+          </div>
+          <div class="field-inline">
+            <label for="version-filter">Version</label>
+            <select id="version-filter">
+              <option value="">All versions</option>
+              <option value="V1">V1</option>
+              <option value="V2">V2</option>
+              <option value="V3">V3</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <div class="data-table leanbot-table" id="leanbot-table" role="table" aria-labelledby="leanbot-heading"></div>
+        </div>
+        <div class="pager" id="leanbot-pager"></div>
+        <h3 class="subhead" id="stock-heading">Components and materials</h3>
         <div class="toolbar">
           <div class="field-inline">
             <label for="category-filter">Category</label>
             <select id="category-filter">
               <option value="">All categories</option>
+              <option value="Components">Components</option>
+              <option value="Materials">Materials</option>
             </select>
           </div>
           <p class="result-count" id="inventory-count" aria-live="polite"></p>
         </div>
         <div class="table-scroll">
-          <div class="data-table inventory-table" id="inventory-table" role="table" aria-labelledby="inventory-heading"></div>
+          <div class="data-table stock-table" id="inventory-table" role="table" aria-labelledby="stock-heading"></div>
         </div>
+        <div class="pager" id="stock-pager"></div>
       </section>
 
       <section id="repairs" aria-labelledby="repairs-heading">
@@ -113,6 +147,65 @@
         <div class="table-scroll">
           <div class="data-table repairs-table" id="repairs-table" role="table" aria-labelledby="repairs-heading"></div>
         </div>
+        <div class="pager" id="repairs-pager"></div>
+      </section>
+
+      <section id="history" aria-labelledby="history-heading">
+        <div class="section-head">
+          <h2 id="history-heading">Leanbot History</h2>
+        </div>
+        <p class="insight">Filter by kit type, serial number, and version. Select a result to see that Leanbot's dated remarks as a timeline. These events are sample notes until a sheet read is connected.</p>
+        <div class="toolbar">
+          <div class="field-inline">
+            <label for="history-kit">Kit type</label>
+            <select id="history-kit">
+              <option value="">All kit types</option>
+            </select>
+          </div>
+          <div class="field-inline">
+            <label for="history-serial">Serial number</label>
+            <input id="history-serial" type="search" placeholder="SAMPLE-LB-001" autocomplete="off">
+          </div>
+          <div class="field-inline">
+            <label for="history-version">Version</label>
+            <select id="history-version">
+              <option value="">All versions</option>
+              <option value="V1">V1</option>
+              <option value="V2">V2</option>
+              <option value="V3">V3</option>
+            </select>
+          </div>
+        </div>
+        <div class="history-layout">
+          <div id="history-results" class="history-results" role="listbox" aria-label="Matching Leanbots"></div>
+          <div id="history-timeline" class="history-timeline" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section id="reports" aria-labelledby="reports-heading">
+        <div class="section-head">
+          <h2 id="reports-heading">Monthly Report</h2>
+        </div>
+        <p class="insight" id="report-insight"></p>
+        <div class="stats" id="report-stats"></div>
+        <div class="report-layout">
+          <div>
+            <div class="table-scroll">
+              <div class="data-table report-table" id="report-table" role="table" aria-labelledby="reports-heading"></div>
+            </div>
+            <p class="insight" id="report-note"></p>
+          </div>
+          <figure class="chart-card">
+            <figcaption>Available and complete by version and kit</figcaption>
+            <div class="chart-frame chart-frame-report">
+              <canvas id="chart-report" role="img" aria-label="Available and complete Leanbots by version and kit"></canvas>
+            </div>
+          </figure>
+        </div>
+        <div class="toolbar">
+          <button type="button" class="tx-btn" id="monthly-download-btn">Download monthly report CSV</button>
+        </div>
+        <p id="monthly-notice" class="notice" role="status" hidden></p>
       </section>
 
       <section id="transactions" aria-labelledby="transactions-heading">
@@ -145,19 +238,48 @@
         <form class="tx-form" id="tx-form-register" data-tx-panel="register">
           <div class="tx-grid">
             <label class="tx-field"><span>Serial Number *</span><input name="serialNumber" type="text" required placeholder="Text serial"></label>
-            <label class="tx-field"><span>Kit Type *</span><input name="kitType" type="text" required placeholder="e.g. Leanbot Standard"></label>
-            <label class="tx-field"><span>Version *</span><input name="version" type="text" required placeholder="e.g. V1"></label>
+            <label class="tx-field">
+              <span>Kit Type *</span>
+              <select name="kitType" required>
+                <option value="">Select...</option>
+              </select>
+            </label>
+            <label class="tx-field">
+              <span>Version *</span>
+              <select name="version" required>
+                <option value="">Select...</option>
+                <option value="V1">V1</option>
+                <option value="V2">V2</option>
+                <option value="V3">V3</option>
+              </select>
+            </label>
             <label class="tx-field">
               <span>Sold or Leased *</span>
               <select name="soldOrLeased" required>
                 <option value="">Select...</option>
                 <option value="Sold">Sold</option>
                 <option value="Leased">Leased</option>
+                <option value="N/A">N/A</option>
               </select>
             </label>
-            <label class="tx-field"><span>Physical Location</span><input name="physicalLocation" type="text" placeholder="e.g. Black Box A"></label>
-            <label class="tx-field"><span>Assigned School</span><input name="assignedSchool" type="text" placeholder="Optional"></label>
-            <label class="tx-field"><span>Assigned Business Partner</span><input name="assignedBusinessPartner" type="text" placeholder="Optional"></label>
+            <label class="tx-field">
+              <span>Physical Location</span>
+              <select name="physicalLocation">
+                <option value="">Select...</option>
+              </select>
+            </label>
+            <label class="tx-field">
+              <span>Assigned School</span>
+              <select name="assignedSchool">
+                <option value="">Select...</option>
+              </select>
+            </label>
+            <label class="tx-field">
+              <span>Assigned Business Partner</span>
+              <select name="assignedBusinessPartner">
+                <option value="">Select...</option>
+              </select>
+            </label>
             <label class="tx-field"><span>Remarks</span><input name="remarks" type="text" placeholder="Optional"></label>
           </div>
           <button type="submit" class="tx-btn">Submit registration</button>
@@ -181,9 +303,24 @@
             </label>
             <label class="tx-field"><span>Serial Number(s) *</span><input name="serialNumbers" type="text" required placeholder="Comma-separated for bulk"></label>
             <label class="tx-field"><span>Transaction Date</span><input name="transactionDate" type="date"></label>
-            <label class="tx-field"><span>New Physical Location</span><input name="newPhysicalLocation" type="text" placeholder="Approved location"></label>
-            <label class="tx-field"><span>New Assigned School</span><input name="newAssignedSchool" type="text" placeholder="Optional"></label>
-            <label class="tx-field"><span>New Assigned Business Partner</span><input name="newAssignedBusinessPartner" type="text" placeholder="Optional"></label>
+            <label class="tx-field">
+              <span>New Physical Location</span>
+              <select name="newPhysicalLocation">
+                <option value="">Select...</option>
+              </select>
+            </label>
+            <label class="tx-field">
+              <span>New Assigned School</span>
+              <select name="newAssignedSchool">
+                <option value="">Select...</option>
+              </select>
+            </label>
+            <label class="tx-field">
+              <span>New Assigned Business Partner</span>
+              <select name="newAssignedBusinessPartner">
+                <option value="">Select...</option>
+              </select>
+            </label>
             <label class="tx-field"><span>Reference Document</span><input name="referenceDocument" type="text" placeholder="Optional"></label>
             <label class="tx-field"><span>Remarks</span><input name="remarks" type="text" placeholder="Optional"></label>
             <label class="tx-check"><input name="endBusinessPartner" type="checkbox"><span>End business partner (clears school &amp; partner, moves to DHPC storage)</span></label>
@@ -202,6 +339,14 @@
         </form>
 
         <form class="tx-form" id="tx-form-repair" data-tx-panel="repair" hidden>
+          <div class="bulk-actions repair-template-actions">
+            <button type="button" class="tx-btn tx-btn-secondary" id="repair-template-btn">Download checking template</button>
+            <label class="tx-btn tx-btn-secondary file-btn">
+              Upload filled checking file
+              <input id="repair-upload" type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv">
+            </label>
+          </div>
+          <p id="repair-bulk-notice" class="notice" role="status" hidden></p>
           <div class="tx-grid">
             <label class="tx-field"><span>Serial Number *</span><input name="serialNumber" type="text" required placeholder="Text serial"></label>
             <label class="tx-field">
@@ -213,8 +358,18 @@
                 <option value="leasedTakeOut">Take defective serial out (Leased only)</option>
               </select>
             </label>
-            <label class="tx-field"><span>Visit Location</span><input name="visitLocation" type="text" placeholder="School or DHPC place"></label>
-            <label class="tx-field"><span>Storage Location (Leased take-out)</span><input name="storageLocation" type="text" placeholder="DHPC storage place"></label>
+            <label class="tx-field">
+              <span>Visit Location</span>
+              <select name="visitLocation">
+                <option value="">Select...</option>
+              </select>
+            </label>
+            <label class="tx-field">
+              <span>Storage Location (Leased take-out)</span>
+              <select name="storageLocation">
+                <option value="">Select...</option>
+              </select>
+            </label>
             <label class="tx-field"><span>Reference Document</span><input name="referenceDocument" type="text" placeholder="Optional"></label>
             <label class="tx-field"><span>Remarks</span><input name="remarks" type="text" placeholder="Optional"></label>
           </div>
@@ -224,7 +379,7 @@
         <div class="tx-result" id="tx-result" role="status" aria-live="polite" hidden></div>
       </section>
 
-      <p class="foot">Overview, Inventory, and Repairs tables read sample data from <code>js/data.js</code>. Transactions post to the configured Apps Script web app URL.</p>
+      <p class="foot">Overview, Inventory, Repairs, and Leanbot History read sample data from <code>js/data.js</code>. The monthly report CSV counts those sample figures and does not write the sheet. The checking template is an Excel file on the repair form. Uploading it updates this page immediately. It posts to the Apps Script web app only when a URL is entered, and that script is not deployed from this repo.</p>
     </main>
   </div>
   <noscript><p class="notice">Turn on JavaScript to calculate the sample figures.</p></noscript>
@@ -232,6 +387,8 @@
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.511.0/dist/umd/lucide.min.js"></script>
   <script src="js/data.js"></script>
   <script src="js/charts.js"></script>
+  <script src="js/repair-bulk.js"></script>
+  <script src="js/monthly-report.js"></script>
   <script src="js/app.js"></script>
   <script src="js/submit.js"></script>
 </body>

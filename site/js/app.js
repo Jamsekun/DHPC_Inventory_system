@@ -10,14 +10,39 @@
     "Pending": "pill-warn",
     "In progress": "pill-info",
     "Fixed": "pill-ok",
-    "Unrepairable": "pill-bad"
+    "Unrepairable": "pill-bad",
+    "Deployable": "pill-ok",
+    "Not Deployable": "pill-bad",
+    "Already Deployed": "pill-info",
+    "In Storage": "pill-neutral",
+    "Deployed": "pill-info",
+    "Borrowed": "pill-warn",
+    "Under Repair": "pill-warn",
+    "Retired": "pill-bad",
+    "Functional": "pill-ok",
+    "Defective": "pill-bad",
+    "Incomplete": "pill-warn"
   };
   var state = {
     query: "",
     category: "",
     repairStatus: "",
+    year: "",
+    kit: "",
+    version: "",
     inventorySort: { key: "name", dir: 1 },
-    repairSort: { key: "dateIn", dir: -1 }
+    leanbotSort: { key: "serialNumber", dir: 1 },
+    repairSort: { key: "dateIn", dir: -1 },
+    historyKit: "",
+    historySerial: "",
+    historyVersion: "",
+    historySelected: "",
+    leanbotPage: 1,
+    stockPage: 1,
+    repairPage: 1,
+    leanbotPageSize: 10,
+    stockPageSize: 10,
+    repairPageSize: 10
   };
 
   function el(tag, className, text) {
@@ -94,6 +119,18 @@
       if (row.status === "Fixed" && inMonth(row.dateClosed, lastMonth)) fixedLast += 1;
       if (inMonth(row.dateIn, now)) openedThis += 1;
     });
+    var fleet = { deployable: 0, deployed: 0, notDeployable: 0, underRepair: 0, borrowed: 0, functional: 0, defective: 0, incomplete: 0, total: 0 };
+    (data.leanbots || []).forEach(function (unit) {
+      fleet.total += 1;
+      if (unit.deployability === "Deployable") fleet.deployable += 1;
+      else if (unit.deployability === "Already Deployed") fleet.deployed += 1;
+      else if (unit.deployability === "Not Deployable") fleet.notDeployable += 1;
+      if (unit.currentStatus === "Under Repair") fleet.underRepair += 1;
+      if (unit.currentStatus === "Borrowed") fleet.borrowed += 1;
+      if (unit.overallCondition === "Functional") fleet.functional += 1;
+      else if (unit.overallCondition === "Defective") fleet.defective += 1;
+      else if (unit.overallCondition === "Incomplete") fleet.incomplete += 1;
+    });
     return {
       total: total,
       prior: prior,
@@ -103,8 +140,16 @@
       openRepairs: openRepairs,
       fixedThis: fixedThis,
       fixedLast: fixedLast,
-      openedThis: openedThis
+      openedThis: openedThis,
+      fleet: fleet
     };
+  }
+
+  function fleetSentence(fleet) {
+    return countPhrase(fleet.deployable, "Leanbot is", "Leanbots are") + " deployable and ready to assign. " +
+      countPhrase(fleet.deployed, "Leanbot is", "Leanbots are") + " already deployed. " +
+      countPhrase(fleet.notDeployable, "Leanbot is", "Leanbots are") + " not deployable. " +
+      countPhrase(fleet.underRepair, "Leanbot is", "Leanbots are") + " under repair.";
   }
 
   function stockSentence(summary) {
@@ -185,20 +230,18 @@
   function renderInsights(summary) {
     document.getElementById("notice").textContent = data.notice || "";
     document.getElementById("overview-insight").textContent =
-      stockSentence(summary) + " " +
-      (summary.openRepairs === 0
-        ? "No Leanbots are in repair."
-        : countPhrase(summary.openRepairs, "Leanbot is", "Leanbots are") + " in repair.");
-    document.getElementById("inventory-insight").textContent = stockSentence(summary);
+      fleetSentence(summary.fleet) + " " + stockSentence(summary);
+    document.getElementById("inventory-insight").textContent =
+      fleetSentence(summary.fleet) + " Components have no unit. Materials are office stock and keep a unit.";
     document.getElementById("repairs-insight").textContent = repairSentence(summary);
   }
 
   function renderStats(summary) {
     var specs = [
-      { icon: "package", value: summary.total, label: "Total items", trend: trendLine(summary.total, summary.prior) },
-      { icon: "triangle-alert", value: summary.low, label: "Low stock", trend: trendLine(summary.low, summary.priorLow) },
-      { icon: "wrench", value: summary.openRepairs, label: "Leanbots in repair", trend: summary.openedThis === 0 ? "None opened this month" : countPhrase(summary.openedThis, "opened this month", "opened this month") },
-      { icon: "circle-check", value: summary.fixedThis, label: "Repaired this month", trend: trendLine(summary.fixedThis, summary.fixedLast) }
+      { icon: "package", value: summary.fleet.deployable, label: "Deployable Leanbots", trend: "Ready to assign" },
+      { icon: "school", value: summary.fleet.deployed, label: "Already deployed", trend: "A school is assigned" },
+      { icon: "triangle-alert", value: summary.fleet.notDeployable, label: "Not deployable", trend: summary.fleet.defective + " defective" },
+      { icon: "wrench", value: summary.fleet.underRepair, label: "Under repair", trend: summary.openRepairs === 0 ? "No open repair rows" : countPhrase(summary.openRepairs, "open repair row", "open repair rows") }
     ];
     var host = document.getElementById("stats");
     host.textContent = "";
@@ -217,10 +260,58 @@
     });
   }
 
+  function pageSlice(rows, page, size) {
+    var total = rows.length;
+    var pages = Math.max(1, Math.ceil(total / size) || 1);
+    var current = Math.min(Math.max(1, page), pages);
+    var start = (current - 1) * size;
+    return { rows: rows.slice(start, start + size), page: current, pages: pages, start: start, total: total, size: size };
+  }
+
+  function renderPager(hostId, slice, onSize, onMove) {
+    var host = document.getElementById(hostId);
+    if (!host) return;
+    host.textContent = "";
+    var sizeLabel = el("label", "pager-size", "Rows");
+    var select = document.createElement("select");
+    select.setAttribute("aria-label", "Rows per page");
+    [10, 25, 50].forEach(function (size) {
+      var option = el("option", "", String(size));
+      option.value = String(size);
+      if (size === slice.size) option.selected = true;
+      select.appendChild(option);
+    });
+    select.addEventListener("change", function () { onSize(Number(select.value)); });
+    sizeLabel.appendChild(select);
+    var back = el("button", "tx-btn tx-btn-secondary", "Back");
+    back.type = "button";
+    back.disabled = slice.page <= 1;
+    back.addEventListener("click", function () { onMove(slice.page - 1); });
+    var next = el("button", "tx-btn tx-btn-secondary", "Next");
+    next.type = "button";
+    next.disabled = slice.page >= slice.pages;
+    next.addEventListener("click", function () { onMove(slice.page + 1); });
+    var from = slice.total === 0 ? 0 : slice.start + 1;
+    var to = slice.total === 0 ? 0 : slice.start + slice.rows.length;
+    host.appendChild(sizeLabel);
+    host.appendChild(back);
+    host.appendChild(el("span", "result-count", from + "\u2013" + to + " of " + slice.total));
+    host.appendChild(next);
+  }
+
+  function leanbotRows() {
+    return (data.leanbots || []).filter(function (unit) {
+      if (state.year && String(unit.yearArrived) !== state.year) return false;
+      if (state.kit && unit.kitType !== state.kit) return false;
+      if (state.version && unit.version !== state.version) return false;
+      return matchesQuery([unit.serialNumber, unit.kitType, unit.version, unit.yearArrived, unit.deployability, unit.currentStatus, unit.overallCondition]);
+    });
+  }
+
   function inventoryRows() {
     return (data.inventory || []).filter(function (item) {
       if (state.category && item.category !== state.category) return false;
-      return matchesQuery([item.id, item.name, item.category, stockStatus(item)]);
+      return matchesQuery([item.id, item.name, item.category, item.uom, stockStatus(item)]);
     });
   }
 
@@ -228,6 +319,58 @@
     return (data.repairs || []).filter(function (row) {
       if (state.repairStatus && row.status !== state.repairStatus) return false;
       return matchesQuery([row.unitId, row.issue, row.status, row.technician, row.notes]);
+    });
+  }
+
+  function renderLeanbots() {
+    var sorted = sortRows(leanbotRows(), state.leanbotSort, function (unit) {
+      var key = state.leanbotSort.key;
+      return unit[key] || "";
+    });
+    var slice = pageSlice(sorted, state.leanbotPage, state.leanbotPageSize);
+    state.leanbotPage = slice.page;
+    var table = document.getElementById("leanbot-table");
+    table.textContent = "";
+    var head = el("div", "data-head");
+    head.setAttribute("role", "row");
+    [
+      ["Serial number", "serialNumber"],
+      ["Year arrived", "yearArrived"],
+      ["Kit type", "kitType"],
+      ["Version", "version"],
+      ["Deployability", "deployability"],
+      ["Current status", "currentStatus"],
+      ["Overall condition", "overallCondition"]
+    ].forEach(function (pair) {
+      head.appendChild(headerButton(pair[0], pair[1], state.leanbotSort, function (key) {
+        toggleSort(state.leanbotSort, key, 1);
+        renderLeanbots();
+      }));
+    });
+    table.appendChild(head);
+    if (!slice.total) {
+      table.appendChild(el("p", "empty", "No Leanbots match."));
+    } else {
+      slice.rows.forEach(function (unit) {
+        var row = el("div", "data-row");
+        row.setAttribute("role", "row");
+        row.appendChild(cell("Serial number", el("span", "primary", unit.serialNumber)));
+        row.appendChild(cell("Year arrived", el("span", "num", unit.yearArrived || "\u2014")));
+        row.appendChild(cell("Kit type", el("span", "", unit.kitType || "\u2014")));
+        row.appendChild(cell("Version", el("span", "", unit.version || "\u2014")));
+        row.appendChild(cell("Deployability", pill(unit.deployability)));
+        row.appendChild(cell("Current status", pill(unit.currentStatus)));
+        row.appendChild(cell("Overall condition", pill(unit.overallCondition)));
+        table.appendChild(row);
+      });
+    }
+    renderPager("leanbot-pager", slice, function (size) {
+      state.leanbotPageSize = size;
+      state.leanbotPage = 1;
+      renderLeanbots();
+    }, function (page) {
+      state.leanbotPage = page;
+      renderLeanbots();
     });
   }
 
@@ -247,35 +390,47 @@
       ["Item", "name"],
       ["Category", "category"],
       ["On hand", "qty"],
+      ["Unit", "uom"],
       ["Status", "status"]
     ].forEach(function (pair) {
       head.appendChild(headerButton(pair[0], pair[1], state.inventorySort, function (key) {
         toggleSort(state.inventorySort, key, key === "qty" ? -1 : 1);
+        state.stockPage = 1;
         renderInventory();
       }));
     });
     table.appendChild(head);
-    if (!rows.length) {
-      table.appendChild(el("p", "empty", "No items match."));
-      document.getElementById("inventory-count").textContent = "Showing 0 of " + (data.inventory || []).length;
-      return;
-    }
-    rows.forEach(function (item) {
-      var status = stockStatus(item);
-      var row = el("div", "data-row");
-      row.setAttribute("role", "row");
-      row.appendChild(cell("Item", textStack(item.name, item.id)));
-      row.appendChild(cell("Category", el("span", "", item.category)));
-      var qty = el("span", "num", String(Number(item.qty) || 0));
-      var holder = el("span", "stack");
-      holder.appendChild(qty);
-      holder.appendChild(el("span", "secondary", "Reorder " + (Number(item.reorder) || 0)));
-      row.appendChild(cell("On hand", holder));
-      row.appendChild(cell("Status", pill(status)));
-      table.appendChild(row);
-    });
+    var slice = pageSlice(rows, state.stockPage, state.stockPageSize);
+    state.stockPage = slice.page;
     document.getElementById("inventory-count").textContent =
-      "Showing " + rows.length + " of " + (data.inventory || []).length;
+      "Showing " + slice.total + " of " + (data.inventory || []).length;
+    if (!slice.total) {
+      table.appendChild(el("p", "empty", "No items match."));
+    } else {
+      slice.rows.forEach(function (item) {
+        var status = stockStatus(item);
+        var row = el("div", "data-row");
+        row.setAttribute("role", "row");
+        row.appendChild(cell("Item", textStack(item.name, item.id)));
+        row.appendChild(cell("Category", el("span", "", item.category)));
+        var qty = el("span", "num", String(Number(item.qty) || 0));
+        var holder = el("span", "stack");
+        holder.appendChild(qty);
+        holder.appendChild(el("span", "secondary", "Reorder " + (Number(item.reorder) || 0)));
+        row.appendChild(cell("On hand", holder));
+        row.appendChild(cell("Unit", el("span", "", item.category === "Components" ? "\u2014" : (item.uom || "\u2014"))));
+        row.appendChild(cell("Status", pill(status)));
+        table.appendChild(row);
+      });
+    }
+    renderPager("stock-pager", slice, function (size) {
+      state.stockPageSize = size;
+      state.stockPage = 1;
+      renderInventory();
+    }, function (page) {
+      state.stockPage = page;
+      renderInventory();
+    });
   }
 
   function renderRepairs() {
@@ -304,12 +459,14 @@
       }));
     });
     table.appendChild(head);
-    if (!rows.length) {
+    var slice = pageSlice(rows, state.repairPage, state.repairPageSize);
+    state.repairPage = slice.page;
+    document.getElementById("repairs-count").textContent =
+      "Showing " + slice.total + " of " + (data.repairs || []).length;
+    if (!slice.total) {
       table.appendChild(el("p", "empty", "No repairs match."));
-      document.getElementById("repairs-count").textContent = "Showing 0 of " + (data.repairs || []).length;
-      return;
     }
-    rows.forEach(function (row) {
+    slice.rows.forEach(function (row) {
       var line = el("div", "data-row");
       line.setAttribute("role", "row");
       line.appendChild(cell("Unit", el("span", "primary", row.unitId)));
@@ -319,8 +476,14 @@
       line.appendChild(cell("Technician", el("span", "", row.technician || "—")));
       table.appendChild(line);
     });
-    document.getElementById("repairs-count").textContent =
-      "Showing " + rows.length + " of " + (data.repairs || []).length;
+    renderPager("repairs-pager", slice, function (size) {
+      state.repairPageSize = size;
+      state.repairPage = 1;
+      renderRepairs();
+    }, function (page) {
+      state.repairPage = page;
+      renderRepairs();
+    });
   }
 
   function toggleSort(sort, key, firstDir) {
@@ -332,22 +495,25 @@
   }
 
   function chartPayload(now) {
-    var totals = {};
-    (data.inventory || []).forEach(function (item) {
-      var name = item.category || "Other";
-      totals[name] = (totals[name] || 0) + (Number(item.qty) || 0);
+    var order = ["Deployable", "Already Deployed", "Not Deployable"];
+    var totals = { "Deployable": 0, "Already Deployed": 0, "Not Deployable": 0 };
+    (data.leanbots || []).forEach(function (unit) {
+      var name = unit.deployability || "Not Deployable";
+      if (totals[name] == null) totals[name] = 0;
+      totals[name] += 1;
     });
-    var categories = Object.keys(totals).sort();
+    var categories = order.filter(function (name) { return totals[name] != null; });
     var months = [];
     for (var i = 5; i >= 0; i -= 1) {
       months.push(new Date(now.getFullYear(), now.getMonth() - i, 1));
     }
-    var faults = {};
-    (data.repairs || []).forEach(function (row) {
-      var name = row.issue || "Other";
-      faults[name] = (faults[name] || 0) + 1;
+    var faults = { Functional: 0, Defective: 0, Incomplete: 0 };
+    (data.leanbots || []).forEach(function (unit) {
+      var name = unit.overallCondition || "Incomplete";
+      if (faults[name] == null) faults[name] = 0;
+      faults[name] += 1;
     });
-    var faultNames = Object.keys(faults).sort(function (a, b) { return faults[b] - faults[a]; }).slice(0, 5);
+    var faultNames = ["Functional", "Defective", "Incomplete"];
     return {
       categories: {
         labels: categories,
@@ -364,8 +530,80 @@
       faults: {
         labels: faultNames,
         values: faultNames.map(function (name) { return faults[name]; })
-      }
+      },
+      report: reportChart(window.DHPC_MONTHLY.previewMonthlyReport(data))
     };
+  }
+
+  function reportChart(preview) {
+    return {
+      labels: preview.rows.map(function (row) { return row.version + " · " + row.kit; }),
+      values: preview.rows.map(function (row) { return row.count; })
+    };
+  }
+
+  function renderReport(now) {
+    var preview = window.DHPC_MONTHLY.previewMonthlyReport(data);
+    var month = now.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+    var insight = document.getElementById("report-insight");
+    if (insight) {
+      insight.textContent = month + " preview. " +
+        countPhrase(preview.functional, "Leanbot is", "Leanbots are") +
+        " available and complete. Defective and incomplete units are left out of that count. The CSV below is this preview. It does not write the sheet, and it does not invent earlier months or delivery totals.";
+    }
+    var note = document.getElementById("report-note");
+    if (note) {
+      note.textContent = countPhrase(preview.defective, "defective Leanbot is", "defective Leanbots are") +
+        " left out, and " +
+        countPhrase(preview.incomplete, "incomplete Leanbot is", "incomplete Leanbots are") +
+        " left out." +
+        (preview.unrecorded ? " " + countPhrase(preview.unrecorded, "Leanbot has", "Leanbots have") + " no recorded condition, so " + (preview.unrecorded === 1 ? "it is" : "they are") + " left out too." : "");
+    }
+    var host = document.getElementById("report-stats");
+    if (host) {
+      host.textContent = "";
+      [
+        { icon: "circle-check", value: preview.functional, label: "Available and complete", trend: "Functional only" },
+        { icon: "package", value: preview.deployableComplete, label: "Deployable and complete", trend: "Ready to assign" },
+        { icon: "triangle-alert", value: preview.defective + preview.incomplete, label: "Left out", trend: preview.defective + " defective, " + preview.incomplete + " incomplete" }
+      ].forEach(function (spec) {
+        var card = el("article", "stat");
+        var icon = el("span", "stat-icon");
+        icon.setAttribute("aria-hidden", "true");
+        var glyph = el("i");
+        glyph.setAttribute("data-lucide", spec.icon);
+        icon.appendChild(glyph);
+        card.appendChild(icon);
+        card.appendChild(el("p", "stat-value", String(spec.value)));
+        card.appendChild(el("p", "stat-label", spec.label));
+        card.appendChild(el("p", "stat-trend", spec.trend));
+        host.appendChild(card);
+      });
+    }
+    var table = document.getElementById("report-table");
+    if (!table) return;
+    table.textContent = "";
+    var head = el("div", "data-head");
+    head.setAttribute("role", "row");
+    ["Version", "Kit type", "Available and complete"].forEach(function (label) {
+      var cellHead = el("span", "", label);
+      cellHead.setAttribute("role", "columnheader");
+      head.appendChild(cellHead);
+      return cellHead;
+    });
+    table.appendChild(head);
+    if (!preview.rows.length) {
+      table.appendChild(el("p", "empty", "No Functional Leanbots are in this preview."));
+      return;
+    }
+    preview.rows.forEach(function (row) {
+      var line = el("div", "data-row");
+      line.setAttribute("role", "row");
+      line.appendChild(cell("Version", el("span", "primary", row.version)));
+      line.appendChild(cell("Kit type", el("span", "", row.kit)));
+      line.appendChild(cell("Available and complete", el("span", "num", String(row.count))));
+      table.appendChild(line);
+    });
   }
 
   function describeCharts(payload) {
@@ -387,6 +625,12 @@
         return label + " " + payload.faults.values[index];
       }).join(", ") || "No faults");
     }
+    var report = document.getElementById("chart-report");
+    if (report && payload.report) {
+      report.setAttribute("aria-label", payload.report.labels.map(function (label, index) {
+        return label + " " + payload.report.values[index];
+      }).join(", ") || "No available and complete Leanbots");
+    }
   }
 
   function showChartFallback() {
@@ -396,18 +640,26 @@
     });
   }
 
-  function fillFilters() {
-    var categories = [];
-    (data.inventory || []).forEach(function (item) {
-      if (item.category && categories.indexOf(item.category) === -1) categories.push(item.category);
-    });
-    categories.sort();
-    var categorySelect = document.getElementById("category-filter");
-    categories.forEach(function (name) {
+  function fillSelect(id, values) {
+    var select = document.getElementById(id);
+    values.forEach(function (name) {
       var option = el("option", "", name);
       option.value = name;
-      categorySelect.appendChild(option);
+      select.appendChild(option);
     });
+  }
+
+  function fillFilters() {
+    var years = [];
+    var kits = [];
+    (data.leanbots || []).forEach(function (unit) {
+      if (unit.yearArrived && years.indexOf(String(unit.yearArrived)) === -1) years.push(String(unit.yearArrived));
+      if (unit.kitType && kits.indexOf(unit.kitType) === -1) kits.push(unit.kitType);
+    });
+    years.sort();
+    kits.sort();
+    fillSelect("year-filter", years);
+    fillSelect("kit-filter", kits);
     var statuses = ["Pending", "In progress", "Fixed", "Unrepairable"];
     (data.repairs || []).forEach(function (row) {
       if (row.status && statuses.indexOf(row.status) === -1) statuses.push(row.status);
@@ -478,9 +730,265 @@
     }
   }
 
+  function isoDate(date) {
+    var month = String(date.getMonth() + 1);
+    var day = String(date.getDate());
+    if (month.length < 2) month = "0" + month;
+    if (day.length < 2) day = "0" + day;
+    return date.getFullYear() + "-" + month + "-" + day;
+  }
+
+  function historyDateLabel(iso) {
+    var date = parseDate(iso);
+    if (!date) return iso || "";
+    var month = String(date.getMonth() + 1);
+    var day = String(date.getDate());
+    if (month.length < 2) month = "0" + month;
+    if (day.length < 2) day = "0" + day;
+    return month + "/" + day + "/" + date.getFullYear();
+  }
+
+  function historyUnits() {
+    return (data.leanbots || []).filter(function (unit) {
+      if (state.historyKit && unit.kitType !== state.historyKit) return false;
+      if (state.historyVersion && unit.version !== state.historyVersion) return false;
+      if (state.historySerial && String(unit.serialNumber).toLowerCase().indexOf(state.historySerial.toLowerCase()) === -1) return false;
+      return matchesQuery([unit.serialNumber, unit.kitType || "", unit.version || ""]);
+    }).sort(function (a, b) {
+      return String(a.serialNumber).localeCompare(String(b.serialNumber));
+    });
+  }
+
+  function fillHistoryKits() {
+    var select = document.getElementById("history-kit");
+    if (!select) return;
+    var current = state.historyKit;
+    var names = {};
+    (data.leanbots || []).forEach(function (unit) {
+      if (unit.kitType) names[unit.kitType] = true;
+    });
+    select.innerHTML = "";
+    var all = document.createElement("option");
+    all.value = "";
+    all.textContent = "All kit types";
+    select.appendChild(all);
+    Object.keys(names).sort().forEach(function (name) {
+      var option = document.createElement("option");
+      option.value = name;
+      option.textContent = name;
+      select.appendChild(option);
+    });
+    if (names[current]) select.value = current;
+    else {
+      state.historyKit = "";
+      select.value = "";
+    }
+  }
+
+  function renderHistory() {
+    fillHistoryKits();
+    var results = document.getElementById("history-results");
+    var timeline = document.getElementById("history-timeline");
+    if (!results || !timeline) return;
+    results.textContent = "";
+    timeline.textContent = "";
+    var units = historyUnits();
+    if (!units.some(function (unit) { return unit.serialNumber === state.historySelected; })) {
+      state.historySelected = "";
+    }
+    if (!units.length) results.appendChild(el("p", "empty", "No Leanbots match."));
+    units.forEach(function (unit) {
+      var selected = unit.serialNumber === state.historySelected;
+      var button = el("button", "history-result" + (selected ? " is-selected" : ""));
+      button.type = "button";
+      button.setAttribute("role", "option");
+      button.setAttribute("aria-selected", selected ? "true" : "false");
+      button.appendChild(el("strong", "", unit.serialNumber));
+      button.appendChild(el("span", "", (unit.kitType || "Kit type not recorded") + " · " + (unit.version || "Version not recorded")));
+      button.addEventListener("click", function () {
+        state.historySelected = unit.serialNumber;
+        renderHistory();
+      });
+      results.appendChild(button);
+    });
+    var chosen = units.filter(function (unit) { return unit.serialNumber === state.historySelected; })[0];
+    if (!chosen) {
+      timeline.appendChild(el("p", "empty", "Select a Leanbot to see its history."));
+      return;
+    }
+    var events = (chosen.events || []).slice().sort(function (a, b) {
+      return String(a.date).localeCompare(String(b.date));
+    });
+    if (!events.length) {
+      timeline.appendChild(el("p", "empty", "This Leanbot has no dated remarks yet."));
+      return;
+    }
+    var list = document.createElement("ol");
+    list.className = "timeline";
+    events.forEach(function (event, index) {
+      var item = document.createElement("li");
+      item.className = "timeline-item" + (index === events.length - 1 ? " is-current" : "");
+      var mark = document.createElement("span");
+      mark.className = "timeline-mark";
+      mark.setAttribute("aria-hidden", "true");
+      item.appendChild(mark);
+      item.appendChild(el("p", "timeline-copy", historyDateLabel(event.date) + ": " + event.note));
+      list.appendChild(item);
+    });
+    timeline.appendChild(list);
+  }
+
+  function downloadText(filename, text) {
+    var blob = new Blob([text], { type: "text/csv;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function showBulkNotice(ok, text) {
+    var notice = document.getElementById("repair-bulk-notice");
+    if (!notice) return;
+    notice.hidden = false;
+    notice.className = ok ? "notice" : "notice tx-result-err";
+    notice.textContent = text;
+  }
+
+  function refreshAfterSampleEdit() {
+    var now = referenceDate();
+    var summary = summarize(now);
+    renderInsights(summary);
+    renderStats(summary);
+    renderReport(now);
+    renderLeanbots();
+    renderRepairs();
+    renderHistory();
+    paintCharts(chartPayload(now));
+  }
+
+  function applyCheckingUpdates(updates, whenIso) {
+    if (!data.leanbots) data.leanbots = [];
+    updates.forEach(function (update) {
+      data.repairs.push({
+        unitId: update.serialNumber,
+        issue: update.summary,
+        dateIn: whenIso,
+        dateClosed: update.status === "Fixed" ? whenIso : "",
+        status: update.status,
+        technician: update.inspector || "Sample upload",
+        notes: "Sample upload. " + update.summary
+      });
+      var unit = data.leanbots.filter(function (item) {
+        return item.serialNumber === update.serialNumber;
+      })[0];
+      if (!unit) {
+        unit = { serialNumber: update.serialNumber, kitType: "", version: update.version, events: [] };
+        data.leanbots.push(unit);
+      }
+      unit.events = unit.events || [];
+      unit.events.push({ date: whenIso, note: update.summary });
+    });
+    refreshAfterSampleEdit();
+  }
+
+  function noticeLines(updates) {
+    return updates.map(function (update) {
+      return update.serialNumber + " " + update.version + " — " + update.summary;
+    }).join("\n");
+  }
+
+  function postRepairBulk(updates) {
+    var urlInput = document.getElementById("tx-webapp-url");
+    var userInput = document.getElementById("tx-processed-by");
+    var url = urlInput ? urlInput.value.trim() : "";
+    if (!url) return Promise.resolve(null);
+    var processedBy = userInput ? userInput.value.trim() : "";
+    if (!processedBy) {
+      return Promise.resolve({
+        ok: false,
+        errors: [{ message: "Enter a USER_MASTER display name before the sheet can be updated." }]
+      });
+    }
+    return fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        action: "repairBulk",
+        data: {
+          processedBy: processedBy,
+          lines: updates.map(function (update) {
+            return {
+              serialNumber: update.serialNumber,
+              version: update.version,
+              inspector: update.inspector,
+              remarks: update.remarks,
+              actionRequired: update.actionRequired,
+              sourceRow: update.sourceRow,
+              cells: (update.cells || []).map(function (cell) {
+                return { component: cell.component, word: cell.word };
+              })
+            };
+          })
+        }
+      })
+    }).then(function (res) {
+      return res.text().then(function (text) {
+        try {
+          return JSON.parse(text);
+        } catch (e) {
+          throw new Error("Non-JSON response (" + res.status + "): " + text.slice(0, 200));
+        }
+      });
+    });
+  }
+
+  function onRepairFile(file) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      window.DHPC_REPAIR_BULK.parseRepairCheckingFile(new Uint8Array(reader.result)).then(function (parsed) {
+        if (!parsed.ok) {
+          showBulkNotice(false, "Nothing was updated.\n" + parsed.errors.join("\n"));
+          return;
+        }
+        var when = isoDate(referenceDate());
+        return postRepairBulk(parsed.updates).then(function (json) {
+          if (json === null) {
+            applyCheckingUpdates(parsed.updates, when);
+            showBulkNotice(true, "Updated " + parsed.updates.length + " Leanbot repair " + (parsed.updates.length === 1 ? "row" : "rows") + " on this page. The Google Sheet was not written. No web app URL is set, and this Apps Script source is not deployed.\n" + noticeLines(parsed.updates));
+            return;
+          }
+          if (!json || !json.ok) {
+            var errors = ((json && json.errors) || []).map(function (error) { return error.message || String(error); });
+            showBulkNotice(false, "Nothing was updated.\n" + (errors.join("\n") || "The sheet rejected the file."));
+            return;
+          }
+          var applied = (json.updated || parsed.updates).map(function (item, index) {
+            var local = parsed.updates[index] || {};
+            return {
+              serialNumber: item.serialNumber,
+              version: item.version || local.version,
+              summary: item.summary || local.summary,
+              status: item.status || local.status || "In progress",
+              inspector: local.inspector || ""
+            };
+          });
+          applyCheckingUpdates(applied, when);
+          showBulkNotice(true, "Updated " + applied.length + " Leanbot repair " + (applied.length === 1 ? "row" : "rows") + " on the sheet and on this page" + (json.transactionReference ? " (" + json.transactionReference + ")" : "") + ".\n" + noticeLines(applied));
+        });
+      }).catch(function (err) {
+        showBulkNotice(false, "Nothing was updated. Request failed.\n" + String(err && err.message ? err.message : err));
+      });
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
   function spy() {
     var current = "overview";
-    ["overview", "inventory", "repairs"].forEach(function (id) {
+    ["overview", "inventory", "repairs", "history", "reports", "transactions"].forEach(function (id) {
       var node = document.getElementById(id);
       if (node && node.getBoundingClientRect().top <= 140) current = id;
     });
@@ -493,16 +1001,77 @@
   function bind(payload) {
     document.getElementById("search").addEventListener("input", function (event) {
       state.query = String(event.target.value || "").trim().toLowerCase();
+      state.leanbotPage = 1;
+      state.stockPage = 1;
+      state.repairPage = 1;
+      renderLeanbots();
       renderInventory();
       renderRepairs();
+      renderHistory();
+    });
+    document.getElementById("year-filter").addEventListener("change", function (event) {
+      state.year = event.target.value;
+      state.leanbotPage = 1;
+      renderLeanbots();
+    });
+    document.getElementById("kit-filter").addEventListener("change", function (event) {
+      state.kit = event.target.value;
+      state.leanbotPage = 1;
+      renderLeanbots();
+    });
+    document.getElementById("version-filter").addEventListener("change", function (event) {
+      state.version = event.target.value;
+      state.leanbotPage = 1;
+      renderLeanbots();
     });
     document.getElementById("category-filter").addEventListener("change", function (event) {
       state.category = event.target.value;
+      state.stockPage = 1;
       renderInventory();
     });
     document.getElementById("status-filter").addEventListener("change", function (event) {
       state.repairStatus = event.target.value;
+      state.repairPage = 1;
       renderRepairs();
+    });
+    document.getElementById("history-kit").addEventListener("change", function (event) {
+      state.historyKit = event.target.value;
+      renderHistory();
+    });
+    document.getElementById("history-version").addEventListener("change", function (event) {
+      state.historyVersion = event.target.value;
+      renderHistory();
+    });
+    document.getElementById("history-serial").addEventListener("input", function (event) {
+      state.historySerial = String(event.target.value || "").trim();
+      renderHistory();
+    });
+    document.getElementById("repair-template-btn").addEventListener("click", function () {
+      var bytes = window.DHPC_REPAIR_BULK.templateXlsx();
+      var blob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement("a");
+      link.href = url;
+      link.download = "leanbot-repair-checking.xlsx";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      showBulkNotice(true, "Downloaded leanbot-repair-checking.xlsx. Fill one row per Leanbot. Use the dropdowns. Version must be V1, V2, or V3. Then upload the filled file.");
+    });
+    document.getElementById("repair-upload").addEventListener("change", function (event) {
+      var file = event.target.files && event.target.files[0];
+      event.target.value = "";
+      if (file) onRepairFile(file);
+    });
+    document.getElementById("monthly-download-btn").addEventListener("click", function () {
+      var when = referenceDate();
+      var csv = window.DHPC_MONTHLY.buildMonthlyReportCsv(data, when);
+      var name = window.DHPC_MONTHLY.filename(when);
+      downloadText(name, csv);
+      var notice = document.getElementById("monthly-notice");
+      notice.hidden = false;
+      notice.textContent = "Downloaded " + name + ". The counts are the labeled sample on this page. MONTHLY_REPORT was not written.";
     });
     document.getElementById("theme-btn").addEventListener("click", function () {
       var next = themeName() === "dark" ? "light" : "dark";
@@ -535,8 +1104,11 @@
   fillFilters();
   renderInsights(summary);
   renderStats(summary);
+  renderLeanbots();
   renderInventory();
   renderRepairs();
+  renderHistory();
+  renderReport(now);
   syncThemeButton();
   paintCharts(payload);
   bind(payload);

@@ -822,7 +822,7 @@ Do not sum unlike UOM quantities into a misleading aggregate.
 -   Corrected/regenerated reports must be saved separately; never
     overwrite the original.
 -   Record report generation timestamp.
--   Output Google Sheets and PDF.
+-   Output Google Sheets snapshot. The site offers the monthly report as a downloadable CSV (DEC-2026-12-09-010). No PDF is added.
 -   Cancelled transactions excluded from operational report totals but
     retained in audit history.
 

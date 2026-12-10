@@ -47,7 +47,8 @@ Create or update every tab and named header from the catalog on the named spread
 3. `LOCATION_MASTER` column `Location Name` holds Black Box A, Black Box B, Brown Box A, James room, and each of the 22 school names. Business partners are not locations.
 4. `PARTNER_MASTER` columns are `Partner Name` and `Partner Kind` (`School` or `Business Partner`). The 22 schools and four business partners are separate rows. Kit types are Standard Kit, Advanced kit, and IoT kit. Sample users are USR-0001 James Balolong Admin Active, USR-0002 Juis Astronomo User Active, USR-0003 Miss Bev Admin Active, and USR-0004 Hillard Genovia User Inactive. Created and updated fields were left blank. Units are Boxes, pieces, sets, packs, rolls, meters, and liters. Boxes and pieces were named by the user. The other five were chosen in this pass.
 5. `VERSION_MASTER` columns are `Kit Type` and `Version`. Standard Kit, Advanced kit, and IoT kit each have V1, V2, and V3.
-6. No historical Leanbots or materials stock were imported. Material categories stayed unseeded. Section 8 auth stays open. These headings are not a plan column list. `headersAreComplete` stays false.
+6. Those kit types, versions, location names, schools, and business partners are the dropdown choices on the transaction forms. Kit type, version, physical location, assigned school, and assigned business partner are not free text. Physical location choices are the four DHPC places plus each school. Assigned school and assigned business partner stay on their own lists.
+7. No historical Leanbots or materials stock were imported. Material categories stayed unseeded. Section 8 auth stays open. These headings are not a plan column list. `headersAreComplete` stays false.
 
 ### Phase D — Protection intent — recorded 2026-12-09
 

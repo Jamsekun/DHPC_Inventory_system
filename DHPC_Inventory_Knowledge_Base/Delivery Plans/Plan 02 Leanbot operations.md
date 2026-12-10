@@ -29,7 +29,7 @@ Post Leanbot registration, movements, inspections, and repairs into the named sh
 
 ### Phase C — Movements
 
-1. Support all §6.1 movement types on the log, including pull-out (physical location only), transfer (the school may change while the business partner stays), and "Repair will not be attempted again" (Sold kits only). The posting functions cover those types. The page does not post them.
+1. Support all §6.1 movement types on the log, including pull-out (physical location only), transfer (the school may change while the business partner stays), and "Repair will not be attempted again" (Sold kits only). The posting functions cover those types. The page posts them when a web app URL is set. New physical location, new assigned school, and new assigned business partner are dropdowns of the Plan 01 seeded lists.
 2. Bulk movement: one shared transaction reference, one line per serial; all-or-nothing.
 3. A successful post updates physical location, assigned school, and assigned business partner. Do not write a custodian.
 4. A pull-out changes the physical location only. An explicit end of the business partner clears the school and sets the location to a DHPC storage place in that same post. Retirement clears the school and the business partner and leaves the location as it is.
@@ -50,6 +50,7 @@ Post Leanbot registration, movements, inspections, and repairs into the named sh
 
 1. Enable Submit only after chat names the spreadsheet (done) and an Apps Script web app URL.
 2. Pages still hosts static files only; the sheet remains the only record (DEC-2026-12-09-003).
+3. Kit Type, Version, Physical Location, Assigned School, and Assigned Business Partner are dropdowns of the seeded masters. Version lists V1, V2, and V3 whether or not a kit type is selected (DEC-2026-12-09-011). Visit location uses the physical-location list. A leased take-out storage location lists only the four DHPC places. Serial number and remarks stay text.
 
 ## Done when
 

@@ -23,3 +23,12 @@ Sessions are history. They stay out of the graph on purpose.
 - [[Session 2026-12-09 materials posting]] — Plan 03 phases A–C as Apps Script source. Not synced, not run on the sheet, not locked.
 - [[Session 2026-12-09 plan 01 status review]] — Plan 01 Done when matches the repo record. Status still says in progress. Hub unchanged.
 - [[Session 2026-12-09 plan 02 review]] — Plan 02 phases A–D match the repo except borrowing from a non-DHPC place, which now rejects. Expected return date and section 9 stay open.
+- [[Session 2026-12-09 plan 03 review]] — Plan 03 phases A–C match the repo and 70 materials tests pass. Status line drift and `Location ID` school-exclusion gap recorded.
+- [[Session 2026-12-09 plan 03 location fix]] — Plan 03 status matches the source. A school or partner name cannot be a materials Location ID. Live sheet still not synced.
+- [[Session 2026-12-09 views dashboard reports]] — Plan 04 phases A–D as Apps Script source. Not synced, not run on the sheet, not locked.
+- [[Session 2026-12-09 master dropdowns]] — Kit type, version, location, school, and partner on the transaction forms are dropdowns of the seeded masters.
+- [[Session 2026-12-09 built plans review]] — Review of the built plans. Monthly report, version list, Sold or Leased N/A, repair bulk file, and Leanbot History were gaps.
+- [[Session 2026-12-09 monthly history repair]] — Those gaps are on the page and in local Apps Script source. Nothing was deployed.
+- [[Session 2026-12-10 categories inventory checking]] — Components and office materials locked. Inventory and overview show the sample fleet. The test-copy seed did not write.
+- [[Session 2026-12-10 monthly report preview]] — Monthly Report shows available and complete Leanbots before the CSV download. Not a new lock.
+- [[Session 2026-12-10 plan 05 hardening]] — Plan 05 phases A–C are Apps Script source. Live backup, restore, and migration did not run. Not a new lock.

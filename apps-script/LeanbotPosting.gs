@@ -14,11 +14,16 @@
  *   materials master balances and the stock views.
  * - postLeanbotRepair: appends the movement and LEANBOT_REPAIR_LOG, updates
  *   the master through the same path, and posts any component and stock lines.
+ * - postLeanbotRepairBulk: reads a checking-file batch. It appends one
+ *   LEANBOT_REPAIR_LOG row and a dated master remark per known serial.
+ *   It does not change Version, location, or materials stock. A failed
+ *   line holds the whole batch and writes nothing. Not deployed.
  *
  * Unknown serials append PENDING_SERIAL_REVIEW and do not create a master row
  * (section 3.2). Processed By is a USER_MASTER display name, not a login
- * (section 8.2). This file does not call ensureSheetStructure and does not
- * deploy.
+ * (section 8.2). When Views.gs is loaded, a successful post refreshes the
+ * calculated views. This file does not call ensureSheetStructure and does
+ * not deploy.
  */
 
 function postLeanbotRegistration(request) {
@@ -42,6 +47,12 @@ function postLeanbotInspection(request) {
 function postLeanbotRepair(request) {
   return runUnderLeanbotLock_(function (store) {
     return commitLeanbotRepair_(store, request || {});
+  });
+}
+
+function postLeanbotRepairBulk(request) {
+  return runUnderLeanbotLock_(function (store) {
+    return commitRepairCheckingBulk_(store, request || {});
   });
 }
 
@@ -450,7 +461,89 @@ function writeLeanbotBundle_(store, begun, request, plans, extraAudits) {
   return finishLeanbotCommit_(store, begun, request, txn, plans.map(function (item) { return item.serial; }));
 }
 
-function finishLeanbotCommit_(store, begun, request, txn, serials) {
+function commitRepairCheckingBulk_(store, request) {
+  var begun = beginLeanbotCommit_(store, request);
+  if (begun.replay) return begun.replay;
+  if (begun.ok === false) return begun;
+  var planned = planRepairCheckingBulk_(request.lines || []);
+  if (!planned.ok) return { ok: false, errors: planned.errors };
+  var pending = [];
+  planned.updates.forEach(function (update) {
+    if (!findLeanbot_(store, update.serialNumber)) pending.push(update.serialNumber);
+  });
+  if (pending.length) {
+    return {
+      ok: false,
+      errors: [leanbotError_(pending.join(', '), 'UNKNOWN_SERIAL', 'These serials are not on LEANBOT_MASTER, so the whole checking file was held and nothing was written: ' + pending.join(', ') + '.')]
+    };
+  }
+  var txn = nextSequenceIds_(usedIds_(store, 'TXN'), 'TXN', 1)[0];
+  var dated = historyDate_(begun.now);
+  var repairRows = [];
+  var audits = [];
+  var masterWrites = [];
+  var updated = [];
+  planned.updates.forEach(function (update) {
+    var master = findLeanbot_(store, update.serialNumber);
+    var current = masterStateFromRow_(master.values);
+    var line = dated + ': ' + update.summary;
+    var remarks = current.remarks ? current.remarks + '\n' + line : line;
+    var committed = commitMasterFields_(master.values, { remarks: remarks }, begun.context.dhpcPlaces, {
+      now: begun.now,
+      user: begun.user.displayName,
+      isNew: false
+    });
+    masterWrites.push({ rowNumber: master.rowNumber, values: committed.values });
+    repairRows.push({
+      'Transaction ID / Transaction Reference': txn,
+      'Serial Number': update.serialNumber,
+      'Transaction Type': 'Repair/maintenance',
+      'Processed By': begun.user.displayName,
+      'Remarks': line,
+      'System Timestamp': begun.now
+    });
+    audits = audits.concat(auditRows_(begun.user, begun.now, 'Leanbot checking upload', update.serialNumber, txn, committed.diffs, request.reason));
+    updated.push({
+      serialNumber: update.serialNumber,
+      version: update.version,
+      summary: update.summary,
+      historyNote: line,
+      status: update.status
+    });
+  });
+  var missing = missingSheetHeaders_(store, [
+    { sheet: 'LEANBOT_REPAIR_LOG', keys: Object.keys(repairRows[0]) },
+    { sheet: 'AUDIT_LOG', keys: Object.keys(audits[0]) },
+    { sheet: 'LEANBOT_MASTER', keys: Object.keys(masterWrites[0].values) }
+  ]);
+  if (missing.length) return missingColumnResult_(missing);
+  var wrote = store.appendObjects('LEANBOT_REPAIR_LOG', repairRows);
+  if (!wrote.ok) return missingColumnResult_(wrote.missing);
+  wrote = store.appendObjects('AUDIT_LOG', audits);
+  if (!wrote.ok) return missingColumnResult_(wrote.missing);
+  var i;
+  for (i = 0; i < masterWrites.length; i++) {
+    var saved = store.updateObject('LEANBOT_MASTER', masterWrites[i].rowNumber, masterWrites[i].values);
+    if (!saved.ok) return missingColumnResult_(saved.missing);
+  }
+  return finishLeanbotCommit_(store, begun, request, txn, updated.map(function (item) { return item.serialNumber; }), {
+    updated: updated
+  });
+}
+
+function historyDate_(date) {
+  var month = String(date.getMonth() + 1);
+  var day = String(date.getDate());
+  if (month.length < 2) month = '0' + month;
+  if (day.length < 2) day = '0' + day;
+  return month + '/' + day + '/' + date.getFullYear();
+}
+
+function finishLeanbotCommit_(store, begun, request, txn, serials, extras) {
+  if (typeof refreshCalculatedViews_ === 'function') {
+    var views = refreshCalculatedViews_(store, { user: begun.user.displayName, now: begun.now });
+    if (!views.ok) return views;
+  }
   var result = {
     ok: true,
     transactionReference: txn,
@@ -459,6 +552,7 @@ function finishLeanbotCommit_(store, begun, request, txn, serials) {
     userId: begun.user.id,
     serials: serials
   };
+  Object.keys(extras || {}).forEach(function (key) { result[key] = extras[key]; });
   if (begun.submissionId) store.saveSubmission(begun.submissionId, result);
   return result;
 }
@@ -612,6 +706,9 @@ function buildLeanbotContext_(store) {
     if (id) materialIds[id] = true;
   });
   var txRows = store.listRows('MATERIALS_TRANSACTION_LOG').map(function (row) { return row.values; });
+  var cancelled = typeof auditCancelledMap_ === 'function'
+    ? auditCancelledMap_(store.listRows('AUDIT_LOG').map(function (row) { return row.values; }))
+    : null;
   return {
     locations: locations,
     schools: schools,
@@ -622,7 +719,7 @@ function buildLeanbotContext_(store) {
     users: users,
     checklist: checklist,
     materialIds: materialIds,
-    balances: foldMaterialBalances_(materialRows, txRows)
+    balances: foldMaterialBalances_(materialRows, txRows, cancelled)
   };
 }
 

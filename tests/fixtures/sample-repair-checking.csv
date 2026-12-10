@@ -1,0 +1,11 @@
+No.,Leanbot Serial No.,Version,Inspection by: [Name],Arduino Nano,Left Servo,Right Servo,RGB LEDs,Ultrasonic Sensor HC-SR04,Stepper Motor Left,Stepper Motor Right,IR Sensors (8x) ITR20001/T,Bluetooth Module HC-05,Color & Gesture Sensor APDS-9960,Sound Sensor MAX4466 (A6),Gyro Sensor MPU6050,WiFi Module ESP-01S,Soil Moisture Sensor HW-390 (A0),"Temperature & Humidity Sensor BME/BMP280 (0x76, A4/A5)",Pulse Oximeter MAX30102,OLED Display SSD1306 128x64 I2C,Motion Detector HC-SR501,IOT Extension,Type C Converter,Download Cable,Red Remover,Power Bank,Main Board,Power Meter,Battery,Power Button,Action Required (Auto),Remarks
+1,SAMPLE-LB-001,V1,Sample Tech A,Working,,,Present,,,,,,,,,,,,,,,,,,,,,,,,,Sample note 1
+2,SAMPLE-LB-202,V2,Sample Tech A,Added,,,Present,,,,,,,,,,,,,,,,,,,,,,,,,Sample note 2
+3,SAMPLE-LB-203,V3,Sample Tech A,Working,,,Missing,,,,,,,,,,,,,,,,,,,,,,,,,Sample note 3
+4,SAMPLE-LB-204,V1,Sample Tech A,Added,,,Present,,,,,,,,,,,,,,,,,,,,,,,,,Sample note 4
+5,SAMPLE-LB-205,V2,Sample Tech A,Working,,,Present,,,,,,,,,,,,,,,,,,,,,,,,,Sample note 5
+6,SAMPLE-LB-206,V3,Sample Tech A,Added,,,Missing,,,,,,,,,,,,,,,,,,,,,,,,,Sample note 6
+7,SAMPLE-LB-207,V1,Sample Tech A,Working,,,Present,,,,,,,,,,,,,,,,,,,,,,,,,Sample note 7
+8,SAMPLE-LB-208,V2,Sample Tech A,Added,,,Present,,,,,,,,,,,,,,,,,,,,,,,,,Sample note 8
+9,SAMPLE-LB-209,V3,Sample Tech A,Working,,,Missing,,,,,,,,,,,,,,,,,,,,,,,,,Sample note 9
+10,SAMPLE-LB-210,V1,Sample Tech A,Added,,,Present,,,,,,,,,,,,,,,,,,,,,,,,,Sample note 10

@@ -6,7 +6,8 @@
  * Deployability and Current Status (section 4.2).
  *
  * Serial Number stays text (section 3.1). Sold or Leased is stored only
- * from an explicit registration value (sections 4.1 and 6.3).
+ * from an explicit registration value: Sold, Leased, or N/A
+ * (sections 4.1 and 6.3, DEC-2026-12-09-012). N/A is not inferred.
  */
 
 var LEANBOT_MOVEMENT_TYPES = [
@@ -704,8 +705,8 @@ function planRegistration_(input, context) {
   var serial = leanbotTextSerial_(input.serialNumber);
   if (!serial.ok) return { ok: false, errors: [serial.error] };
   var sold = input.soldOrLeased;
-  if (sold !== 'Sold' && sold !== 'Leased') {
-    return failPlan_(serial.serial, 'VALIDATION', 'Registration must record Sold or Leased on the kit. It is not inferred from the school or the business partner (section 6.3).');
+  if (sold !== 'Sold' && sold !== 'Leased' && sold !== 'N/A') {
+    return failPlan_(serial.serial, 'VALIDATION', 'Registration must record Sold or Leased, or N/A, on the kit. N/A is stock that is not sold and not leased, including stock at the DHPC office. It is not inferred from the school or the business partner (section 6.3).');
   }
   var kit = findActiveKit_(context, String(input.kitType || '').trim(), String(input.version || '').trim());
   if (!kit.ok) return failPlan_(serial.serial, 'INACTIVE_KIT', kit.message);
@@ -912,7 +913,7 @@ function repairAgreesWithInspection_(outcome, condition) {
   return '';
 }
 
-function foldMaterialBalances_(masterRows, txRows) {
+function foldMaterialBalances_(masterRows, txRows, cancelled) {
   var balances = {};
   (masterRows || []).forEach(function (row) {
     var id = String(row['Material ID'] || '').trim();
@@ -927,6 +928,8 @@ function foldMaterialBalances_(masterRows, txRows) {
   (txRows || []).forEach(function (row) {
     var id = String(row['Material ID'] || '').trim();
     if (!id) return;
+    var reference = String(row['Transaction Reference'] || '').trim();
+    if (cancelled && reference && cancelled[reference]) return;
     if (!balances[id]) balances[id] = { usable: 0, damaged: 0, unreadAdjustment: false };
     applyStoredMaterialTx_(balances[id], row, masterRows);
   });
@@ -1016,4 +1019,132 @@ function stockCoverErrors_(balances, lines) {
     }
   });
   return errors;
+}
+
+var REPAIR_CHECKING_VERSIONS_ = ['V1', 'V2', 'V3'];
+
+var REPAIR_CHECKING_PARTS_ = [
+  'Arduino Nano',
+  'Left Servo',
+  'Right Servo',
+  'RGB LEDs',
+  'Ultrasonic Sensor HC-SR04',
+  'Stepper Motor Left',
+  'Stepper Motor Right',
+  'IR Sensors (8x) ITR20001/T',
+  'Bluetooth Module HC-05',
+  'Color & Gesture Sensor APDS-9960',
+  'Sound Sensor MAX4466 (A6)',
+  'Gyro Sensor MPU6050',
+  'WiFi Module ESP-01S',
+  'Soil Moisture Sensor HW-390 (A0)',
+  'Temperature & Humidity Sensor BME/BMP280 (0x76, A4/A5)',
+  'Pulse Oximeter MAX30102',
+  'OLED Display SSD1306 128x64 I2C',
+  'Motion Detector HC-SR501',
+  'IOT Extension',
+  'Type C Converter',
+  'Download Cable',
+  'Red Remover',
+  'Power Bank',
+  'Main Board',
+  'Power Meter',
+  'Battery',
+  'Power Button'
+];
+
+function repairCheckingSummary_(cells, actionRequired, remarks) {
+  var parts = [];
+  (cells || []).forEach(function (cell) {
+    parts.push(cell.component + ': ' + cell.word);
+  });
+  var text = parts.join('; ');
+  var action = String(actionRequired || '').trim();
+  var note = String(remarks || '').trim();
+  if (action) text = text ? text + '. Action required: ' + action : 'Action required: ' + action;
+  if (note) text = text ? text + '. Remarks: ' + note : 'Remarks: ' + note;
+  return text;
+}
+
+function planRepairCheckingBulk_(lines) {
+  var source = lines || [];
+  if (!source.length) {
+    return { ok: false, errors: [leanbotError_('', 'VALIDATION', 'A checking upload needs at least one Leanbot row.')] };
+  }
+  var updates = [];
+  var errors = [];
+  var seen = {};
+  source.forEach(function (line, index) {
+    var rawSerial = line && line.serialNumber !== undefined ? String(line.serialNumber) : '';
+    var serial = leanbotTextSerial_(rawSerial);
+    var where = line && line.sourceRow ? 'row ' + line.sourceRow : 'line ' + (index + 1);
+    if (!serial.ok) {
+      errors.push(leanbotError_(rawSerial, 'VALIDATION', where + ': ' + serial.error.message));
+      return;
+    }
+    if (seen[serial.serial]) {
+      errors.push(leanbotError_(serial.serial, 'DUPLICATE_IN_BATCH', where + ': that serial is repeated in this file. Nothing was written.'));
+      return;
+    }
+    seen[serial.serial] = true;
+    var version = String(line.version || '').trim();
+    if (REPAIR_CHECKING_VERSIONS_.indexOf(version) === -1) {
+      errors.push(leanbotError_(serial.serial, 'VALIDATION', where + ': Version must be V1, V2, or V3. It is not detected from the serial or the kit.'));
+      return;
+    }
+    var cells = [];
+    var cellErrors = false;
+    (line.cells || []).forEach(function (cell) {
+      var component = String(cell && cell.component || '').replace(/\s+/g, ' ').trim();
+      var word = String(cell && cell.word || '').trim();
+      if (!word) return;
+      if (REPAIR_CHECKING_PARTS_.indexOf(component) === -1) {
+        errors.push(leanbotError_(serial.serial, 'VALIDATION', where + ': "' + component + '" is not a column on the checking template.'));
+        cellErrors = true;
+        return;
+      }
+      if (LEANBOT_UNMAPPED_WORDS.indexOf(word) !== -1) {
+        errors.push(leanbotError_(serial.serial, 'VALIDATION', where + ': ' + component + ' says ' + word + ', which does not choose Fixed or Replaced and does not change stock (section 5.2). The file was not posted.'));
+        cellErrors = true;
+        return;
+      }
+      var mapped = word === 'N/A'
+        ? { presence: 'N/A', functionality: 'N/A', action: 'None' }
+        : LEANBOT_COMPONENT_WORDS[word];
+      if (!mapped) {
+        errors.push(leanbotError_(serial.serial, 'VALIDATION', where + ': "' + word + '" on ' + component + ' is not a section 5.2 value.'));
+        cellErrors = true;
+        return;
+      }
+      cells.push({
+        component: component,
+        word: word,
+        presence: mapped.presence,
+        functionality: mapped.functionality,
+        action: mapped.action
+      });
+    });
+    if (cellErrors) return;
+    var summary = repairCheckingSummary_(cells, line.actionRequired, line.remarks);
+    if (!summary) {
+      errors.push(leanbotError_(serial.serial, 'VALIDATION', where + ': the row has no part result and no remark, so there is nothing to update.'));
+      return;
+    }
+    var open = cells.some(function (cell) {
+      return cell.presence === 'Missing' || cell.functionality === 'Defective';
+    });
+    updates.push({
+      serialNumber: serial.serial,
+      version: version,
+      inspector: String(line.inspector || '').trim(),
+      remarks: String(line.remarks || '').trim(),
+      actionRequired: String(line.actionRequired || '').trim(),
+      sourceRow: line.sourceRow || '',
+      cells: cells,
+      summary: summary,
+      status: cells.length && !open ? 'Fixed' : 'In progress'
+    });
+  });
+  if (errors.length) return { ok: false, errors: errors };
+  return { ok: true, updates: updates };
 }

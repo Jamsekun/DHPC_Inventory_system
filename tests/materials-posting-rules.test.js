@@ -67,7 +67,8 @@ function fixture(extra) {
     ],
     LOCATION_MASTER: [
       { 'Location Name': 'Black Box A' },
-      { 'Location Name': 'ICA' }
+      { 'Location Name': 'ICA' },
+      { 'Location Name': 'OITC (OPTIMUS)' }
     ],
     PARTNER_MASTER: [
       { 'Partner Name': 'ICA', 'Partner Kind': 'School' },
@@ -85,7 +86,7 @@ function fixture(extra) {
     ],
     MATERIALS_MASTER: [
       { 'Material ID': 'MAT-1', 'Material Name': 'Brain', 'Category': 'Electronic Components', 'Unit of Measurement': 'pieces', 'Beginning Stock': 5, 'Minimum Stock': 5, 'Location ID': 'Black Box A' },
-      { 'Material ID': 'MAT-2', 'Material Name': 'Motor', 'Category': 'Electronic Components', 'Unit of Measurement': 'pieces', 'Beginning Stock': 0, 'Minimum Stock': 1, 'Location ID': 'ICA' },
+      { 'Material ID': 'MAT-2', 'Material Name': 'Motor', 'Category': 'Electronic Components', 'Unit of Measurement': 'pieces', 'Beginning Stock': 0, 'Minimum Stock': 1, 'Location ID': 'Black Box A' },
       { 'Material ID': 'MAT-3', 'Material Name': 'Cable', 'Category': 'Accessories', 'Unit of Measurement': 'pieces', 'Beginning Stock': 4, 'Minimum Stock': 1, 'Location ID': 'OITC (OPTIMUS)' },
       { 'Material ID': 'MAT-4', 'Material Name': 'Tape', 'Category': 'Consumables', 'Unit of Measurement': 'cartons', 'Beginning Stock': 4, 'Minimum Stock': 1, 'Location ID': 'Black Box A' }
     ]
@@ -222,8 +223,11 @@ function post(store, lines, extra) {
   assert(!partner.ok, 'a partner name is not a materials location');
   assert(rows(store, 'MATERIALS_TRANSACTION_LOG').length === 0, 'an invalid location writes nothing');
 
+  var schoolRow = freshRow(store, 'MAT-2');
+  store.updateObject('MATERIALS_MASTER', schoolRow.rowNumber, { 'Location ID': 'ICA' });
   var school = post(store, [{ materialId: 'MAT-2', transactionType: 'Receiving', quantity: 1 }]);
-  assert(school.ok, 'a school that is also a location can hold materials');
+  assert(!school.ok, 'a school that is also a location cannot hold materials');
+  store.updateObject('MATERIALS_MASTER', schoolRow.rowNumber, { 'Location ID': 'Black Box A' });
 
   var uom = post(store, [{ materialId: 'MAT-4', transactionType: 'Receiving', quantity: 1 }]);
   assert(!uom.ok, 'a UOM outside UOM_MASTER cannot post');

@@ -589,6 +589,75 @@ assert(
   assert(moved.ok, 'a kit on an inactive version can still move');
 })();
 
+(function officeStockRegistration() {
+  var store = fixture();
+  var office = register(store, {
+    serialNumber: 'OFF-1',
+    soldOrLeased: 'N/A',
+    assignedSchool: '',
+    physicalLocation: 'Black Box A'
+  });
+  assert(office.ok, 'N/A registration is accepted ' + JSON.stringify(office.errors || office));
+  assert(master(store, 'OFF-1')['Sold or Leased'] === 'N/A', 'N/A is stored for stock that is not sold or leased');
+  var other = register(store, { serialNumber: 'OFF-2', soldOrLeased: 'Owned' });
+  assert(!other.ok && /N\/A/.test(other.errors[0].message), 'a value other than Sold, Leased, or N/A is rejected');
+  assert(!master(store, 'OFF-2'), 'rejected registration writes no master');
+})();
+
+(function repairCheckingBulk() {
+  var store = fixture();
+  putMaster(store, { serialNumber: 'LB-1', physicalLocation: 'Black Box A', remarks: 'Earlier sample note' });
+  putMaster(store, { serialNumber: 'LB-2', physicalLocation: 'ICA', assignedSchool: 'ICA' });
+  var good = context.commitRepairCheckingBulk_(store, {
+    processedBy: 'James Balolong',
+    lines: [
+      {
+        serialNumber: 'LB-1',
+        version: 'V2',
+        remarks: 'Sample note: cable reseated',
+        cells: [{ component: 'Arduino Nano', word: 'Working' }]
+      },
+      {
+        serialNumber: 'LB-2',
+        version: 'V3',
+        cells: [{ component: 'RGB LEDs', word: 'Added' }, { component: 'Left Servo', word: 'Missing' }]
+      }
+    ]
+  });
+  assert(good.ok && good.updated.length === 2, 'bulk checking updates both known serials ' + JSON.stringify(good.errors || good));
+  assert(master(store, 'LB-1')['Version'] === 'V1', 'the file version is not written onto the master');
+  assert(master(store, 'LB-2')['Version'] === 'V1', 'version is not detected or copied from the file');
+  assert(/Arduino Nano: Working/.test(master(store, 'LB-1')['Remarks']), 'a dated remark is appended');
+  assert(/Earlier sample note/.test(master(store, 'LB-1')['Remarks']), 'the earlier remark stays');
+  assert(master(store, 'LB-1')['Current Physical Location ID'] === 'Black Box A', 'checking upload does not move the kit');
+  assert(rows(store, 'LEANBOT_REPAIR_LOG').length === 2, 'one repair log row per serial');
+  assert(rows(store, 'MATERIALS_TRANSACTION_LOG').length === 0, 'a checking file has no Material ID, so stock is unchanged');
+  assert(good.updated[1].status === 'In progress', 'a missing part stays in progress');
+
+  var logCount = rows(store, 'LEANBOT_REPAIR_LOG').length;
+  var held = context.commitRepairCheckingBulk_(store, {
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'LB-1', version: 'V1', cells: [{ component: 'Arduino Nano', word: 'Fixed/Replaced' }] }]
+  });
+  assert(!held.ok && /Fixed or Replaced/.test(held.errors[0].message), 'Fixed/Replaced holds the batch');
+  assert(rows(store, 'LEANBOT_REPAIR_LOG').length === logCount, 'a held batch writes no repair log');
+
+  var blankVersion = context.commitRepairCheckingBulk_(store, {
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'LB-1', version: '', cells: [{ component: 'Arduino Nano', word: 'Working' }] }]
+  });
+  assert(!blankVersion.ok && /not detected/.test(blankVersion.errors[0].message), 'a blank version is not detected');
+  assert(rows(store, 'LEANBOT_REPAIR_LOG').length === logCount, 'a blank version writes nothing');
+
+  var unknown = context.commitRepairCheckingBulk_(store, {
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'MISSING-1', version: 'V1', cells: [{ component: 'Arduino Nano', word: 'Present' }] }]
+  });
+  assert(!unknown.ok && unknown.errors[0].code === 'UNKNOWN_SERIAL', 'an unknown serial holds the batch');
+  assert(rows(store, 'PENDING_SERIAL_REVIEW').length === 0, 'a held checking file does not append pending review');
+  assert(rows(store, 'LEANBOT_REPAIR_LOG').length === logCount, 'an unknown serial writes no repair log');
+})();
+
 if (failed) {
   console.error(failed + ' failed, ' + passed + ' passed');
   process.exit(1);
