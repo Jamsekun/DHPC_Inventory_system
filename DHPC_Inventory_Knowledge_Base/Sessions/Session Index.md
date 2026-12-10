@@ -40,3 +40,6 @@ Sessions are history. They stay out of the graph on purpose.
 - [[Session 2026-12-10 sheet read]] — The page reads LEANBOT_INVENTORY_VIEW on the test copy. The sheet action is in the repo and is not on the deployed web app yet.
 - [[Session 2026-12-10 serial text and register upload]] — Inventory reads LEANBOT_MASTER so 000000 and 000001 stay visible. A compressed register workbook no longer fails with Failed to fetch. Not a new lock.
 - [[Session 2026-12-10 register batch]] — A filled register file posts as one batch. Pages is published. The web app is not deployed yet. Not a new lock.
+- [[Session 2026-12-10 test and live alignment]] — The page and the sheet read both use LEANBOT_MASTER. config.js is the only live/test switch. The administrator role change stays refused.
+- [[Session 2026-12-10 public sheet read]] — The page read uses the test copy, which visualization can load. The live workbook stays the write target. Published to GitHub Pages.
+- [[Session 2026-12-10 clasp test and live]] — Push to test uses DHPC_System_Test and the test copy. Make it live uses the locked script and the locked spreadsheet. Nothing was pushed.

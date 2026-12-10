@@ -88,7 +88,7 @@
 
   if (!urlInput || !userInput || !resultBox) return;
 
-  var DEFAULT_WEB_APP_URL = cfg.webAppUrl || 'https://script.google.com/macros/s/AKfycbx-bYbLaUXbrlsI8MSbRfnMh1T1hq711BnJIZKm6lwA4UFxiWLWzZs2fvZe8uEPyGDPVQ/exec';
+  var DEFAULT_WEB_APP_URL = cfg.webAppUrl || '';
   urlInput.value = localStorage.getItem(URL_KEY) || DEFAULT_WEB_APP_URL;
   fillSelect(userInput, USERS);
   var savedUser = localStorage.getItem(USER_KEY) || '';

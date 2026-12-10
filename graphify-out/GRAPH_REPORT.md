@@ -1,17 +1,17 @@
 # Graph Report - DHPC_Inventory_System  (2026-12-10)
 
 ## Corpus Check
-- 55 files · ~80,071 words
+- 56 files · ~81,459 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 7 file(s) not represented in the graph (top: (none) 3, .csv 2, .mdc 1)
 
 ## Summary
-- 739 nodes · 1374 edges · 44 communities (39 shown, 5 thin omitted)
-- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 27 edges (avg confidence: 0.88)
+- 747 nodes · 1390 edges · 45 communities (39 shown, 6 thin omitted)
+- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 32 edges (avg confidence: 0.89)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `b93629d7`
+- Built from commit: `1eeb7c79`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -68,33 +68,33 @@
 6. `el()` - 16 edges
 7. `renderInventory()` - 16 edges
 8. `renderLeanbots()` - 15 edges
-9. `movementRecord_()` - 13 edges
-10. `locationError_()` - 13 edges
+9. `main()` - 13 edges
+10. `movementRecord_()` - 13 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Current build` --references--> `postLeanbotRepairBulk()`  [INFERRED]
-  DHPC_Inventory_Knowledge_Base/Hub.md → apps-script/LeanbotPosting.gs
+- `Current build` --references--> `main()`  [INFERRED]
+  DHPC_Inventory_Knowledge_Base/Hub.md → .cursor/hooks/graphify-recall.py
+- `Where a borrow stores its expected return date` --references--> `planBorrow_()`  [INFERRED]
+  DHPC_Inventory_Knowledge_Base/Open Questions.md → apps-script/LeanbotPostingRules.gs
+- `Current build` --references--> `migrateHistoricalInventory()`  [INFERRED]
+  DHPC_Inventory_Knowledge_Base/Hub.md → apps-script/Hardening.gs
 - `Decision Log` --references--> `planBorrow_()`  [INFERRED]
   DHPC_Inventory_Knowledge_Base/Decision Log.md → apps-script/LeanbotPostingRules.gs
 - `sheet-structure` --references--> `ensureSheetStructure()`  [INFERRED]
   .cursor/skills/sheet-structure/SKILL.md → apps-script/SheetStructure.gs
-- `Phase B catalog revision — done in the repo 2026-12-09` --references--> `ensureSheetStructure()`  [INFERRED]
-  DHPC_Inventory_Knowledge_Base/Delivery Plans/Plan 01 Live sheet foundation.md → apps-script/SheetStructure.gs
-- `Phase B — Run sheet structure — done 2026-12-09` --references--> `ensureSheetStructure()`  [INFERRED]
-  DHPC_Inventory_Knowledge_Base/Delivery Plans/Plan 01 Live sheet foundation.md → apps-script/SheetStructure.gs
 
 ## Import Cycles
 - None detected.
 
-## Communities (44 total, 5 thin omitted)
+## Communities (45 total, 6 thin omitted)
 
 ### Community 0 - "DHPC Inventory System --- Complete Planning Blueprint"
 Cohesion: 0.18
 Nodes (11): 11. Input interfaces and menus, 12. Automated views, 13. Dashboard, 16. Backup and recovery, 17. Availability and concurrency, 18. System audit and configuration sheets, 1. Project goals, 20. Development principles and acceptance requirements (+3 more)
 
 ### Community 1 - "Decision Log.md"
-Cohesion: 0.06
-Nodes (37): Backlog, Done when, Goal, Out of scope, Phase A — Master and reference, Phase B — Transactions, Phase C — Stock status and views, Phases (+29 more)
+Cohesion: 0.07
+Nodes (30): Backlog, Done when, Goal, Out of scope, Phase A — Master and reference, Phase B — Transactions, Phase C — Stock status and views, Phases (+22 more)
 
 ### Community 2 - "graphify-recall.py"
 Cohesion: 0.17
@@ -153,16 +153,16 @@ Cohesion: 0.38
 Nodes (9): axis(), canvas(), deployabilityColor(), destroy(), legend(), motion(), palette(), render() (+1 more)
 
 ### Community 20 - "LeanbotPosting.gs"
-Cohesion: 0.13
-Nodes (41): activeNameMap_(), auditRows_(), beginLeanbotCommit_(), blankMaster_(), buildLeanbotContext_(), commitLeanbotInspection_(), commitLeanbotMovements_(), commitLeanbotRegistration_() (+33 more)
+Cohesion: 0.11
+Nodes (44): migrateHistoricalInventory(), activeNameMap_(), auditRows_(), beginLeanbotCommit_(), blankMaster_(), buildLeanbotContext_(), commitLeanbotInspection_(), commitLeanbotMovements_() (+36 more)
 
 ### Community 21 - "7. Materials inventory"
 Cohesion: 0.29
 Nodes (7): 7.1 Scope, 7.2 `MATERIALS_MASTER` fields, 7.3 Material categories, 7.4 Materials transaction log, 7.5 Stock calculations and rules, 7.6 Low-stock logic, 7. Materials inventory
 
 ### Community 22 - "views-reports.test.js"
-Cohesion: 0.06
-Nodes (11): assert(), putMaster(), register(), material(), rows(), viewIds(), deflatedSheet(), metric() (+3 more)
+Cohesion: 0.05
+Nodes (12): assert(), putMaster(), register(), material(), rows(), viewIds(), deflatedSheet(), zipSheets() (+4 more)
 
 ### Community 23 - "14. Monthly reports"
 Cohesion: 0.40
@@ -209,28 +209,28 @@ Cohesion: 0.36
 Nodes (8): doGet(), doPost(), handleWebAppPostRaw_(), jsonOutput_(), readBoundSheet_(), cellText_(), table_(), routeWebAppPost_()
 
 ### Community 35 - "submit.js"
-Cohesion: 0.22
-Nodes (17): batchSummary(), bindUpload(), downloadBytes(), errorText(), fillNamed(), fillSelect(), formatDuration(), postAction() (+9 more)
+Cohesion: 0.20
+Nodes (18): batchSummary(), bindUpload(), downloadBytes(), errorText(), fillNamed(), fillSelect(), formatDuration(), hideBulk() (+10 more)
 
 ### Community 36 - "Views.gs"
 Cohesion: 0.17
 Nodes (26): attachMonthlyCharts_(), cancelledReferences_(), commitExport_(), commitMonthlyReport_(), exportMasterData(), exportMonthlyReportPdf(), exportTransactionHistory(), exportWorkbook_() (+18 more)
 
 ### Community 37 - "repair-bulk.js"
-Cohesion: 0.13
-Nodes (31): bytesOf(), checkingSheetXml(), childText(), columnLetter(), concatBytes(), crc32(), csvEscape(), entryBytes() (+23 more)
+Cohesion: 0.11
+Nodes (35): bytesOf(), checkingSheetXml(), columnLetter(), concatBytes(), concatChunks(), crc32(), csvEscape(), entryBytes() (+27 more)
 
 ### Community 38 - "Hardening.gs"
-Cohesion: 0.12
-Nodes (31): adminContext_(), auditValues_(), cancelLeanbotTransaction(), changeMasterData(), checklistKey_(), commitCancelTransaction_(), commitCorrectTransaction_(), commitInventoryBackup_() (+23 more)
+Cohesion: 0.14
+Nodes (28): adminContext_(), auditValues_(), cancelLeanbotTransaction(), changeMasterData(), checklistKey_(), commitCancelTransaction_(), commitCorrectTransaction_(), commitInventoryBackup_() (+20 more)
 
 ### Community 39 - "pages.yml"
 Cohesion: 0.08
 Nodes (24): concurrency, cancel-in-progress, group, environment, runs-on, steps, name, url (+16 more)
 
 ### Community 40 - "HardeningRules.gs"
-Cohesion: 0.29
-Nodes (9): correctionAccess_(), flagHistoricalConflicts_(), isAuthenticatedAdmin_(), laterActivity_(), mapHistoricalWords_(), masterNameClash_(), normalizeMasterName_(), rowTimeMs_() (+1 more)
+Cohesion: 0.15
+Nodes (16): correctionAccess_(), flagHistoricalConflicts_(), isAuthenticatedAdmin_(), laterActivity_(), mapHistoricalWords_(), masterNameClash_(), normalizeMasterName_(), rowTimeMs_() (+8 more)
 
 ### Community 41 - "sheet-template.js"
 Cohesion: 0.14
@@ -245,22 +245,22 @@ Cohesion: 0.48
 Nodes (5): cellText(), loadFromSheet(), loadGviz(), objectsFromTable(), pageShape()
 
 ## Knowledge Gaps
-- **5 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **6 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Current build` connect `Hardening.gs` to `LeanbotPosting.gs`?**
-  _High betweenness centrality (0.070) - this node is a cross-community bridge._
+- **Why does `Current build` connect `LeanbotPosting.gs` to `WebApp.gs`, `graphify-recall.py`?**
+  _High betweenness centrality (0.109) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `bind()` (e.g. with `hideTip()` and `show()`) actually correct?**
   _`bind()` has 3 INFERRED edges - model-reasoned connections that need verification._
 - **Should `Decision Log.md` be split into smaller, more focused modules?**
-  _Cohesion score 0.05764411027568922 - nodes in this community are weakly interconnected._
-- **Why does `Hub` connect `Hardening.gs` to `Decision Log.md`?**
-  _High betweenness centrality (0.065) - this node is a cross-community bridge._
+  _Cohesion score 0.06938775510204082 - nodes in this community are weakly interconnected._
+- **Why does `Hub` connect `LeanbotPosting.gs` to `Decision Log.md`?**
+  _High betweenness centrality (0.095) - this node is a cross-community bridge._
 - **Should `SheetStructure.gs` be split into smaller, more focused modules?**
   _Cohesion score 0.09782608695652174 - nodes in this community are weakly interconnected._
 - **Why does `DHPC Inventory System --- Complete Planning Blueprint` connect `DHPC Inventory System --- Complete Planning Blueprint` to `9. Corrections and cancellations`, `Decision Log.md`, `19. Proposed complete sheet inventory`, `7. Materials inventory`, `14. Monthly reports`, `6. Leanbot movements, locations and partners`, `10. Master-data governance`, `3. Leanbot identity and migration`, `4. Leanbot master data`, `5. Leanbot inspections and checklist configuration`, `8. User management and permissions`, `15. Transaction search and export`?**
-  _High betweenness centrality (0.062) - this node is a cross-community bridge._
+  _High betweenness centrality (0.070) - this node is a cross-community bridge._
 - **Should `ViewsRules.gs` be split into smaller, more focused modules?**
   _Cohesion score 0.1026827012025902 - nodes in this community are weakly interconnected._

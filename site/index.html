@@ -406,7 +406,7 @@
         <div class="section-head">
           <h2 id="guide-heading" class="has-tip" tabindex="0" data-tip="Short steps for each part of this page.">How to use</h2>
         </div>
-        <p class="insight">The lists on Overview, Inventory, Repairs, and History are the sample in this page. They are not the live inventory. Posts go to the test copy through the test web app link, which is already filled in.</p>
+        <p class="insight">The lists on Overview, Inventory, Repairs, and History start as the sample in this page. They are replaced when the connected spreadsheet can be read. Posts go to the web app link in the box. That link comes from the page configuration, which is the only difference between the live page and the test page.</p>
         <ol class="steps">
           <li><strong>1. Overview</strong> See how many Leanbots are ready to go out, already out, or cannot go out. Green means ready. Blue means already out. Red means cannot go out.</li>
           <li><strong>2. Inventory</strong> Look up a Leanbot by the year it arrived, the kit, or the version. Parts and office supplies are listed under the Leanbots.</li>
@@ -421,7 +421,7 @@
         </ol>
       </section>
 
-      <p class="foot">Overview, Inventory, Repairs, and Leanbot History read sample data from <code>js/data.js</code>. The monthly report CSV counts those sample figures and does not write the sheet. Register, Movement, and the checking form can download an Excel file with dropdowns. Uploading the checking file updates this page immediately. A file posts to the test web app when that URL is in the box. The box starts with the test link.</p>
+      <p class="foot">Overview, Inventory, Repairs, and Leanbot History start from the sample in <code>js/data.js</code>, then read <code>LEANBOT_MASTER</code> on the spreadsheet named in the page configuration. The monthly report CSV counts the figures on the page and does not write the sheet. Register, Movement, and the checking form can download an Excel file with dropdowns. Uploading the checking file updates this page immediately. A file posts when the web app link in the box is set. The box starts with the link in that configuration.</p>
     </main>
   </div>
   <noscript><p class="notice">Turn on JavaScript to calculate the sample figures.</p></noscript>
@@ -429,12 +429,12 @@
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.511.0/dist/umd/lucide.min.js"></script>
   <script src="js/data.js"></script>
   <script src="js/charts.js"></script>
-  <script src="js/repair-bulk.js?v=20261210-xlsx"></script>
+  <script src="js/repair-bulk.js?v=20261210-align"></script>
   <script src="js/sheet-template.js"></script>
   <script src="js/monthly-report.js"></script>
-  <script src="js/config.js?v=20261210-env"></script>
-  <script src="js/app.js"></script>
-  <script src="js/sheet-read.js?v=20261210-env"></script>
-  <script src="js/submit.js?v=20261210-env"></script>
+  <script src="js/config.js?v=20261210-read"></script>
+  <script src="js/app.js?v=20261210-read"></script>
+  <script src="js/sheet-read.js?v=20261210-align"></script>
+  <script src="js/submit.js?v=20261210-align"></script>
 </body>
 </html>

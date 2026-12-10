@@ -1153,6 +1153,8 @@
   }
 
   function paintAll() {
+    var pill = document.querySelector(".sample-pill");
+    if (pill) pill.hidden = !data.sample;
     var now = referenceDate();
     var summary = summarize(now);
     fillFilters();

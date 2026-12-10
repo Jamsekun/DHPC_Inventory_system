@@ -1,9 +1,8 @@
-/* Reads LEANBOT_MASTER on the test copy for the Leanbot list.
-   Serial Number there is text, so 000000 stays 000000. The inventory
-   view on that copy still shows 0 and 1 and omits those serials. */
+/* Reads LEANBOT_MASTER on the spreadsheet named in config.js.
+   Serial Number there is text, so 000000 stays 000000. */
 (function () {
   var cfg = window.DHPC_CONFIG || {};
-  var SHEET_ID = cfg.spreadsheetId || "1mebwpx8IJ7H_Fmd746NmN_waftwQDGIlMp4DvNzO6Ro";
+  var SHEET_ID = cfg.spreadsheetId || "";
   var ENV_LABEL = cfg.envLabel || "connected spreadsheet";
   var TABS = [
     { sheet: "LEANBOT_MASTER", name: "view" },
@@ -143,13 +142,16 @@
       var script = document.createElement("script");
       script.src = "https://docs.google.com/spreadsheets/d/" + SHEET_ID + "/gviz/tq?tqx=out:json&" + query + "&headers=1";
       script.onerror = function () {
-        reject(new Error("The browser could not load the test copy."));
+        reject(new Error("The browser could not load the " + ENV_LABEL + "."));
       };
       document.head.appendChild(script);
     });
   }
 
   function loadFromSheet() {
+    if (!SHEET_ID) {
+      return Promise.reject(new Error("config.js has no spreadsheet id."));
+    }
     var tables = {};
     var chain = Promise.resolve();
     TABS.forEach(function (tab) {

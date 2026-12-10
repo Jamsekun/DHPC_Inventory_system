@@ -538,19 +538,6 @@
     try { return decodeURIComponent(escape(binary)); } catch (err) { return binary; }
   }
 
-  function localName(node) {
-    return String(node.localName || node.nodeName || "").replace(/^.*:/, "");
-  }
-
-  function childText(node, name) {
-    var children = node.childNodes || [];
-    var i;
-    for (i = 0; i < children.length; i++) {
-      if (localName(children[i]) === name) return children[i].textContent || "";
-    }
-    return "";
-  }
-
   function unescapeXml(value) {
     return String(value || "")
       .replace(/&lt;/g, "<")
@@ -574,52 +561,6 @@
     return items;
   }
 
-  function sheetTable(xml, strings) {
-    var parsed = new DOMParser().parseFromString(xml, "application/xml");
-    var rows = parsed.getElementsByTagName("*");
-    var grid = {};
-    var maxRow = 0;
-    var maxCol = 0;
-    var i;
-    for (i = 0; i < rows.length; i++) {
-      if (localName(rows[i]) !== "c") continue;
-      var ref = rows[i].getAttribute("r") || "";
-      var match = /^([A-Z]+)(\d+)$/.exec(ref);
-      if (!match) continue;
-      var col = 0;
-      var letters = match[1];
-      var c;
-      for (c = 0; c < letters.length; c++) col = col * 26 + (letters.charCodeAt(c) - 64);
-      var row = Number(match[2]);
-      var type = rows[i].getAttribute("t") || "";
-      var value = "";
-      if (type === "inlineStr") value = childText(rows[i], "is") || rows[i].textContent || "";
-      else {
-        value = childText(rows[i], "v");
-        if (type === "s") value = (strings && strings[Number(value)]) || "";
-      }
-      if (!grid[row]) grid[row] = {};
-      grid[row][col] = value;
-      if (row > maxRow) maxRow = row;
-      if (col > maxCol) maxCol = col;
-    }
-    var table = [];
-    var r;
-    for (r = 1; r <= maxRow; r++) {
-      if (!grid[r]) continue;
-      var line = [];
-      var filled = false;
-      var colIndex;
-      for (colIndex = 1; colIndex <= maxCol; colIndex++) {
-        var cell = grid[r][colIndex] == null ? "" : String(grid[r][colIndex]);
-        if (String(cell).trim()) filled = true;
-        line.push(cell);
-      }
-      if (filled) table.push(line);
-    }
-    return table;
-  }
-
   function parseRepairCheckingXlsx(bytes) {
     var entries = findZipEntries(bytes);
     var sheet = null;
@@ -635,10 +576,7 @@
       : Promise.resolve([]);
     return sharedPromise.then(function (strings) {
       return entryBytes(bytes, sheet).then(function (xmlBytes) {
-        var table;
-        if (typeof DOMParser !== "undefined") table = sheetTable(textOf(xmlBytes), strings);
-        else table = sheetTableNode(textOf(xmlBytes), strings);
-        return parseRepairTable(table);
+        return parseRepairTable(sheetTableNode(textOf(xmlBytes), strings));
       });
     }).catch(function (err) {
       return { ok: false, errors: [String(err && err.message ? err.message : err)] };
@@ -680,12 +618,19 @@
       }
       rows.push(rowNumber);
     }
-    return rows.map(function (rowNumber) {
+    var table = [];
+    rows.forEach(function (rowNumber) {
       var line = [];
+      var filled = false;
       var colIndex;
-      for (colIndex = 1; colIndex <= maxCol; colIndex++) line.push(grid[rowNumber][colIndex] == null ? "" : grid[rowNumber][colIndex]);
-      return line;
+      for (colIndex = 1; colIndex <= maxCol; colIndex++) {
+        var cell = grid[rowNumber][colIndex] == null ? "" : String(grid[rowNumber][colIndex]);
+        if (cell.trim()) filled = true;
+        line.push(cell);
+      }
+      if (filled) table.push(line);
     });
+    return table;
   }
 
   function parseRepairCheckingFile(input) {
