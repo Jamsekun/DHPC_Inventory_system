@@ -978,3 +978,81 @@ select {
 @media (max-width: 760px) {
   .tx-config { grid-template-columns: 1fr; }
 }
+
+.loading-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
+}
+
+.loading-backdrop[hidden] {
+  display: none;
+}
+
+.loading-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: min(420px, 100%);
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 20px 40px rgba(15, 23, 42, 0.22);
+}
+
+.loading-spinner {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--accent-soft);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: dhpc-spin 0.8s linear infinite;
+}
+
+.loading-copy {
+  min-width: 0;
+}
+
+.loading-title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.loading-detail {
+  margin: 4px 0 0;
+  font-size: 0.86rem;
+  color: var(--muted);
+  word-break: break-word;
+}
+
+.notice.is-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.notice.is-loading::before {
+  content: "";
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--accent-soft);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: dhpc-spin 0.8s linear infinite;
+}
+
+@keyframes dhpc-spin {
+  to { transform: rotate(360deg); }
+}

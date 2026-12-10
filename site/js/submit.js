@@ -155,7 +155,10 @@
     if (processedBy) localStorage.setItem(USER_KEY, processedBy);
 
     if (submitBtn) submitBtn.disabled = true;
-    if (!options.silent) showResult(true, 'Sending ' + action + '...', '');
+    if (!options.silent) {
+      showResult(true, 'Sending ' + action + '...', '');
+      if (window.DHPC_LOADING) window.DHPC_LOADING.show('Sending ' + action + '...', 'Waiting for the Google Sheet');
+    }
 
     return fetch(url, {
       method: 'POST',
@@ -194,6 +197,7 @@
       })
       .finally(function () {
         if (submitBtn && !options.hold) submitBtn.disabled = false;
+        if (!options.silent && window.DHPC_LOADING) window.DHPC_LOADING.hide();
       });
   }
 
@@ -382,13 +386,17 @@
     var started = Date.now();
     var timer = setInterval(function () {
       var sent = Math.min(rows.length, chunkIndex * size);
-      showBulk(noticeId, true, 'Sending ' + rows.length + ' rows' + (chunks.length > 1 ? ' (' + sent + ' sent)' : '') + '. ' + formatDuration(Date.now() - started));
-      showResult(true, 'Sending registration batch', formatDuration(Date.now() - started));
+      var clock = formatDuration(Date.now() - started);
+      var msg = 'Sending ' + rows.length + ' rows' + (chunks.length > 1 ? ' (' + sent + ' sent)' : '') + '. ' + clock;
+      showBulk(noticeId, true, msg);
+      showResult(true, 'Sending registration batch', clock);
+      if (window.DHPC_LOADING) window.DHPC_LOADING.update('Uploading registration file...', msg);
     }, 1000);
     if (button) button.disabled = true;
     function finish(ok, title, detail) {
       clearInterval(timer);
       if (button) button.disabled = false;
+      if (window.DHPC_LOADING) window.DHPC_LOADING.hide();
       hideBulk(noticeId);
       showResult(ok, title, detail);
     }
@@ -399,7 +407,9 @@
       }
       var startRow = chunkIndex * size + 1;
       var endRow = startRow + chunks[chunkIndex].length - 1;
-      showResult(true, 'Sending rows ' + startRow + '–' + endRow + ' of ' + rows.length, formatDuration(Date.now() - started));
+      var clock = formatDuration(Date.now() - started);
+      showResult(true, 'Sending rows ' + startRow + '–' + endRow + ' of ' + rows.length, clock);
+      if (window.DHPC_LOADING) window.DHPC_LOADING.show('Uploading registration file...', 'Sending rows ' + startRow + '–' + endRow + ' of ' + rows.length + ' · ' + clock);
       postAction('registerBatch', {
         processedBy: userInput.value.trim(),
         rows: chunks[chunkIndex]
@@ -424,12 +434,15 @@
     if (button) button.disabled = true;
     var timer = setInterval(function () {
       var clock = formatDuration(Date.now() - started);
+      var msg = 'Sending ' + label + ' ' + (index + 1) + ' of ' + items.length + ' · ' + clock;
       showBulk(noticeId, true, 'Sending ' + items.length + ' ' + label + (items.length === 1 ? '' : 's') + '. ' + clock);
       showResult(true, 'Sending ' + label + ' ' + (index + 1) + ' of ' + items.length, clock);
+      if (window.DHPC_LOADING) window.DHPC_LOADING.update('Uploading ' + label + ' file...', msg);
     }, 1000);
     function stop(ok, title, detail) {
       clearInterval(timer);
       if (button) button.disabled = false;
+      if (window.DHPC_LOADING) window.DHPC_LOADING.hide();
       hideBulk(noticeId);
       showResult(ok, title, detail || '');
     }
@@ -442,6 +455,7 @@
       var clock = formatDuration(Date.now() - started);
       showBulk(noticeId, true, 'Sending ' + label + ' ' + current + ' of ' + items.length + '. ' + clock);
       showResult(true, 'Sending ' + label + ' ' + current + ' of ' + items.length, clock);
+      if (window.DHPC_LOADING) window.DHPC_LOADING.show('Uploading ' + label + ' file...', 'Sending ' + label + ' ' + current + ' of ' + items.length + ' · ' + clock);
       postAction(items[index].action, items[index].data, null, { silent: true, hold: true }).then(function (result) {
         if (!result.ok) {
           var earlier = index > 0 ? 'Earlier rows were already sent.' : 'Nothing was sent.';
@@ -470,31 +484,38 @@
       var file = event.target.files && event.target.files[0];
       event.target.value = '';
       if (!file || !window.DHPC_SHEETS) return;
+      if (window.DHPC_LOADING) window.DHPC_LOADING.show('Reading file...', file.name || '');
       readFile(file).then(function (bytes) {
         return window.DHPC_SHEETS.parse(bytes);
       }).then(function (parsed) {
         if (!parsed.ok) {
+          if (window.DHPC_LOADING) window.DHPC_LOADING.hide();
           showBulk(noticeId, false, 'Nothing was sent.\n' + (parsed.errors || []).join('\n'));
           return;
         }
         var built = toItems(parsed.rows);
         if (!built.ok) {
+          if (window.DHPC_LOADING) window.DHPC_LOADING.hide();
           showBulk(noticeId, false, 'Nothing was sent.\n' + built.errors.join('\n'));
           return;
         }
         var count = built.count || built.items.length;
         if (!urlInput.value.trim()) {
+          if (window.DHPC_LOADING) window.DHPC_LOADING.hide();
           showBulk(noticeId, false, 'Read ' + count + ' ' + (count === 1 ? 'row' : 'rows') + '. The Google Sheet was not written. Paste the web app URL first.');
           return;
         }
         if (!userInput.value.trim()) {
+          if (window.DHPC_LOADING) window.DHPC_LOADING.hide();
           showBulk(noticeId, false, 'Read the file. Select a USER_MASTER display name before uploading.');
           return;
         }
         showBulk(noticeId, true, 'Sending ' + count + ' ' + (count === 1 ? 'row' : 'rows') + '. 0:00');
+        if (window.DHPC_LOADING) window.DHPC_LOADING.update('Uploading file...', 'Sending ' + count + ' ' + (count === 1 ? 'row' : 'rows') + ' · 0:00');
         if (built.batch) postRegisterBatch(built.rows, input, noticeId);
         else postQueue(built.items, input, built.label, noticeId);
       }).catch(function (err) {
+        if (window.DHPC_LOADING) window.DHPC_LOADING.hide();
         showBulk(noticeId, false, 'Nothing was sent.\n' + String(err && err.message ? err.message : err));
       });
     });

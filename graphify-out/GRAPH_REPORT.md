@@ -1,17 +1,17 @@
 # Graph Report - DHPC_Inventory_System  (2026-12-10)
 
 ## Corpus Check
-- 57 files · ~82,290 words
+- 57 files · ~82,922 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 8 file(s) not represented in the graph (top: (none) 3, .mdc 2, .csv 2)
 
 ## Summary
 - 765 nodes · 1412 edges · 51 communities (42 shown, 9 thin omitted)
-- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 31 edges (avg confidence: 0.89)
+- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 30 edges (avg confidence: 0.89)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `3456a3c7`
+- Built from commit: `ae20a9e1`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 

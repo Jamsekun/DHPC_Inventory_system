@@ -168,9 +168,16 @@
 
   window.DHPC_LOAD_SHEET = function () {
     var notice = document.getElementById("notice");
-    if (notice) notice.textContent = "Reading LEANBOT_MASTER on the " + ENV_LABEL + ".";
-    return loadFromSheet().then(apply).catch(function (error) {
+    if (notice) {
+      notice.classList.add("is-loading");
+      notice.textContent = "Reading LEANBOT_MASTER on the " + ENV_LABEL + ".";
+    }
+    return loadFromSheet().then(function (payload) {
+      if (notice) notice.classList.remove("is-loading");
+      apply(payload);
+    }).catch(function (error) {
       if (notice) {
+        notice.classList.remove("is-loading");
         notice.textContent = "The page could not read the " + ENV_LABEL + ". " + (error && error.message ? error.message : "");
       }
     });

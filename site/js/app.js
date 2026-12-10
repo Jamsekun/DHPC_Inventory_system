@@ -967,16 +967,47 @@
     });
   }
 
+  var loadingOverlay = {
+    show: function (title, detail) {
+      var box = document.getElementById("loading-overlay");
+      var titleEl = document.getElementById("loading-title");
+      var detailEl = document.getElementById("loading-detail");
+      if (!box) return;
+      if (titleEl) titleEl.textContent = title || "Working...";
+      if (detailEl) detailEl.textContent = detail || "";
+      box.hidden = false;
+    },
+    update: function (title, detail) {
+      var titleEl = document.getElementById("loading-title");
+      var detailEl = document.getElementById("loading-detail");
+      if (titleEl && title != null) titleEl.textContent = title;
+      if (detailEl && detail != null) detailEl.textContent = detail;
+    },
+    hide: function () {
+      var box = document.getElementById("loading-overlay");
+      if (box) box.hidden = true;
+    }
+  };
+  window.DHPC_LOADING = loadingOverlay;
+
   function onRepairFile(file) {
+    loadingOverlay.show("Reading checking file...", file && file.name ? file.name : "");
     var reader = new FileReader();
+    reader.onerror = function () {
+      loadingOverlay.hide();
+      showBulkNotice(false, "Nothing was updated. Could not read the selected file.");
+    };
     reader.onload = function () {
       window.DHPC_REPAIR_BULK.parseRepairCheckingFile(new Uint8Array(reader.result)).then(function (parsed) {
         if (!parsed.ok) {
+          loadingOverlay.hide();
           showBulkNotice(false, "Nothing was updated.\n" + parsed.errors.join("\n"));
           return;
         }
         var when = isoDate(referenceDate());
+        loadingOverlay.update("Uploading checking file...", parsed.updates.length + " Leanbot " + (parsed.updates.length === 1 ? "row" : "rows"));
         return postRepairBulk(parsed.updates).then(function (json) {
+          loadingOverlay.hide();
           if (json === null) {
             applyCheckingUpdates(parsed.updates, when);
             showBulkNotice(true, "Updated " + parsed.updates.length + " Leanbot repair " + (parsed.updates.length === 1 ? "row" : "rows") + " on this page. The Google Sheet was not written. No web app URL is set, and this Apps Script source is not deployed.\n" + noticeLines(parsed.updates));
@@ -1001,6 +1032,7 @@
           showBulkNotice(true, "Updated " + applied.length + " Leanbot repair " + (applied.length === 1 ? "row" : "rows") + " on the sheet and on this page" + (json.transactionReference ? " (" + json.transactionReference + ")" : "") + ".\n" + noticeLines(applied));
         });
       }).catch(function (err) {
+        loadingOverlay.hide();
         var message = String(err && err.message ? err.message : err);
         if (/failed to fetch/i.test(message)) {
           message = "The browser could not reach the web app. Its address sent the request to a Google sign-in page, so nothing was posted.";
