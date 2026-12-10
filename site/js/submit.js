@@ -89,7 +89,12 @@
   if (!urlInput || !userInput || !resultBox) return;
 
   var DEFAULT_WEB_APP_URL = cfg.webAppUrl || '';
-  urlInput.value = localStorage.getItem(URL_KEY) || DEFAULT_WEB_APP_URL;
+  if (DEFAULT_WEB_APP_URL) {
+    urlInput.value = DEFAULT_WEB_APP_URL;
+    localStorage.setItem(URL_KEY, DEFAULT_WEB_APP_URL);
+  } else {
+    urlInput.value = localStorage.getItem(URL_KEY) || '';
+  }
   fillSelect(userInput, USERS);
   var savedUser = localStorage.getItem(USER_KEY) || '';
   if (USERS.indexOf(savedUser) !== -1) userInput.value = savedUser;

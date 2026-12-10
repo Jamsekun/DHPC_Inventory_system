@@ -1001,7 +1001,11 @@
           showBulkNotice(true, "Updated " + applied.length + " Leanbot repair " + (applied.length === 1 ? "row" : "rows") + " on the sheet and on this page" + (json.transactionReference ? " (" + json.transactionReference + ")" : "") + ".\n" + noticeLines(applied));
         });
       }).catch(function (err) {
-        showBulkNotice(false, "Nothing was updated. Request failed.\n" + String(err && err.message ? err.message : err));
+        var message = String(err && err.message ? err.message : err);
+        if (/failed to fetch/i.test(message)) {
+          message = "The browser could not reach the web app. Its address sent the request to a Google sign-in page, so nothing was posted.";
+        }
+        showBulkNotice(false, "Nothing was updated. Request failed.\n" + message);
       });
     };
     reader.readAsArrayBuffer(file);
