@@ -88,9 +88,9 @@ function adminContext_(store, request) {
   var adminEmails = [];
   if (store && typeof store.listRows === 'function') {
     store.listRows('SYSTEM_CONFIG').forEach(function (row) {
-      var key = String(row.values['Config Key'] || row.values['Key'] || '').trim();
+      var key = String(row.values['Setting'] || row.values['Config Key'] || row.values['Key'] || '').trim();
       if (key === 'ADMIN_EMAILS') {
-        var raw = String(row.values['Config Value'] || row.values['Value'] || '');
+        var raw = String(row.values['Value'] || row.values['Config Value'] || '');
         raw.split(',').forEach(function (item) {
           var email = item.trim().toLowerCase();
           if (email) adminEmails.push(email);

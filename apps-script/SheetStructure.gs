@@ -1032,3 +1032,30 @@ function applyFixedTextFormats_(sheet, columns) {
     }
   });
 }
+
+/**
+ * Plan 01 Phase D: protect every tab marked lockFromOrdinaryEdit in DHPC_SHEET_STRUCTURE.
+ * Idempotent: skips tabs that already have a whole-sheet protection.
+ * Uses strict protection (warningOnly = false) so only the owner / Apps Script can edit.
+ */
+function applySheetProtections() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var protectedNames = [];
+  DHPC_SHEET_STRUCTURE.forEach(function (spec) {
+    if (!spec.lockFromOrdinaryEdit) return;
+    var sheet = ss.getSheetByName(spec.name);
+    if (!sheet) return;
+    var existing = sheet.getProtections(SpreadsheetApp.ProtectionType.SHEET);
+    if (existing && existing.length) return;
+    var protection = sheet.protect().setDescription('DHPC Plan 01 Phase D: ' + spec.protectionIntent);
+    protection.setWarningOnly(false);
+    var me = Session.getEffectiveUser();
+    protection.addEditor(me);
+    protection.removeEditors(protection.getEditors());
+    if (protection.canDomainEdit()) {
+      protection.setDomainEdit(false);
+    }
+    protectedNames.push(spec.name);
+  });
+  return protectedNames;
+}

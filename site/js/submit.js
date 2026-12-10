@@ -354,11 +354,10 @@
   }
 
   function formatDuration(ms) {
-    var seconds = Math.max(0, Math.round(ms / 1000));
-    var minutes = Math.floor(seconds / 60);
-    seconds = seconds % 60;
-    if (minutes) return minutes + 'm ' + seconds + 's';
-    return seconds + 's';
+    var total = Math.max(0, Math.round(ms / 1000));
+    var minutes = Math.floor(total / 60);
+    var seconds = total % 60;
+    return minutes + ':' + (seconds < 10 ? '0' : '') + seconds;
   }
 
   function batchSummary(json) {
@@ -417,22 +416,35 @@
     next();
   }
 
-  function postQueue(items, button, label) {
+  function postQueue(items, button, label, noticeId) {
     var index = 0;
     var saved = [];
+    var started = Date.now();
     if (button) button.disabled = true;
+    var timer = setInterval(function () {
+      var clock = formatDuration(Date.now() - started);
+      showBulk(noticeId, true, 'Sending ' + items.length + ' ' + label + (items.length === 1 ? '' : 's') + '. ' + clock);
+      showResult(true, 'Sending ' + label + ' ' + (index + 1) + ' of ' + items.length, clock);
+    }, 1000);
+    function stop(ok, title, detail) {
+      clearInterval(timer);
+      if (button) button.disabled = false;
+      showBulk(noticeId, ok, title + (detail ? '\n' + detail : ''));
+      showResult(ok, title, detail || '');
+    }
     function next() {
       if (index >= items.length) {
-        if (button) button.disabled = false;
-        showResult(true, 'Uploaded ' + items.length + ' ' + label + '.', saved.join('\n'));
+        stop(true, 'Uploaded ' + items.length + ' ' + label + ' in ' + formatDuration(Date.now() - started) + '.', saved.join('\n'));
         return;
       }
       var current = index + 1;
-      showResult(true, 'Sending ' + label + ' ' + current + ' of ' + items.length + '...', '');
+      var clock = formatDuration(Date.now() - started);
+      showBulk(noticeId, true, 'Sending ' + label + ' ' + current + ' of ' + items.length + '. ' + clock);
+      showResult(true, 'Sending ' + label + ' ' + current + ' of ' + items.length, clock);
       postAction(items[index].action, items[index].data, null, { silent: true, hold: true }).then(function (result) {
         if (!result.ok) {
-          if (button) button.disabled = false;
-          showResult(false, 'Stopped at ' + label + ' ' + current + '. Earlier rows were already sent.', errorText(result.json));
+          var earlier = index > 0 ? 'Earlier rows were already sent.' : 'Nothing was sent.';
+          stop(false, 'Stopped at ' + label + ' ' + current + ' after ' + formatDuration(Date.now() - started) + '. ' + earlier, errorText(result.json));
           return;
         }
         var ref = result.json && (result.json.transactionReference || result.json.inspectionId);
@@ -480,9 +492,9 @@
           showBulk(noticeId, false, 'Read the file. Select a USER_MASTER display name before uploading.');
           return;
         }
-        showBulk(noticeId, true, 'Sending ' + count + ' ' + (count === 1 ? 'row' : 'rows') + '. 0s');
+        showBulk(noticeId, true, 'Sending ' + count + ' ' + (count === 1 ? 'row' : 'rows') + '. 0:00');
         if (built.batch) postRegisterBatch(built.rows, input, noticeId);
-        else postQueue(built.items, input, built.label);
+        else postQueue(built.items, input, built.label, noticeId);
       }).catch(function (err) {
         showBulk(noticeId, false, 'Nothing was sent.\n' + String(err && err.message ? err.message : err));
       });

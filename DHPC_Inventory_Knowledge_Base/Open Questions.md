@@ -4,9 +4,9 @@ Keep the question text after it is answered. Mark it answered, and link the deci
 
 ## Section 8 authentication is not a login
 
-- **status:** open
+- **status:** answered
 - **plan section:** 8
-- **decision:** none yet
+- **decision:** [[Decision Log]] DEC-2026-12-10-002
 
 A selected name from USER_MASTER attributes the action and is not a login. Privilege escalation must not be self-service. The authentication mechanism is unresolved.
 
@@ -38,17 +38,17 @@ Stated 2026-12-09 and locked: `Fixed` repairs the part in place and does not cha
 
 ## Where a borrow stores its expected return date
 
-- **status:** open
+- **status:** answered
 - **plan section:** 6.4
-- **decision:** none yet
+- **decision:** [[Decision Log]] DEC-2026-12-10-003
 
 Section 6.4 says an expected return date is optional, and that a supplied date which is overdue flags the borrow. Section 6.2 does not name a column for that date. The movement log therefore has nowhere to keep it, and the posting functions do not accept it. The return movement's transaction date and system timestamp are the actual return. Do not add a column until a decision names the field.
 
 ## Leanbot corrections and cancellations
 
-- **status:** open
+- **status:** answered
 - **plan section:** 9
-- **decision:** none yet
+- **decision:** [[Decision Log]] DEC-2026-12-10-002
 
 Section 9 lets the same person correct or cancel within 24 hours of the system timestamp, and after that only an administrator. Section 8 still does not say how an administrator is proven.
 
