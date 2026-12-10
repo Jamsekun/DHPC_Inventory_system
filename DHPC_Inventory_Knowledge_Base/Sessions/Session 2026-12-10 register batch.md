@@ -10,4 +10,4 @@ Build command. The prompt named both the page and Apps Script because one batch 
 
 ## What did not run
 
-The live spreadsheet was not opened. Apps Script was not deployed, so the published page does not have `registerBatch` yet. GitHub Pages was not published. No decision was locked.
+GitHub Pages published commit 638dc17. Apps Script was not deployed: clasp has no Google login on this machine, so the web app at the page's /exec URL does not have registerBatch yet. The live spreadsheet was not opened. No decision was locked.
