@@ -437,27 +437,68 @@
     return null;
   }
 
+  function u16(bytes, pos) {
+    return bytes[pos] | (bytes[pos + 1] << 8);
+  }
+
+  function u32(bytes, pos) {
+    return (bytes[pos] | (bytes[pos + 1] << 8) | (bytes[pos + 2] << 16) | (bytes[pos + 3] << 24)) >>> 0;
+  }
+
+  function zipName(bytes, start, length) {
+    var name = "";
+    var i;
+    for (i = 0; i < length; i++) name += String.fromCharCode(bytes[start + i]);
+    return name;
+  }
+
   function findZipEntries(bytes) {
-    var entries = [];
-    var i = 0;
-    while (i + 30 < bytes.length) {
-      if (bytes[i] !== 0x50 || bytes[i + 1] !== 0x4b || bytes[i + 2] !== 0x03 || bytes[i + 3] !== 0x04) {
-        i += 1;
-        continue;
+    var eocd = -1;
+    var i;
+    for (i = bytes.length - 22; i >= 0 && bytes.length - i < 65557; i--) {
+      if (bytes[i] === 0x50 && bytes[i + 1] === 0x4b && bytes[i + 2] === 0x05 && bytes[i + 3] === 0x06) {
+        eocd = i;
+        break;
       }
-      var method = bytes[i + 8] | (bytes[i + 9] << 8);
-      var compSize = bytes[i + 18] | (bytes[i + 19] << 8) | (bytes[i + 20] << 16) | (bytes[i + 21] << 24);
-      var nameLen = bytes[i + 26] | (bytes[i + 27] << 8);
-      var extraLen = bytes[i + 28] | (bytes[i + 29] << 8);
-      var nameStart = i + 30;
-      var name = "";
-      var n;
-      for (n = 0; n < nameLen; n++) name += String.fromCharCode(bytes[nameStart + n]);
-      var dataStart = nameStart + nameLen + extraLen;
-      entries.push({ name: name, method: method, start: dataStart, length: compSize });
-      i = dataStart + compSize;
+    }
+    if (eocd < 0) return [];
+    var count = u16(bytes, eocd + 10);
+    var pos = u32(bytes, eocd + 16);
+    var entries = [];
+    var n;
+    for (n = 0; n < count && pos + 46 <= bytes.length; n++) {
+      if (u32(bytes, pos) !== 0x02014b50) break;
+      var method = u16(bytes, pos + 10);
+      var compSize = u32(bytes, pos + 20);
+      var nameLen = u16(bytes, pos + 28);
+      var extraLen = u16(bytes, pos + 30);
+      var commentLen = u16(bytes, pos + 32);
+      var localOffset = u32(bytes, pos + 42);
+      var name = zipName(bytes, pos + 46, nameLen);
+      var localNameLen = u16(bytes, localOffset + 26);
+      var localExtraLen = u16(bytes, localOffset + 28);
+      entries.push({
+        name: name,
+        method: method,
+        start: localOffset + 30 + localNameLen + localExtraLen,
+        length: compSize
+      });
+      pos += 46 + nameLen + extraLen + commentLen;
     }
     return entries;
+  }
+
+  function concatChunks(chunks) {
+    var total = 0;
+    var i;
+    for (i = 0; i < chunks.length; i++) total += chunks[i].length;
+    var out = new Uint8Array(total);
+    var pos = 0;
+    for (i = 0; i < chunks.length; i++) {
+      out.set(chunks[i], pos);
+      pos += chunks[i].length;
+    }
+    return out;
   }
 
   function inflateRaw(bytes) {
@@ -468,7 +509,16 @@
     }
     if (typeof DecompressionStream === "function") {
       var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
-      return new Response(stream).arrayBuffer().then(function (buffer) { return new Uint8Array(buffer); });
+      var reader = stream.getReader();
+      var chunks = [];
+      function readAll() {
+        return reader.read().then(function (step) {
+          if (step.done) return concatChunks(chunks);
+          chunks.push(step.value);
+          return readAll();
+        });
+      }
+      return readAll();
     }
     return Promise.reject(new Error("This Excel file is compressed and this browser cannot open it."));
   }
@@ -501,7 +551,30 @@
     return "";
   }
 
-  function sheetTable(xml) {
+  function unescapeXml(value) {
+    return String(value || "")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&apos;/g, "'")
+      .replace(/&amp;/g, "&");
+  }
+
+  function sharedStrings(xml) {
+    var items = [];
+    var pattern = /<si\b[^>]*>([\s\S]*?)<\/si>/g;
+    var match;
+    while ((match = pattern.exec(xml))) {
+      var texts = [];
+      var textPattern = /<t\b[^>]*>([\s\S]*?)<\/t>/g;
+      var textMatch;
+      while ((textMatch = textPattern.exec(match[1]))) texts.push(unescapeXml(textMatch[1]));
+      items.push(texts.join(""));
+    }
+    return items;
+  }
+
+  function sheetTable(xml, strings) {
     var parsed = new DOMParser().parseFromString(xml, "application/xml");
     var rows = parsed.getElementsByTagName("*");
     var grid = {};
@@ -521,7 +594,10 @@
       var type = rows[i].getAttribute("t") || "";
       var value = "";
       if (type === "inlineStr") value = childText(rows[i], "is") || rows[i].textContent || "";
-      else value = childText(rows[i], "v");
+      else {
+        value = childText(rows[i], "v");
+        if (type === "s") value = (strings && strings[Number(value)]) || "";
+      }
       if (!grid[row]) grid[row] = {};
       grid[row][col] = value;
       if (row > maxRow) maxRow = row;
@@ -547,22 +623,29 @@
   function parseRepairCheckingXlsx(bytes) {
     var entries = findZipEntries(bytes);
     var sheet = null;
+    var shared = null;
     var i;
     for (i = 0; i < entries.length; i++) {
       if (/xl\/worksheets\/sheet1\.xml$/.test(entries[i].name)) sheet = entries[i];
+      if (/xl\/sharedStrings\.xml$/.test(entries[i].name)) shared = entries[i];
     }
     if (!sheet) return Promise.resolve({ ok: false, errors: ["The workbook has no Checking sheet."] });
-    return entryBytes(bytes, sheet).then(function (xmlBytes) {
-      var table;
-      if (typeof DOMParser !== "undefined") table = sheetTable(textOf(xmlBytes));
-      else table = sheetTableNode(textOf(xmlBytes));
-      return parseRepairTable(table);
+    var sharedPromise = shared
+      ? entryBytes(bytes, shared).then(function (xmlBytes) { return sharedStrings(textOf(xmlBytes)); })
+      : Promise.resolve([]);
+    return sharedPromise.then(function (strings) {
+      return entryBytes(bytes, sheet).then(function (xmlBytes) {
+        var table;
+        if (typeof DOMParser !== "undefined") table = sheetTable(textOf(xmlBytes), strings);
+        else table = sheetTableNode(textOf(xmlBytes), strings);
+        return parseRepairTable(table);
+      });
     }).catch(function (err) {
       return { ok: false, errors: [String(err && err.message ? err.message : err)] };
     });
   }
 
-  function sheetTableNode(xml) {
+  function sheetTableNode(xml, strings) {
     var rows = [];
     var rowPattern = /<row\b[^>]*r="(\d+)"[^>]*>([\s\S]*?)<\/row>/g;
     var rowMatch;
@@ -571,23 +654,27 @@
     while ((rowMatch = rowPattern.exec(xml))) {
       var rowNumber = Number(rowMatch[1]);
       var body = rowMatch[2];
-      var cellPattern = /<c\b([^>]*)>([\s\S]*?)<\/c>/g;
+      var cellPattern = /<c\b([^>]*)(?:\/>|>([\s\S]*?)<\/c>)/g;
       var cellMatch;
       grid[rowNumber] = {};
       while ((cellMatch = cellPattern.exec(body))) {
         var attrs = cellMatch[1];
+        var inner = cellMatch[2] || "";
         var ref = /r="([A-Z]+)(\d+)"/.exec(attrs);
         if (!ref) continue;
         var col = 0;
         var letters = ref[1];
         var c;
         for (c = 0; c < letters.length; c++) col = col * 26 + (letters.charCodeAt(c) - 64);
+        var type = (/t="([^"]*)"/.exec(attrs) || [])[1] || "";
         var text = "";
-        var inline = /<t[^>]*>([\s\S]*?)<\/t>/.exec(cellMatch[2]);
-        var raw = /<v>([\s\S]*?)<\/v>/.exec(cellMatch[2]);
-        if (inline) text = inline[1];
-        else if (raw) text = raw[1];
-        text = text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+        var inline = /<t\b[^>]*>([\s\S]*?)<\/t>/.exec(inner);
+        var raw = /<v>([\s\S]*?)<\/v>/.exec(inner);
+        if (inline) text = unescapeXml(inline[1]);
+        else if (raw) {
+          text = unescapeXml(raw[1]);
+          if (type === "s") text = (strings && strings[Number(text)]) || "";
+        }
         grid[rowNumber][col] = text;
         if (col > maxCol) maxCol = col;
       }
