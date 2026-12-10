@@ -503,7 +503,48 @@ select {
 
 .repair-template-actions { margin: 0 0 calc(var(--space) * 2); }
 
-.repairs-table { --cols: minmax(7.5rem, 0.9fr) minmax(12rem, 1.7fr) minmax(6.5rem, 0.8fr) minmax(7.5rem, 0.9fr) minmax(7.5rem, 0.9fr); }
+.repairs-table {
+  --cols: minmax(7.5rem, 0.9fr) minmax(7rem, 0.8fr) minmax(7rem, 1fr) minmax(7rem, 0.9fr) minmax(7rem, 1fr) 3rem;
+}
+
+.repairs-table .data-head > *,
+.repairs-table .cell { padding: 8px; }
+
+.repair-count { font-size: 0.8125rem; font-weight: 600; }
+
+.more-btn {
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.repair-detail {
+  position: sticky;
+  left: 0;
+  width: min(52rem, 100%);
+  margin: 0 0 8px;
+  padding: 12px 16px 16px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+}
+
+.repair-detail-note { margin: 0 0 10px; }
+
+.repair-parts {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1.8fr) 7rem 8rem 7rem;
+  gap: 4px 12px;
+  font-size: 0.8125rem;
+}
+
+.repair-part-title { font-weight: 700; color: var(--muted); }
+.repair-part-name { font-weight: 600; }
 
 .data-head,
 .data-row { grid-template-columns: var(--cols); }
@@ -960,6 +1001,14 @@ select {
   font-weight: 600;
 }
 
+.timeline-parts {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
 .field-inline input[type="search"] {
   min-height: 40px;
   padding: 8px 10px;
@@ -1055,4 +1104,30 @@ select {
 
 @keyframes dhpc-spin {
   to { transform: rotate(360deg); }
+}
+
+@media (max-width: 899px), (max-width: 1100px) and (max-height: 519px) {
+  .repairs-table .data-head { display: grid; }
+
+  .repairs-table .data-row {
+    display: grid;
+    flex-direction: unset;
+    align-items: center;
+    gap: 0;
+    margin-bottom: 0;
+    padding: calc(var(--space) * 1.25) var(--space);
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    box-shadow: none;
+    background: var(--card);
+  }
+
+  .repairs-table .cell {
+    display: block;
+    justify-content: initial;
+  }
+
+  .repairs-table .cell::before { content: none; }
+  .repairs-table .cell > * { text-align: left; }
 }

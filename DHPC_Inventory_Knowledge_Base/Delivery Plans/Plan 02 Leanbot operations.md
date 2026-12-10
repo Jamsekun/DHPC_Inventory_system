@@ -1,6 +1,6 @@
 # Plan 02 — Leanbot operations
 
-**Status:** in progress (phases A–D are source in `apps-script/` as of 2026-12-09; not synced or run on the spreadsheet; phase E still blocked)  
+**Status:** in progress (phases A–D are source in `apps-script/` as of 2026-12-10, including `registerBatch`; the page post box starts from `site/js/config.js`; sample acceptance on the named live spreadsheet is not recorded as passed)  
 **Maps to:** blueprint §21 steps 3–4; §§3–6, 9 (Leanbot side), 11 (Leanbot inputs), 17 (locks for Leanbot posts)  
 **Target spreadsheet:** `1mebwpx8IJ7H_Fmd746NmN_waftwQDGIlMp4DvNzO6Ro` (DEC-2026-12-09-006)  
 **Depends on:** [[Plan 01 Live sheet foundation]] structure on that spreadsheet  

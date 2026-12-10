@@ -1,6 +1,6 @@
 # Plan 04 — Views, dashboard, and reports
 
-**Status:** in progress (phases A–D are source in `apps-script/` as of 2026-12-09; not synced or run on the spreadsheet; view protection not applied)  
+**Status:** in progress (phases A–D are source in `apps-script/` as of 2026-12-10; Hub records the view and dashboard headers on the live sheet; triggers, snapshot writes, and PDF or Excel files were not run)  
 **Maps to:** blueprint §21 steps 6–7 and export half of 8; §§12–15  
 **Target spreadsheet:** `1mebwpx8IJ7H_Fmd746NmN_waftwQDGIlMp4DvNzO6Ro` (DEC-2026-12-09-006)  
 **Depends on:** [[Plan 02 Leanbot operations]] and [[Plan 03 Materials]] posting enough sample data to derive views  

@@ -44,6 +44,8 @@ Stated 2026-12-09 and locked: `Fixed` repairs the part in place and does not cha
 
 Section 6.4 says an expected return date is optional, and that a supplied date which is overdue flags the borrow. Section 6.2 does not name a column for that date. The movement log therefore has nowhere to keep it, and the posting functions do not accept it. The return movement's transaction date and system timestamp are the actual return. Do not add a column until a decision names the field.
 
+Resolved in the repo by DEC-2026-12-10-003: `LEANBOT_MOVEMENT_LOG` has an optional Expected Return Date, and `planBorrow_` stores a valid supplied date. The return movement's own date is still the actual return.
+
 ## Leanbot corrections and cancellations
 
 - **status:** answered
@@ -54,4 +56,4 @@ Section 9 lets the same person correct or cancel within 24 hours of the system t
 
 The 24-hour path is source in `apps-script/Hardening.gs`. The original log line stays. After 24 hours, and when a later transaction makes reversal unsafe, the source refuses and writes nothing. A selected name cannot change Access Level / Role.
 
-The administrator path stays open. Do not treat a USER_MASTER role as proof of an administrator.
+Resolved in the repo by DEC-2026-12-10-002: `correctionAccess_` allows a Google account listed in `SYSTEM_CONFIG` `ADMIN_EMAILS` after 24 hours. `USER_MASTER` Access Level / Role is still not proof of an administrator. A selected name still cannot change that role. The same decision also allows an authenticated administrator to change the role, and the source still refuses that change. That refusal stays until a later message says to allow it.

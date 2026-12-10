@@ -2,7 +2,13 @@
 (function () {
   var data = window.DHPC_DATA || { inventory: [], repairs: [], notice: "No data file loaded." };
   var STOCK_RANK = { "Out": 0, "Low": 1, "In stock": 2 };
-  var REPAIR_RANK = { "Pending": 0, "In progress": 1, "Fixed": 2, "Unrepairable": 3 };
+  var REPAIR_RANK = { "Pending": 0, "In progress": 1, "Fixed": 2, "Unrepairable": 3, "Taken out": 4 };
+  var OUTCOME_LABEL = {
+    succeeded: "Repaired (Functional)",
+    failed: "Failed visit (stays Under Repair / Defective)",
+    stopTrying: "Repair will not be attempted again (Sold only)",
+    leasedTakeOut: "Take defective serial out (Leased only)"
+  };
   var PILL = {
     "In stock": "pill-ok",
     "Low": "pill-warn",
@@ -11,6 +17,7 @@
     "In progress": "pill-info",
     "Fixed": "pill-ok",
     "Unrepairable": "pill-bad",
+    "Taken out": "pill-bad",
     "Deployable": "pill-ok",
     "Not Deployable": "pill-bad",
     "Already Deployed": "pill-info",
@@ -27,6 +34,10 @@
     query: "",
     category: "",
     repairStatus: "",
+    repairFrom: "",
+    repairTo: "",
+    repairVisit: "",
+    repairOpen: "",
     year: "",
     kit: "",
     version: "",
@@ -320,8 +331,30 @@
   function repairRows() {
     return (data.repairs || []).filter(function (row) {
       if (state.repairStatus && row.status !== state.repairStatus) return false;
-      return matchesQuery([row.unitId, row.issue, row.status, row.technician, row.notes]);
+      if (state.repairVisit && row.visitLocation !== state.repairVisit) return false;
+      if (state.repairFrom && (!row.dateIn || row.dateIn < state.repairFrom)) return false;
+      if (state.repairTo && (!row.dateIn || row.dateIn > state.repairTo)) return false;
+      var partText = (row.parts || []).map(function (part) { return part.component + " " + part.word; });
+      return matchesQuery([row.unitId, row.issue, row.status, row.technician, row.notes, row.visitLocation].concat(partText));
     });
+  }
+
+  function repairParts() {
+    return (window.DHPC_REPAIR_BULK && window.DHPC_REPAIR_BULK.parts) || [];
+  }
+
+  function repairCountText(parts) {
+    var missing = 0;
+    var defective = 0;
+    (parts || []).forEach(function (part) {
+      if (part.word === "Missing" || part.word === "Not Present" || part.presence === "Missing") missing += 1;
+      else if (part.word === "Defective" || part.word === "Not Working" || part.functionality === "Defective") defective += 1;
+    });
+    if (!missing && !defective) return (parts && parts.length) ? "All recorded" : "No check";
+    var bits = [];
+    if (missing) bits.push(missing + " missing");
+    if (defective) bits.push(defective + " defective");
+    return bits.join(" · ");
   }
 
   function renderLeanbots() {
@@ -441,25 +474,27 @@
       if (key === "dateIn") return parseDate(row.dateIn) ? parseDate(row.dateIn).getTime() : 0;
       if (key === "status") return REPAIR_RANK[row.status];
       if (key === "unitId") return row.unitId || "";
-      if (key === "technician") return row.technician || "";
-      return row.issue || "";
+      if (key === "visitLocation") return row.visitLocation || "";
+      return repairCountText(row.parts);
     });
+    var names = repairParts();
     var table = document.getElementById("repairs-table");
     table.textContent = "";
     var head = el("div", "data-head");
     head.setAttribute("role", "row");
     [
       ["Unit", "unitId"],
-      ["Issue", "issue"],
       ["Date in", "dateIn"],
-      ["Status", "status"],
-      ["Technician", "technician"]
+      ["Visit location", "visitLocation"],
+      ["Status", "status"]
     ].forEach(function (pair) {
       head.appendChild(headerButton(pair[0], pair[1], state.repairSort, function (key) {
         toggleSort(state.repairSort, key, key === "dateIn" ? -1 : 1);
         renderRepairs();
       }));
     });
+    head.appendChild(el("span", "", "Check"));
+    head.appendChild(el("span", "", ""));
     table.appendChild(head);
     var slice = pageSlice(rows, state.repairPage, state.repairPageSize);
     state.repairPage = slice.page;
@@ -468,15 +503,49 @@
     if (!slice.total) {
       table.appendChild(el("p", "empty", "No repairs match."));
     }
-    slice.rows.forEach(function (row) {
+    slice.rows.forEach(function (row, offset) {
+      var index = slice.start + offset;
+      var key = [row.unitId, row.dateIn, row.visitLocation, row.outcome, index].join("|");
+      var open = state.repairOpen === key;
+      var byName = {};
+      (row.parts || []).forEach(function (part) { byName[part.component] = part; });
       var line = el("div", "data-row");
       line.setAttribute("role", "row");
       line.appendChild(cell("Unit", el("span", "primary", row.unitId)));
-      line.appendChild(cell("Issue", textStack(row.issue, row.notes)));
       line.appendChild(cell("Date in", el("span", "num", formatDate(row.dateIn))));
+      line.appendChild(cell("Visit location", el("span", "", row.visitLocation || "—")));
       line.appendChild(cell("Status", pill(row.status)));
-      line.appendChild(cell("Technician", el("span", "", row.technician || "—")));
+      line.appendChild(cell("Check", el("span", "repair-count", repairCountText(row.parts))));
+      var more = el("button", "more-btn", "\u2026");
+      more.type = "button";
+      more.setAttribute("aria-expanded", open ? "true" : "false");
+      more.setAttribute("aria-label", "Show the component check for " + row.unitId);
+      more.addEventListener("click", function () {
+        state.repairOpen = open ? "" : key;
+        renderRepairs();
+      });
+      line.appendChild(cell("Details", more));
       table.appendChild(line);
+      if (!open) return;
+      var panel = el("div", "repair-detail");
+      var intro = [];
+      if (row.outcome && OUTCOME_LABEL[row.outcome]) intro.push(OUTCOME_LABEL[row.outcome]);
+      if (row.technician) intro.push(row.technician);
+      if (row.notes) intro.push(row.notes);
+      panel.appendChild(el("p", "repair-detail-note", intro.join(" · ") || "No remark on this repair."));
+      var grid = el("div", "repair-parts");
+      ["Component", "Presence", "Functionality", "Action"].forEach(function (title) {
+        grid.appendChild(el("span", "repair-part-title", title));
+      });
+      names.forEach(function (name) {
+        var part = byName[name] || {};
+        grid.appendChild(el("span", "repair-part-name", name));
+        grid.appendChild(el("span", "", part.presence || "\u2014"));
+        grid.appendChild(el("span", "", part.functionality || "\u2014"));
+        grid.appendChild(el("span", "", part.action || "\u2014"));
+      });
+      panel.appendChild(grid);
+      table.appendChild(panel);
     });
     renderPager("repairs-pager", slice, function (size) {
       state.repairPageSize = size;
@@ -653,7 +722,7 @@
 
   function keepBlankOption(id) {
     var select = document.getElementById(id);
-    if (!select) return;
+    if (!select || !select.options) return;
     while (select.options.length > 1) select.remove(1);
   }
 
@@ -661,6 +730,7 @@
     keepBlankOption("year-filter");
     keepBlankOption("kit-filter");
     keepBlankOption("status-filter");
+    keepBlankOption("visit-filter");
     var years = [];
     var kits = [];
     (data.leanbots || []).forEach(function (unit) {
@@ -671,16 +741,25 @@
     kits.sort();
     fillSelect("year-filter", years);
     fillSelect("kit-filter", kits);
-    var statuses = ["Pending", "In progress", "Fixed", "Unrepairable"];
+    var statuses = ["Pending", "In progress", "Fixed", "Unrepairable", "Taken out"];
+    var visits = [];
     (data.repairs || []).forEach(function (row) {
       if (row.status && statuses.indexOf(row.status) === -1) statuses.push(row.status);
+      if (row.visitLocation && visits.indexOf(row.visitLocation) === -1) visits.push(row.visitLocation);
     });
+    visits.sort();
     var statusSelect = document.getElementById("status-filter");
+    var statusValue = statusSelect.value;
     statuses.forEach(function (name) {
       var option = el("option", "", name);
       option.value = name;
       statusSelect.appendChild(option);
     });
+    statusSelect.value = statuses.indexOf(statusValue) === -1 ? "" : statusValue;
+    var visitSelect = document.getElementById("visit-filter");
+    var visitValue = visitSelect.value;
+    fillSelect("visit-filter", visits);
+    visitSelect.value = visits.indexOf(visitValue) === -1 ? "" : visitValue;
   }
 
   function refreshIcons() {
@@ -853,7 +932,10 @@
       mark.className = "timeline-mark";
       mark.setAttribute("aria-hidden", "true");
       item.appendChild(mark);
-      item.appendChild(el("p", "timeline-copy", historyDateLabel(event.date) + ": " + event.note));
+      var label = historyDateLabel(event.date);
+      var copy = label && event.note ? label + ": " + event.note : (event.note || label);
+      item.appendChild(el("p", "timeline-copy", copy));
+      if (event.partsLine) item.appendChild(el("p", "timeline-parts", event.partsLine));
       list.appendChild(item);
     });
     timeline.appendChild(list);
@@ -893,15 +975,26 @@
 
   function applyCheckingUpdates(updates, whenIso) {
     if (!data.leanbots) data.leanbots = [];
+    var api = window.DHPC_REPAIR_BULK || {};
     updates.forEach(function (update) {
+      var parts = update.cells || update.parts || [];
+      var display = api.shapeCheckingDisplay
+        ? api.shapeCheckingDisplay(update.remarks || "", parts)
+        : { issue: update.summary || "", note: "", timelineNote: update.summary || "", partsLine: "" };
+      if (!display.issue && update.summary && api.shapeCheckingDisplay) {
+        display = api.shapeCheckingDisplay(update.summary, parts);
+      }
       data.repairs.push({
         unitId: update.serialNumber,
-        issue: update.summary,
+        issue: display.issue || update.summary || "",
         dateIn: whenIso,
         dateClosed: update.status === "Fixed" ? whenIso : "",
         status: update.status,
         technician: update.inspector || "Sample upload",
-        notes: "Sample upload. " + update.summary
+        notes: display.note || "",
+        visitLocation: update.visitLocation || "",
+        outcome: update.outcome || "",
+        parts: update.cells || []
       });
       var unit = data.leanbots.filter(function (item) {
         return item.serialNumber === update.serialNumber;
@@ -911,7 +1004,11 @@
         data.leanbots.push(unit);
       }
       unit.events = unit.events || [];
-      unit.events.push({ date: whenIso, note: update.summary });
+      unit.events.push({
+        date: whenIso,
+        note: display.timelineNote || display.issue,
+        partsLine: display.partsLine || ""
+      });
     });
     refreshAfterSampleEdit();
   }
@@ -1025,7 +1122,9 @@
               version: item.version || local.version,
               summary: item.summary || local.summary,
               status: item.status || local.status || "In progress",
-              inspector: local.inspector || ""
+              inspector: local.inspector || "",
+              cells: item.cells || local.cells || [],
+              remarks: item.remarks != null ? item.remarks : (local.remarks || "")
             };
           });
           applyCheckingUpdates(applied, when);
@@ -1089,6 +1188,21 @@
     });
     document.getElementById("status-filter").addEventListener("change", function (event) {
       state.repairStatus = event.target.value;
+      state.repairPage = 1;
+      renderRepairs();
+    });
+    document.getElementById("repair-from").addEventListener("change", function (event) {
+      state.repairFrom = event.target.value;
+      state.repairPage = 1;
+      renderRepairs();
+    });
+    document.getElementById("repair-to").addEventListener("change", function (event) {
+      state.repairTo = event.target.value;
+      state.repairPage = 1;
+      renderRepairs();
+    });
+    document.getElementById("visit-filter").addEventListener("change", function (event) {
+      state.repairVisit = event.target.value;
       state.repairPage = 1;
       renderRepairs();
     });

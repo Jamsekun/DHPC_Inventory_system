@@ -1,6 +1,6 @@
 # Plan 01 — Live sheet foundation
 
-**Status:** in progress (Phase C seed written 2026-12-09; Phase D protection list recorded and not applied)  
+**Status:** in progress (Phase C seed written 2026-12-09; Hub records Phase D protections applied 2026-12-10; Done when tabs and revised headers are met)  
 **Maps to:** blueprint §21 steps 1–2; sheet inventory §19; field sections cited in `apps-script/SheetStructure.gs`  
 **Target spreadsheet:** `1mebwpx8IJ7H_Fmd746NmN_waftwQDGIlMp4DvNzO6Ro`  
 **URL:** https://docs.google.com/spreadsheets/d/1mebwpx8IJ7H_Fmd746NmN_waftwQDGIlMp4DvNzO6Ro/edit  
@@ -52,7 +52,7 @@ Create or update every tab and named header from the catalog on the named spread
 
 ### Phase D — Protection intent — recorded 2026-12-09
 
-1. Recorded the logs and views that stay protected. The names are the catalog classes `DHPC_PROTECTION.log` and `DHPC_PROTECTION.view` in `apps-script/SheetStructure.gs`. Each stays locked from ordinary direct editing. Live sheet protections stay unapplied until a later request.
+1. Recorded the logs and views that stay protected. The names are the catalog classes `DHPC_PROTECTION.log` and `DHPC_PROTECTION.view` in `apps-script/SheetStructure.gs`. Each stays locked from ordinary direct editing. Hub records these protections as applied on the named spreadsheet on 2026-12-10.
 
 Logs — append-only. Catalog intent cites blueprint §2 (transaction database is append-only history) and §10.3 (audit logs are not editable through normal forms). §15.1 lets users view transaction history without directly editing the logs. §20 items 7 and 12 keep inspection history and correction history permanent. §19 lists these transaction-database sheets:
 

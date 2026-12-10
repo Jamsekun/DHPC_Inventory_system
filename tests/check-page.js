@@ -44,7 +44,7 @@ var document = {
   documentElement: { setAttribute: function () {}, getAttribute: function () { return "light"; } },
   body: el("body")
 };
-["notice", "overview-insight", "inventory-insight", "repairs-insight", "stats", "leanbot-table", "inventory-table", "repairs-table", "leanbot-pager", "stock-pager", "repairs-pager", "inventory-count", "repairs-count", "year-filter", "kit-filter", "version-filter", "category-filter", "status-filter", "history-kit", "history-version", "history-serial", "history-results", "history-timeline", "history-pager", "search", "theme-btn", "menu-btn", "backdrop", "repair-template-btn", "repair-upload", "monthly-download-btn", "monthly-notice", "chart-category", "chart-months", "chart-faults"].forEach(function (id) {
+["notice", "overview-insight", "inventory-insight", "repairs-insight", "stats", "leanbot-table", "inventory-table", "repairs-table", "leanbot-pager", "stock-pager", "repairs-pager", "inventory-count", "repairs-count", "year-filter", "kit-filter", "version-filter", "category-filter", "status-filter", "visit-filter", "repair-from", "repair-to", "history-kit", "history-version", "history-serial", "history-results", "history-timeline", "history-pager", "search", "theme-btn", "menu-btn", "backdrop", "repair-template-btn", "repair-upload", "monthly-download-btn", "monthly-notice", "chart-category", "chart-months", "chart-faults"].forEach(function (id) {
   var node = el("div");
   node.id = id;
   node.appendChild = function (child) { this.children.push(child); return child; };

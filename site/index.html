@@ -145,6 +145,20 @@
               <option value="">All statuses</option>
             </select>
           </div>
+          <div class="field-inline">
+            <label for="repair-from">From</label>
+            <input id="repair-from" type="date">
+          </div>
+          <div class="field-inline">
+            <label for="repair-to">To</label>
+            <input id="repair-to" type="date">
+          </div>
+          <div class="field-inline">
+            <label for="visit-filter">Visit location</label>
+            <select id="visit-filter">
+              <option value="">All locations</option>
+            </select>
+          </div>
           <p class="result-count" id="repairs-count" aria-live="polite"></p>
         </div>
         <div class="table-scroll">
@@ -438,12 +452,12 @@
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.511.0/dist/umd/lucide.min.js"></script>
   <script src="js/data.js"></script>
   <script src="js/charts.js"></script>
-  <script src="js/repair-bulk.js?v=20261210-align"></script>
+  <script src="js/repair-bulk.js?v=20261210-wide"></script>
   <script src="js/sheet-template.js?v=20261210-template"></script>
   <script src="js/monthly-report.js"></script>
   <script src="js/config.js?v=20261210-test-exec"></script>
-  <script src="js/app.js?v=20261210-loading"></script>
-  <script src="js/sheet-read.js?v=20261210-loading"></script>
-  <script src="js/submit.js?v=20261210-loading"></script>
+  <script src="js/app.js?v=20261210-wide"></script>
+  <script src="js/sheet-read.js?v=20261210-wide"></script>
+  <script src="js/submit.js?v=20261210-year"></script>
 </body>
 </html>

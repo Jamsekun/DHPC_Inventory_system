@@ -528,6 +528,7 @@
         { header: 'Serial Number' },
         { header: 'Kit Type', list: selectValues(regForm, 'kitType') },
         { header: 'Version', list: selectValues(regForm, 'version') },
+        { header: 'Year Arrived' },
         { header: 'Sold or Leased', list: selectValues(regForm, 'soldOrLeased') },
         { header: 'Physical Location', list: selectValues(regForm, 'physicalLocation') },
         { header: 'Assigned School', list: selectValues(regForm, 'assignedSchool') },
@@ -538,6 +539,7 @@
         'One row is one new Leanbot. Leave unused rows blank.',
         'Serial Number cells are text. Type 000000 with the zeros. Do not let Excel turn it into 0.',
         'Kit Type, Version, Sold or Leased, location, school, and partner use the dropdowns.',
+        'Year Arrived is required. Type four digits, such as 2026.',
         'Version must be V1, V2, or V3.',
         'Sold or Leased must be Sold, Leased, or N/A.',
         'Do not add a column.'
@@ -557,12 +559,14 @@
       var serial = row['Serial Number'] || '';
       var kit = row['Kit Type'] || '';
       var version = row['Version'] || '';
+      var yearArrived = String(row['Year Arrived'] || '').trim();
       var sale = row['Sold or Leased'] || '';
       if (!serial) errors.push('Row ' + line + ': Serial Number is required.');
       if (!kit) errors.push('Row ' + line + ': Kit Type is required.');
       else if (!inList(kit, kits)) errors.push('Row ' + line + ': Kit Type must be a dropdown value.');
       if (!version) errors.push('Row ' + line + ': Version is required.');
       else if (!inList(version, versions)) errors.push('Row ' + line + ': Version must be V1, V2, or V3.');
+      if (!/^\d{4}$/.test(yearArrived)) errors.push('Row ' + line + ': Year Arrived must be four digits.');
       if (!sale) errors.push('Row ' + line + ': Sold or Leased is required.');
       else if (!inList(sale, sales)) errors.push('Row ' + line + ': Sold or Leased must be Sold, Leased, or N/A.');
       if (!inList(row['Physical Location'], places)) errors.push('Row ' + line + ': Physical Location must be a dropdown value.');
@@ -572,6 +576,7 @@
         serialNumber: serial,
         kitType: kit,
         version: version,
+        yearArrived: yearArrived,
         soldOrLeased: sale,
         physicalLocation: row['Physical Location'] || '',
         assignedSchool: row['Assigned School'] || '',

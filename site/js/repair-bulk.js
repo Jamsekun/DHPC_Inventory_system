@@ -35,7 +35,14 @@
     "Power Button"
   ];
 
-  var COLUMNS = ["No.", "Leanbot Serial No.", "Version", "Inspection by: [Name]"].concat(PARTS, ["Action Required (Auto)", "Remarks"]);
+  var OUTCOMES = [
+    "Repaired (Functional)",
+    "Failed visit (stays Under Repair / Defective)",
+    "Repair will not be attempted again (Sold only)",
+    "Take defective serial out (Leased only)"
+  ];
+
+  var COLUMNS = ["No.", "Leanbot Serial No.", "Version", "Outcome *", "Visit Location *", "Inspection by: [Name]"].concat(PARTS, ["Action Required (Auto)", "Remarks"]);
 
   var PART_CHOICES = ["Working", "Present", "Missing", "Not Present", "Defective", "Not Working", "Fixed", "Replaced", "Added", "N/A"];
 
@@ -44,8 +51,23 @@
     "leanbot serial no.": "serial",
     "version": "version",
     "inspection by: [name]": "inspector",
+    "outcome *": "outcome",
+    "outcome": "outcome",
+    "visit location *": "visit",
+    "visit location": "visit",
     "action required (auto)": "action",
     "remarks": "remarks"
+  };
+
+  var OUTCOME_CODES = {
+    "repaired (functional)": "succeeded",
+    "failed visit (stays under repair / defective)": "failed",
+    "repair will not be attempted again (sold only)": "stopTrying",
+    "take defective serial out (leased only)": "leasedTakeOut",
+    "succeeded": "succeeded",
+    "failed": "failed",
+    "stoptrying": "stopTrying",
+    "leasedtakeout": "leasedTakeOut"
   };
 
   var WORDS = {
@@ -166,10 +188,10 @@
     if (unknown.length) {
       return { ok: false, errors: ["Column not on the checking template: " + unknown.join(", ") + "."] };
     }
-    var required = ["serial", "version"];
+    var required = ["serial", "version", "outcome", "visit"];
     var missing = required.filter(function (key) { return index[key] === undefined; });
     if (missing.length) {
-      return { ok: false, errors: ["The template is missing Leanbot Serial No. or Version."] };
+      return { ok: false, errors: ["The template is missing Leanbot Serial No., Version, Outcome, or Visit Location."] };
     }
     var updates = [];
     var errors = [];
@@ -183,6 +205,8 @@
       var serial = at("serial");
       var version = at("version");
       var inspector = at("inspector");
+      var outcomeLabel = at("outcome");
+      var visitLocation = at("visit");
       var actionRequired = at("action");
       var remarks = at("remarks");
       var filledParts = [];
@@ -190,7 +214,7 @@
         var word = String(cells[part.column] == null ? "" : cells[part.column]).trim();
         if (word) filledParts.push({ component: part.name, word: word });
       });
-      if (!serial && !version && !inspector && !actionRequired && !remarks && !filledParts.length) return;
+      if (!serial && !version && !inspector && !outcomeLabel && !visitLocation && !actionRequired && !remarks && !filledParts.length) return;
       if (!serial) {
         errors.push("Row " + sourceRow + ": Leanbot Serial No. is required.");
         return;
@@ -202,6 +226,15 @@
       seen[serial] = true;
       if (VERSIONS.indexOf(version) === -1) {
         errors.push("Row " + sourceRow + ": Version must be V1, V2, or V3. It is not detected from the serial or the kit.");
+        return;
+      }
+      var outcome = OUTCOME_CODES[headerKey(outcomeLabel)];
+      if (!outcome) {
+        errors.push("Row " + sourceRow + ": Outcome must be one of the dropdown values.");
+        return;
+      }
+      if (!visitLocation) {
+        errors.push("Row " + sourceRow + ": Visit Location is required.");
         return;
       }
       var mapped = [];
@@ -232,19 +265,18 @@
         errors.push("Row " + sourceRow + ": the row has no part result and no remark, so there is nothing to update.");
         return;
       }
-      var open = mapped.some(function (cell) {
-        return cell.presence === "Missing" || cell.functionality === "Defective";
-      });
       updates.push({
         serialNumber: serial,
         version: version,
         inspector: inspector,
+        outcome: outcome,
+        visitLocation: visitLocation,
         remarks: remarks,
         actionRequired: actionRequired,
         sourceRow: sourceRow,
         cells: mapped,
         summary: summary,
-        status: mapped.length && !open ? "Fixed" : "In progress"
+        status: outcome === "succeeded" ? "Fixed" : outcome === "stopTrying" ? "Unrepairable" : outcome === "leasedTakeOut" ? "Taken out" : "In progress"
       });
     });
     if (errors.length) return { ok: false, errors: errors };
@@ -366,16 +398,18 @@
     for (line = 2; line <= entryRows + 1; line++) {
       blanks += '<row r="' + line + '">' + inlineCell("B" + line, "", "2") + "</row>";
     }
-    var partStart = columnLetter(5);
-    var partEnd = columnLetter(4 + PARTS.length);
+    var partStart = columnLetter(7);
+    var partEnd = columnLetter(6 + PARTS.length);
     var choices = PART_CHOICES.join(",");
+    var outcomeChoices = OUTCOMES.join(",");
     return '' +
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
       '<sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
       "<sheetData>" + header + blanks + "</sheetData>" +
-      '<dataValidations count="2">' +
+      '<dataValidations count="3">' +
       '<dataValidation type="list" allowBlank="1" showDropDown="0" showErrorMessage="1" errorTitle="Version" error="Enter V1, V2, or V3." sqref="C2:C' + (entryRows + 1) + '"><formula1>"V1,V2,V3"</formula1></dataValidation>' +
+      '<dataValidation type="list" allowBlank="1" showDropDown="0" showErrorMessage="1" errorTitle="Outcome" error="Choose a value from the list." sqref="D2:D' + (entryRows + 1) + '"><formula1>"' + xmlEscape(outcomeChoices) + '"</formula1></dataValidation>' +
       '<dataValidation type="list" allowBlank="1" showDropDown="0" showErrorMessage="1" errorTitle="Part result" error="Choose a value from the list." sqref="' + partStart + "2:" + partEnd + (entryRows + 1) + '"><formula1>"' + xmlEscape(choices) + '"</formula1></dataValidation>' +
       "</dataValidations>" +
       '<tableParts count="1"><tablePart r:id="rId1"/></tableParts>' +
@@ -402,6 +436,7 @@
     var lines = [
       "One row is one Leanbot. Leave unused rows blank.",
       "Version must be V1, V2, or V3. It is not detected from the serial or the kit.",
+      "Outcome and Visit Location are required. Use the dropdowns.",
       "Part cells use the dropdown. Fixed and Replaced are separate choices.",
       "Fixed/Replaced does not choose Fixed or Replaced, so that word is not in the list.",
       "These part columns are components. They have no unit of measurement.",
@@ -640,15 +675,132 @@
     return Promise.resolve(parseRepairCheckingCsv(text));
   }
 
+  function canonicalPart(name) {
+    var key = headerKey(name);
+    if (ALIASES[key]) return ALIASES[key];
+    var found = "";
+    PARTS.forEach(function (part) {
+      if (headerKey(part) === key) found = part;
+    });
+    return found;
+  }
+
+  function checklistLine(parts) {
+    var missing = [];
+    var defective = [];
+    var present = 0;
+    (parts || []).forEach(function (part) {
+      var name = String(part.component || "").trim();
+      var word = String(part.word || "").trim();
+      if (!name || !word) return;
+      if (word === "Missing" || word === "Not Present") missing.push(name);
+      else if (word === "Defective" || word === "Not Working") defective.push(name);
+      else if (word !== "N/A") present += 1;
+    });
+    var bits = [];
+    if (missing.length) bits.push("Missing: " + missing.join(", "));
+    if (defective.length) bits.push("Defective: " + defective.join(", "));
+    if (present) bits.push(present + " present");
+    return bits.join(" · ");
+  }
+
+  function stripCheckingDate(line) {
+    return String(line || "").replace(/^\d{1,2}\/\d{1,2}\/\d{4}:\s*/, "").trim();
+  }
+
+  function parseChecklistLine(line) {
+    var body = stripCheckingDate(line);
+    if (!body) return { parts: [], note: "", action: "", checklist: false };
+    var action = "";
+    var note = "";
+    var actionMark = ". Action required:";
+    var remarkMark = ". Remarks:";
+    var actionAt = body.indexOf(actionMark);
+    if (actionAt !== -1) {
+      action = body.slice(actionAt + actionMark.length).trim();
+      body = body.slice(0, actionAt).trim();
+      var remarkInAction = action.indexOf(remarkMark);
+      if (remarkInAction !== -1) {
+        note = action.slice(remarkInAction + remarkMark.length).trim();
+        action = action.slice(0, remarkInAction).trim();
+      }
+    } else {
+      var remarkAt = body.indexOf(remarkMark);
+      if (remarkAt !== -1) {
+        note = body.slice(remarkAt + remarkMark.length).trim();
+        body = body.slice(0, remarkAt).trim();
+      }
+    }
+    var parts = [];
+    body.split(";").forEach(function (piece) {
+      var trimmed = piece.trim();
+      var at = trimmed.lastIndexOf(": ");
+      if (at < 1) return;
+      var name = canonicalPart(trimmed.slice(0, at));
+      var word = trimmed.slice(at + 2).trim();
+      if (!name || !WORDS[word]) return;
+      parts.push({ component: name, word: word });
+    });
+    return { parts: parts, note: note, action: action, checklist: parts.length > 0 };
+  }
+
+  function parseChecklistRemark(text) {
+    var parts = [];
+    var notes = [];
+    var checklist = false;
+    String(text || "").split(/\n/).forEach(function (raw) {
+      var line = String(raw || "").trim();
+      if (!line) return;
+      var parsed = parseChecklistLine(line);
+      if (parsed.checklist) {
+        checklist = true;
+        parts = parts.concat(parsed.parts);
+        if (parsed.note) notes.push(parsed.note);
+        if (parsed.action) notes.push("Action required: " + parsed.action);
+      } else {
+        notes.push(stripCheckingDate(line));
+      }
+    });
+    return { parts: parts, note: notes.filter(Boolean).join("\n"), checklist: checklist };
+  }
+
+  function checklistView(parts, humanNote) {
+    var line = checklistLine(parts);
+    var note = String(humanNote || "").trim();
+    var issue = line || note || "";
+    var secondary = note && note !== issue ? note : "";
+    var timelineNote = note || line || "";
+    var partsLine = line && line !== timelineNote ? line : "";
+    return {
+      issue: issue,
+      note: secondary,
+      timelineNote: timelineNote,
+      partsLine: partsLine,
+      parts: parts || []
+    };
+  }
+
+  function shapeCheckingDisplay(raw, parts) {
+    var stored = parts || [];
+    var parsed = parseChecklistRemark(raw);
+    var human = parsed.checklist ? parsed.note : (parsed.note || String(raw || "").trim());
+    var used = stored.length ? stored : (parsed.checklist ? parsed.parts : []);
+    return checklistView(used, human);
+  }
+
   var api = {
     columns: COLUMNS,
     parts: PARTS,
     versions: VERSIONS,
+    outcomes: OUTCOMES,
     partChoices: PART_CHOICES,
     templateCsv: templateCsv,
     templateXlsx: templateXlsx,
     parseRepairCheckingCsv: parseRepairCheckingCsv,
-    parseRepairCheckingFile: parseRepairCheckingFile
+    parseRepairCheckingFile: parseRepairCheckingFile,
+    parseChecklistRemark: parseChecklistRemark,
+    checklistView: checklistView,
+    shapeCheckingDisplay: shapeCheckingDisplay
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;

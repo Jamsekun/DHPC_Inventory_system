@@ -487,6 +487,29 @@ function backdate(store, sheet, rowNumber, hours) {
   assert(!denied.ok && denied.errors[0].code === 'ADMIN_UNPROVEN', 'non-admin email is refused after 24 hours');
   var allowed = context.correctionAccess_(line, 'James B', nowTime, { callerEmail: 'ADMIN@dhpc.org', adminEmails: ['admin@dhpc.org'] });
   assert(allowed.ok && allowed.isAdmin === true, 'authenticated admin email in SYSTEM_CONFIG is allowed after 24 hours');
+
+  var catalog = fixture();
+  catalog.appendObjects('SYSTEM_CONFIG', [{ 'Setting': 'ADMIN_EMAILS', 'Value': 'admin@dhpc.org' }]);
+  var read = context.adminContext_(catalog, { callerEmail: 'Admin@dhpc.org' });
+  assert(read.callerEmail === 'Admin@dhpc.org' && read.adminEmails[0] === 'admin@dhpc.org', 'ADMIN_EMAILS is read from Setting and Value');
+  register(catalog, 'LB-ADMIN');
+  var moved = pull(catalog, 'LB-ADMIN', 'Black Box B');
+  assert(moved.ok, 'the admin sample move posts ' + JSON.stringify(moved.errors || moved));
+  backdate(catalog, 'LEANBOT_MOVEMENT_LOG', catalog.listRows('LEANBOT_MOVEMENT_LOG')[0].rowNumber, 30);
+  var staff = context.commitCancelTransaction_(catalog, {
+    transactionReference: moved.transactionReference,
+    processedBy: 'James Balolong',
+    callerEmail: 'staff@dhpc.org'
+  });
+  assert(!staff.ok && staff.errors[0].code === 'ADMIN_UNPROVEN', 'a non-admin email cannot cancel after 24 hours');
+  var admin = context.commitCancelTransaction_(catalog, {
+    transactionReference: moved.transactionReference,
+    processedBy: 'James Balolong',
+    callerEmail: 'admin@dhpc.org',
+    reason: 'Late correction'
+  });
+  assert(admin.ok && admin.cancelled, 'an authenticated admin cancels after 24 hours ' + JSON.stringify(admin.errors || admin));
+  assert(master(catalog, 'LB-ADMIN')['Current Physical Location ID'] === 'Black Box A', 'the admin cancel restores the previous location');
 })();
 
 if (failed) {

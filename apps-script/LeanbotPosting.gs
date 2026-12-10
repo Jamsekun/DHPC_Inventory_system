@@ -260,6 +260,8 @@ function commitLeanbotRepair_(store, request) {
       if (disagreement) return failPlan_(current.serialNumber, 'VALIDATION', disagreement);
     }
     planned.components = components.skipped ? null : components;
+    planned.visitLocation = String(repairInput.visitLocation || '').trim();
+    planned.outcome = String(repairInput.outcome || '').trim();
     return planned;
   });
   if (!reviewed.ok) return reviewed;
@@ -418,17 +420,7 @@ function writeLeanbotBundle_(store, begun, request, plans, extraAudits) {
         'Processed By': begun.user.displayName,
         'System Timestamp': begun.now
       });
-      components.components.forEach(function (line) {
-        componentRows.push({
-          'Presence': line.presence,
-          'Functionality': line.functionality,
-          'Action': line.action,
-          'Remarks': line.remarks,
-          'Transaction ID / Transaction Reference': txn,
-          'Serial Number': item.serial,
-          'Material ID': line.materialId
-        });
-      });
+      componentRows.push(wideComponentRow_(txn, item.serial, components.components));
       if (!components.draft) {
         patch.latestInspectionId = inspectionId;
         if (!Object.prototype.hasOwnProperty.call(patch, 'latestInspectionDate')) {
@@ -487,6 +479,8 @@ function writeLeanbotBundle_(store, begun, request, plans, extraAudits) {
         'Transaction ID / Transaction Reference': txn,
         'Serial Number': item.serial,
         'Transaction Type': plan.movementType,
+        'Visit Location': plan.visitLocation || '',
+        'Outcome': plan.outcome || '',
         'Processed By': begun.user.displayName,
         'Remarks': plan.remarks || '',
         'System Timestamp': begun.now
@@ -560,48 +554,116 @@ function commitRepairCheckingBulk_(store, request) {
       errors: [leanbotError_(pending.join(', '), 'UNKNOWN_SERIAL', 'These serials are not on LEANBOT_MASTER, so the whole checking file was held and nothing was written: ' + pending.join(', ') + '.')]
     };
   }
-  var txn = nextSequenceIds_(usedIds_(store, 'TXN'), 'TXN', 1)[0];
   var dated = historyDate_(begun.now);
-  var repairRows = [];
-  var audits = [];
-  var masterWrites = [];
-  var updated = [];
+  var ready = [];
+  var planErrors = [];
   planned.updates.forEach(function (update) {
     var master = findLeanbot_(store, update.serialNumber);
     var current = masterStateFromRow_(master.values);
-    var line = dated + ': ' + update.summary;
-    var remarks = current.remarks ? current.remarks + '\n' + line : line;
-    var committed = commitMasterFields_(master.values, { remarks: remarks }, begun.context.dhpcPlaces, {
+    var disagreement = repairAgreesWithInspection_(update.outcome, checkingCondition_(update.cells));
+    if (disagreement) {
+      planErrors.push(leanbotError_(update.serialNumber, 'VALIDATION', disagreement));
+      return;
+    }
+    var repairPlan = planRepair_(current, {
+      outcome: update.outcome,
+      visitLocation: update.visitLocation,
+      storageLocation: update.visitLocation,
+      remarks: update.remarks || ''
+    }, begun.context);
+    if (!repairPlan.ok) {
+      planErrors = planErrors.concat(repairPlan.errors);
+      return;
+    }
+    ready.push({ update: update, master: master, current: current, plan: repairPlan });
+  });
+  if (planErrors.length) return { ok: false, errors: planErrors };
+  var txn = nextSequenceIds_(usedIds_(store, 'TXN'), 'TXN', 1)[0];
+  var repairRows = [];
+  var componentRows = [];
+  var movements = [];
+  var audits = [];
+  var masterWrites = [];
+  var updated = [];
+  ready.forEach(function (item) {
+    var update = item.update;
+    var human = String(update.remarks || '').trim();
+    var patch = copyPatch_(item.plan.patch);
+    if (human) {
+      var line = dated + ': ' + human;
+      patch.remarks = item.current.remarks ? item.current.remarks + '\n' + line : line;
+    }
+    var committed = commitMasterFields_(item.master.values, patch, begun.context.dhpcPlaces, {
       now: begun.now,
       user: begun.user.displayName,
       isNew: false
     });
-    masterWrites.push({ rowNumber: master.rowNumber, values: committed.values });
+    masterWrites.push({ rowNumber: item.master.rowNumber, values: committed.values });
+    var repairRemark = checkingRepairRemark_(dated, update);
+    if (item.plan.movementType) {
+      movements.push({
+        'Transaction ID / Transaction Reference': txn,
+        'Serial Number': update.serialNumber,
+        'Transaction Type': item.plan.movementType,
+        'Transaction Date': begun.transactionDate,
+        'Previous Physical Location': item.plan.logPreviousLocation,
+        'New Physical Location': item.plan.logNewLocation,
+        'Previous Assigned School': item.plan.logPreviousSchool,
+        'New Assigned School': item.plan.logNewSchool,
+        'Previous Assigned Business Partner': item.plan.logPreviousPartner,
+        'New Assigned Business Partner': item.plan.logNewPartner,
+        'Reference Document': item.plan.referenceDocument || '',
+        'Processed By': begun.user.displayName,
+        'Remarks': item.plan.remarks || repairRemark,
+        'System Timestamp': begun.now
+      });
+    }
     repairRows.push({
       'Transaction ID / Transaction Reference': txn,
       'Serial Number': update.serialNumber,
-      'Transaction Type': 'Repair/maintenance',
+      'Transaction Type': item.plan.movementType || 'Repair/maintenance',
+      'Visit Location': update.visitLocation,
+      'Outcome': update.outcome,
       'Processed By': begun.user.displayName,
-      'Remarks': line,
+      'Remarks': repairRemark,
       'System Timestamp': begun.now
     });
+    if ((update.cells || []).length) componentRows.push(wideComponentRow_(txn, update.serialNumber, update.cells));
     audits = audits.concat(auditRows_(begun.user, begun.now, 'Leanbot checking upload', update.serialNumber, txn, committed.diffs, request.reason));
     updated.push({
       serialNumber: update.serialNumber,
       version: update.version,
       summary: update.summary,
-      historyNote: line,
-      status: update.status
+      historyNote: repairRemark,
+      remarks: human,
+      visitLocation: update.visitLocation,
+      outcome: update.outcome,
+      cells: (update.cells || []).map(function (cell) {
+        return { component: cell.component, word: cell.word, presence: cell.presence, functionality: cell.functionality, action: cell.action };
+      }),
+      status: repairStatusFromOutcome_(update.outcome)
     });
   });
-  var missing = missingSheetHeaders_(store, [
+  var headerChecks = [
     { sheet: 'LEANBOT_REPAIR_LOG', keys: Object.keys(repairRows[0]) },
     { sheet: 'AUDIT_LOG', keys: Object.keys(audits[0]) },
     { sheet: 'LEANBOT_MASTER', keys: Object.keys(masterWrites[0].values) }
-  ]);
+  ];
+  if (movements.length) headerChecks.push({ sheet: 'LEANBOT_MOVEMENT_LOG', keys: Object.keys(movements[0]) });
+  if (componentRows.length) headerChecks.push({ sheet: 'INSPECTION_COMPONENT_DETAILS', keys: Object.keys(componentRows[0]) });
+  var missing = missingSheetHeaders_(store, headerChecks);
   if (missing.length) return missingColumnResult_(missing);
-  var wrote = store.appendObjects('LEANBOT_REPAIR_LOG', repairRows);
+  var wrote = { ok: true };
+  if (movements.length) {
+    wrote = store.appendObjects('LEANBOT_MOVEMENT_LOG', movements);
+    if (!wrote.ok) return missingColumnResult_(wrote.missing);
+  }
+  wrote = store.appendObjects('LEANBOT_REPAIR_LOG', repairRows);
   if (!wrote.ok) return missingColumnResult_(wrote.missing);
+  if (componentRows.length) {
+    wrote = store.appendObjects('INSPECTION_COMPONENT_DETAILS', componentRows);
+    if (!wrote.ok) return missingColumnResult_(wrote.missing);
+  }
   wrote = store.appendObjects('AUDIT_LOG', audits);
   if (!wrote.ok) return missingColumnResult_(wrote.missing);
   var i;

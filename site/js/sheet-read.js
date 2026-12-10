@@ -9,7 +9,8 @@
     { sheet: "MATERIALS_MASTER", name: "materials" },
     { sheet: "COMPONENT_MASTER", name: "components" },
     { sheet: "LEANBOT_MOVEMENT_LOG", name: "movements" },
-    { sheet: "LEANBOT_REPAIR_LOG", name: "repairs" }
+    { sheet: "LEANBOT_REPAIR_LOG", name: "repairs" },
+    { sheet: "INSPECTION_COMPONENT_DETAILS", name: "partRows" }
   ];
 
   function cellText(value) {
@@ -38,18 +39,129 @@
     });
   }
 
+  function partWord(row) {
+    var action = String(row.Action || "").trim();
+    var presence = String(row.Presence || "").trim();
+    var functionality = String(row.Functionality || "").trim();
+    if (action === "Fixed" || action === "Replaced" || action === "Added" || action === "Removed") return action;
+    if (presence === "Missing") return "Missing";
+    if (presence === "N/A") return "N/A";
+    if (functionality === "Defective") return "Defective";
+    if (functionality === "Not Tested") return "Present";
+    if (functionality === "Working") return "Working";
+    if (presence === "Present") return "Present";
+    return "";
+  }
+
+  function detailForWord(word) {
+    var map = {
+      "Working": { presence: "Present", functionality: "Working", action: "None" },
+      "Present": { presence: "Present", functionality: "Not Tested", action: "None" },
+      "Missing": { presence: "Missing", functionality: "N/A", action: "None" },
+      "Not Present": { presence: "Missing", functionality: "N/A", action: "None" },
+      "Defective": { presence: "Present", functionality: "Defective", action: "None" },
+      "Not Working": { presence: "Present", functionality: "Defective", action: "None" },
+      "Fixed": { presence: "Present", functionality: "Working", action: "Fixed" },
+      "Replaced": { presence: "Present", functionality: "Working", action: "Replaced" },
+      "Added": { presence: "Present", functionality: "Working", action: "Added" },
+      "N/A": { presence: "N/A", functionality: "N/A", action: "None" }
+    };
+    return map[word] || null;
+  }
+
+  function statusFromOutcome(outcome) {
+    if (outcome === "succeeded") return "Fixed";
+    if (outcome === "stopTrying") return "Unrepairable";
+    if (outcome === "leasedTakeOut") return "Taken out";
+    if (outcome === "failed") return "In progress";
+    return "In progress";
+  }
+
+  function partsForRepair(serial, txn, details) {
+    if (!txn) return [];
+    var names = (window.DHPC_REPAIR_BULK && window.DHPC_REPAIR_BULK.parts) || [];
+    var matches = (details || []).filter(function (row) {
+      return String(row["Serial Number"] || "").trim() === serial
+        && String(row["Transaction ID / Transaction Reference"] || "").trim() === txn;
+    });
+    var wide = matches.filter(function (row) {
+      return names.some(function (name) { return Object.prototype.hasOwnProperty.call(row, name); })
+        && !String(row["Component Name"] || "").trim();
+    })[0];
+    if (wide) {
+      return names.map(function (name) {
+        var word = String(wide[name] || "").trim();
+        var detail = detailForWord(word);
+        if (!word || !detail) return null;
+        return { component: name, word: word, presence: detail.presence, functionality: detail.functionality, action: detail.action };
+      }).filter(Boolean);
+    }
+    return matches.map(function (row) {
+      var word = partWord(row);
+      var detail = detailForWord(word) || {};
+      return {
+        component: String(row["Component Name"] || "").trim(),
+        word: word,
+        presence: detail.presence || "",
+        functionality: detail.functionality || "",
+        action: detail.action || ""
+      };
+    }).filter(function (part) { return part.component && part.word; });
+  }
+
+  function notesOverlap(left, right) {
+    var a = String(left || "").trim();
+    var b = String(right || "").trim();
+    if (!a || !b) return false;
+    return a === b || a.indexOf(b) === 0 || b.indexOf(a) === 0;
+  }
+
+  function dateFromLine(line, fallback) {
+    var match = String(line || "").match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (!match) return fallback || "";
+    var month = match[1].length < 2 ? "0" + match[1] : match[1];
+    var day = match[2].length < 2 ? "0" + match[2] : match[2];
+    return match[3] + "-" + month + "-" + day;
+  }
+
   function pageShape(tables) {
+    var api = window.DHPC_REPAIR_BULK || {};
     var view = tables.view || [];
     var movements = tables.movements || [];
+    var details = tables.partRows || [];
+    var repairRows = tables.repairs || [];
     var eventsBySerial = {};
+    function ensure(serial) {
+      if (!eventsBySerial[serial]) eventsBySerial[serial] = [];
+      return eventsBySerial[serial];
+    }
+    function shape(raw, parts) {
+      if (api.shapeCheckingDisplay) return api.shapeCheckingDisplay(raw, parts);
+      return { issue: raw, note: raw, timelineNote: raw, partsLine: "" };
+    }
     movements.forEach(function (row) {
       var serial = String(row["Serial Number"] || "").trim();
       var note = String(row.Remarks || "").trim() || String(row["Transaction Type"] || "").trim();
       if (!serial || !note) return;
-      if (!eventsBySerial[serial]) eventsBySerial[serial] = [];
-      eventsBySerial[serial].push({
+      var display = shape(note, []);
+      ensure(serial).push({
         date: String(row["Transaction Date"] || row["System Timestamp"] || "").slice(0, 10),
-        note: note
+        note: display.timelineNote || note,
+        partsLine: display.partsLine || ""
+      });
+    });
+    repairRows.forEach(function (row) {
+      var serial = String(row["Serial Number"] || "").trim();
+      if (!serial) return;
+      var txn = String(row["Transaction ID / Transaction Reference"] || "").trim();
+      var raw = String(row.Remarks || "").trim();
+      var display = shape(raw, partsForRepair(serial, txn, details));
+      if (!display.timelineNote && !display.partsLine && !raw) return;
+      ensure(serial).push({
+        date: String(row["System Timestamp"] || "").slice(0, 10),
+        note: display.timelineNote,
+        partsLine: display.partsLine || "",
+        raw: raw
       });
     });
     var leanbots = view.map(function (row) {
@@ -57,10 +169,26 @@
       var serial = serialValue === null || serialValue === undefined ? "" : String(serialValue).trim();
       var remarks = String(row.Remarks || "").trim();
       var events = (eventsBySerial[serial] || []).slice();
-      if (remarks && !events.some(function (event) { return event.note === remarks; })) {
-        events.push({
-          date: String(row["Latest Completed Inspection Date"] || "").slice(0, 10),
-          note: remarks
+      var fallbackDate = String(row["Latest Completed Inspection Date"] || "").slice(0, 10);
+      if (remarks) {
+        remarks.split(/\n/).forEach(function (line) {
+          var trimmed = line.trim();
+          if (!trimmed) return;
+          var parsed = api.parseChecklistRemark ? api.parseChecklistRemark(trimmed) : { checklist: false, note: trimmed, parts: [] };
+          if (parsed.checklist && events.some(function (event) { return event.raw; })) return;
+          var human = parsed.note || "";
+          if (events.some(function (event) {
+            return notesOverlap(event.note, human) || notesOverlap(event.raw, trimmed);
+          })) return;
+          var display = api.checklistView
+            ? api.checklistView(parsed.checklist ? parsed.parts : [], human)
+            : { timelineNote: trimmed, partsLine: "" };
+          if (!display.timelineNote && !display.partsLine) return;
+          events.push({
+            date: dateFromLine(trimmed, fallbackDate),
+            note: display.timelineNote,
+            partsLine: display.partsLine || ""
+          });
         });
       }
       return {
@@ -71,7 +199,9 @@
         deployability: String(row.Deployability || ""),
         currentStatus: String(row["Current Status"] || ""),
         overallCondition: String(row["Overall Condition"] || ""),
-        events: events
+        events: events.map(function (event) {
+          return { date: event.date, note: event.note, partsLine: event.partsLine || "" };
+        })
       };
     }).filter(function (row) { return row.serialNumber; });
     var inventory = [];
@@ -102,15 +232,24 @@
         uom: ""
       });
     });
-    var repairs = (tables.repairs || []).map(function (row) {
+    var repairs = repairRows.map(function (row) {
+      var serial = String(row["Serial Number"] || "").trim();
+      var txn = String(row["Transaction ID / Transaction Reference"] || "").trim();
+      var raw = String(row.Remarks || "").trim();
+      var parts = partsForRepair(serial, txn, details);
+      var display = shape(raw, parts);
+      var outcome = String(row.Outcome || "").trim();
       return {
-        unitId: String(row["Serial Number"] || "").trim(),
-        issue: String(row.Remarks || row["Transaction Type"] || ""),
+        unitId: serial,
+        issue: display.issue || String(row["Transaction Type"] || ""),
         dateIn: String(row["System Timestamp"] || "").slice(0, 10),
         dateClosed: "",
-        status: "In progress",
+        status: outcome ? statusFromOutcome(outcome) : "In progress",
         technician: String(row["Processed By"] || ""),
-        notes: String(row.Remarks || "")
+        notes: display.note || "",
+        visitLocation: String(row["Visit Location"] || "").trim(),
+        outcome: outcome,
+        parts: parts
       };
     }).filter(function (row) { return row.unitId; });
     return {

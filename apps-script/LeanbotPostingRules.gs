@@ -1042,13 +1042,13 @@ var REPAIR_CHECKING_PARTS_ = [
   'IR Sensors (8x) ITR20001/T',
   'Bluetooth Module HC-05',
   'Color & Gesture Sensor APDS-9960',
-  'Sound Sensor MAX4466 (A6)',
+  'Sound Sensor MAX4466',
   'Gyro Sensor MPU6050',
   'WiFi Module ESP-01S',
-  'Soil Moisture Sensor HW-390 (A0)',
+  'Soil Moisture Sensor HW-390',
   'Temperature & Humidity Sensor BME/BMP280 (0x76, A4/A5)',
   'Pulse Oximeter MAX30102',
-  'OLED Display SSD1306 128x64 I2C',
+  'OLED Display SSD1306 128\u00d764 I2C',
   'Motion Detector HC-SR501',
   'IOT Extension',
   'Type C Converter',
@@ -1057,9 +1057,27 @@ var REPAIR_CHECKING_PARTS_ = [
   'Power Bank',
   'Main Board',
   'Power Meter',
-  'Battery',
+  'Lithium Battery 3.2V',
   'Power Button'
 ];
+
+var REPAIR_CHECKING_PART_ALIASES_ = {
+  'sound sensor max4466 (a6)': 'Sound Sensor MAX4466',
+  'soil moisture sensor hw-390 (a0)': 'Soil Moisture Sensor HW-390',
+  'oled display ssd1306 128x64 i2c': 'OLED Display SSD1306 128\u00d764 I2C',
+  'battery': 'Lithium Battery 3.2V'
+};
+
+function repairCheckingPart_(name) {
+  var key = String(name || '').replace(/\u00d7/g, 'x').replace(/\s+/g, ' ').trim().toLowerCase();
+  if (REPAIR_CHECKING_PART_ALIASES_[key]) return REPAIR_CHECKING_PART_ALIASES_[key];
+  var found = '';
+  REPAIR_CHECKING_PARTS_.forEach(function (part) {
+    var partKey = part.replace(/\u00d7/g, 'x').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (partKey === key) found = part;
+  });
+  return found;
+}
 
 function repairCheckingSummary_(cells, actionRequired, remarks) {
   var parts = [];
@@ -1072,6 +1090,220 @@ function repairCheckingSummary_(cells, actionRequired, remarks) {
   if (action) text = text ? text + '. Action required: ' + action : 'Action required: ' + action;
   if (note) text = text ? text + '. Remarks: ' + note : 'Remarks: ' + note;
   return text;
+}
+
+function partWordFromDetail_(row) {
+  var source = row || {};
+  var action = String(source['Action'] || source.action || '').trim();
+  var presence = String(source['Presence'] || source.presence || '').trim();
+  var functionality = String(source['Functionality'] || source.functionality || '').trim();
+  if (action === 'Fixed' || action === 'Replaced' || action === 'Added' || action === 'Removed') return action;
+  if (presence === 'Missing') return 'Missing';
+  if (presence === 'N/A') return 'N/A';
+  if (functionality === 'Defective') return 'Defective';
+  if (functionality === 'Not Tested') return 'Present';
+  if (functionality === 'Working') return 'Working';
+  if (presence === 'Present') return 'Present';
+  return '';
+}
+
+function checklistLine_(parts) {
+  var missing = [];
+  var defective = [];
+  var present = 0;
+  (parts || []).forEach(function (part) {
+    var name = String(part.component || '').trim();
+    var word = String(part.word || '').trim();
+    if (!name || !word) return;
+    if (word === 'Missing' || word === 'Not Present') missing.push(name);
+    else if (word === 'Defective' || word === 'Not Working') defective.push(name);
+    else if (word !== 'N/A') present += 1;
+  });
+  var bits = [];
+  if (missing.length) bits.push('Missing: ' + missing.join(', '));
+  if (defective.length) bits.push('Defective: ' + defective.join(', '));
+  if (present) bits.push(present + ' present');
+  return bits.join(' · ');
+}
+
+function stripCheckingDate_(line) {
+  return String(line || '').replace(/^\d{1,2}\/\d{1,2}\/\d{4}:\s*/, '').trim();
+}
+
+function parseChecklistLine_(line) {
+  var body = stripCheckingDate_(line);
+  if (!body) return { parts: [], note: '', action: '', checklist: false };
+  var action = '';
+  var note = '';
+  var actionMark = '. Action required:';
+  var remarkMark = '. Remarks:';
+  var actionAt = body.indexOf(actionMark);
+  if (actionAt !== -1) {
+    action = body.slice(actionAt + actionMark.length).trim();
+    body = body.slice(0, actionAt).trim();
+    var remarkInAction = action.indexOf(remarkMark);
+    if (remarkInAction !== -1) {
+      note = action.slice(remarkInAction + remarkMark.length).trim();
+      action = action.slice(0, remarkInAction).trim();
+    }
+  } else {
+    var remarkAt = body.indexOf(remarkMark);
+    if (remarkAt !== -1) {
+      note = body.slice(remarkAt + remarkMark.length).trim();
+      body = body.slice(0, remarkAt).trim();
+    }
+  }
+  var parts = [];
+  body.split(';').forEach(function (piece) {
+    var trimmed = piece.trim();
+    var at = trimmed.lastIndexOf(': ');
+    if (at < 1) return;
+    var name = repairCheckingPart_(trimmed.slice(0, at));
+    var word = trimmed.slice(at + 2).trim();
+    if (!name) return;
+    if (!LEANBOT_COMPONENT_WORDS[word] && word !== 'N/A') return;
+    parts.push({ component: name, word: word });
+  });
+  return { parts: parts, note: note, action: action, checklist: parts.length > 0 };
+}
+
+function parseChecklistRemark_(text) {
+  var parts = [];
+  var notes = [];
+  var checklist = false;
+  String(text || '').split(/\n/).forEach(function (raw) {
+    var line = String(raw || '').trim();
+    if (!line) return;
+    var parsed = parseChecklistLine_(line);
+    if (parsed.checklist) {
+      checklist = true;
+      parts = parts.concat(parsed.parts);
+      if (parsed.note) notes.push(parsed.note);
+      if (parsed.action) notes.push('Action required: ' + parsed.action);
+    } else {
+      notes.push(stripCheckingDate_(line));
+    }
+  });
+  return { parts: parts, note: notes.filter(Boolean).join('\n'), checklist: checklist };
+}
+
+function checklistView_(parts, humanNote) {
+  var line = checklistLine_(parts);
+  var note = String(humanNote || '').trim();
+  var issue = line || note || '';
+  var secondary = note && note !== issue ? note : '';
+  var timelineNote = note || line || '';
+  var partsLine = line && line !== timelineNote ? line : '';
+  return {
+    issue: issue,
+    note: secondary,
+    timelineNote: timelineNote,
+    partsLine: partsLine,
+    parts: parts || []
+  };
+}
+
+function shapeCheckingDisplay_(raw, parts) {
+  var stored = parts || [];
+  var parsed = parseChecklistRemark_(raw);
+  var human = parsed.checklist ? parsed.note : (parsed.note || String(raw || '').trim());
+  var used = stored.length ? stored : (parsed.checklist ? parsed.parts : []);
+  return checklistView_(used, human);
+}
+
+function checkingRepairRemark_(dated, update) {
+  var note = String(update && update.remarks || '').trim();
+  var action = String(update && update.actionRequired || '').trim();
+  var bits = [];
+  if (note) bits.push(note);
+  if (action) bits.push('Action required: ' + action);
+  if (!bits.length) return '';
+  return dated + ': ' + bits.join('. ');
+}
+
+function repairOutcomeCode_(value) {
+  var key = String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  var map = {
+    'succeeded': 'succeeded',
+    'failed': 'failed',
+    'stoptrying': 'stopTrying',
+    'leasedtakeout': 'leasedTakeOut',
+    'repaired (functional)': 'succeeded',
+    'failed visit (stays under repair / defective)': 'failed',
+    'repair will not be attempted again (sold only)': 'stopTrying',
+    'take defective serial out (leased only)': 'leasedTakeOut'
+  };
+  return map[key] || '';
+}
+
+function checkingCondition_(cells) {
+  var byName = {};
+  (cells || []).forEach(function (cell) {
+    var name = repairCheckingPart_(cell.component || '');
+    if (name) byName[name] = cell;
+  });
+  var defective = false;
+  var incomplete = false;
+  REPAIR_CHECKING_PARTS_.forEach(function (name) {
+    var cell = byName[name];
+    var word = cell ? String(cell.word || '').trim() : '';
+    if (!word) {
+      incomplete = true;
+      return;
+    }
+    if (word === 'Missing' || word === 'Not Present' || word === 'Defective' || word === 'Not Working') {
+      defective = true;
+      return;
+    }
+    if (word === 'N/A' || word === 'Working' || word === 'Fixed' || word === 'Replaced' || word === 'Added') return;
+    incomplete = true;
+  });
+  if (defective) return 'Defective';
+  if (incomplete) return 'Incomplete';
+  return 'Functional';
+}
+
+function wideComponentRow_(txn, serial, cells) {
+  var row = {
+    'Transaction ID / Transaction Reference': txn,
+    'Serial Number': serial
+  };
+  REPAIR_CHECKING_PARTS_.forEach(function (name) { row[name] = ''; });
+  (cells || []).forEach(function (cell) {
+    var name = repairCheckingPart_(cell.component || cell.componentName || '');
+    if (!name) return;
+    var word = String(cell.word || partWordFromDetail_(cell) || '').trim();
+    if (word) row[name] = word;
+  });
+  return row;
+}
+
+function partsFromWideRow_(row) {
+  var source = row || {};
+  var parts = [];
+  REPAIR_CHECKING_PARTS_.forEach(function (name) {
+    var word = String(source[name] || '').trim();
+    if (!word) return;
+    var mapped = word === 'N/A'
+      ? { presence: 'N/A', functionality: 'N/A', action: 'None' }
+      : LEANBOT_COMPONENT_WORDS[word];
+    if (!mapped) return;
+    parts.push({
+      component: name,
+      word: word,
+      presence: mapped.presence,
+      functionality: mapped.functionality,
+      action: mapped.action
+    });
+  });
+  return parts;
+}
+
+function repairStatusFromOutcome_(outcome) {
+  if (outcome === 'succeeded') return 'Fixed';
+  if (outcome === 'stopTrying') return 'Unrepairable';
+  if (outcome === 'leasedTakeOut') return 'Taken out';
+  return 'In progress';
 }
 
 function planRepairCheckingBulk_(lines) {
@@ -1103,11 +1335,12 @@ function planRepairCheckingBulk_(lines) {
     var cells = [];
     var cellErrors = false;
     (line.cells || []).forEach(function (cell) {
-      var component = String(cell && cell.component || '').replace(/\s+/g, ' ').trim();
+      var component = repairCheckingPart_(cell && cell.component);
       var word = String(cell && cell.word || '').trim();
       if (!word) return;
-      if (REPAIR_CHECKING_PARTS_.indexOf(component) === -1) {
-        errors.push(leanbotError_(serial.serial, 'VALIDATION', where + ': "' + component + '" is not a column on the checking template.'));
+      if (!component) {
+        var shown = String(cell && cell.component || '').replace(/\s+/g, ' ').trim();
+        errors.push(leanbotError_(serial.serial, 'VALIDATION', where + ': "' + shown + '" is not a column on the checking template.'));
         cellErrors = true;
         return;
       }
@@ -1133,14 +1366,21 @@ function planRepairCheckingBulk_(lines) {
       });
     });
     if (cellErrors) return;
+    var outcome = repairOutcomeCode_(line.outcome);
+    var visit = String(line.visitLocation || '').trim();
+    if (!outcome) {
+      errors.push(leanbotError_(serial.serial, 'VALIDATION', where + ': Outcome must be one of the dropdown values.'));
+      return;
+    }
+    if (!visit) {
+      errors.push(leanbotError_(serial.serial, 'VALIDATION', where + ': Visit Location is required.'));
+      return;
+    }
     var summary = repairCheckingSummary_(cells, line.actionRequired, line.remarks);
     if (!summary) {
       errors.push(leanbotError_(serial.serial, 'VALIDATION', where + ': the row has no part result and no remark, so there is nothing to update.'));
       return;
     }
-    var open = cells.some(function (cell) {
-      return cell.presence === 'Missing' || cell.functionality === 'Defective';
-    });
     updates.push({
       serialNumber: serial.serial,
       version: version,
@@ -1148,9 +1388,11 @@ function planRepairCheckingBulk_(lines) {
       remarks: String(line.remarks || '').trim(),
       actionRequired: String(line.actionRequired || '').trim(),
       sourceRow: line.sourceRow || '',
+      outcome: outcome,
+      visitLocation: visit,
       cells: cells,
       summary: summary,
-      status: cells.length && !open ? 'Fixed' : 'In progress'
+      status: repairStatusFromOutcome_(outcome)
     });
   });
   if (errors.length) return { ok: false, errors: errors };

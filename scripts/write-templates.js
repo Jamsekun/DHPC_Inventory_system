@@ -117,6 +117,7 @@ async function main() {
     { header: "Serial Number", text: true },
     { header: "Kit Type", list: KITS },
     { header: "Version", list: VERSIONS },
+    { header: "Year Arrived" },
     { header: "Sold or Leased", list: SALES },
     { header: "Physical Location", list: LOCATIONS },
     { header: "Assigned School", list: SCHOOLS },
@@ -126,6 +127,7 @@ async function main() {
     "One row is one new Leanbot. Leave unused rows blank.",
     "Serial Number cells are text. Type 000000 with the zeros.",
     "Kit Type, Version, Sold or Leased, location, school, and partner use the dropdowns.",
+    "Year Arrived is required. Type four digits, such as 2026.",
     "Version must be V1, V2, or V3.",
     "Sold or Leased must be Sold, Leased, or N/A.",
     "Do not add a column."
@@ -150,6 +152,8 @@ async function main() {
   ]);
   await writeTemplate("leanbot-repair-checking.xlsx", "Checking", repair.columns.map(function (header) {
     if (header === "Version") return { header: header, list: repair.versions };
+    if (header === "Outcome *") return { header: header, list: repair.outcomes };
+    if (header === "Visit Location *") return { header: header, list: LOCATIONS };
     if (repair.parts.indexOf(header) !== -1) return { header: header, list: repair.partChoices };
     if (header === "Leanbot Serial No.") return { header: header, text: true };
     return { header: header };
@@ -157,6 +161,7 @@ async function main() {
     "One row is one repair. Leave unused rows blank.",
     "Leanbot Serial No. stays text. Type 000000 with the zeros.",
     "Version must be V1, V2, or V3.",
+    "Outcome and Visit Location are required. Use the dropdowns.",
     "Each part column uses the dropdown.",
     "Do not add a column."
   ]);

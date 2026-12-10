@@ -46,3 +46,6 @@ Sessions are history. They stay out of the graph on purpose.
 - [[Session 2026-12-10 register template excel]] — The register download is built in the browser. Excel now keeps the header row. Not published.
 - [[Session 2026-12-10 push to test]] — Source was pushed to DHPC_System_Test and the existing test web app was deployed as version 11. The live project was not pushed.
 - [[Session 2026-12-10 hosted templates]] — Template buttons download the xlsx files in site/templates. The page no longer builds those workbooks.
+- [[Session 2026-12-10 component check rows]] — A checking upload stores one row per part. Remarks stays the human note. Repairs and History show a short missing list. Not deployed.
+- [[Session 2026-12-10 wide repair rows]] — One repair is one wide component row. The repairs page scrolls the parts and opens the 27-part detail. Not deployed.
+- [[Session 2026-12-10 wide rows push to test]] — Wide repair rows were pushed to DHPC_System_Test. The test web app is version 12. The live project was not pushed.

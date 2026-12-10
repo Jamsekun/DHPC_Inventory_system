@@ -748,14 +748,19 @@ function componentDefectCounts_(source, month) {
   (source.components || []).forEach(function (row) {
     var reference = transactionReference_(row);
     if (!inspections[reference]) return;
-    var materialId = String(row['Material ID'] || '').trim();
-    if (!materialId) return;
-    var kind = '';
-    if (row['Presence'] === 'Missing') kind = 'Missing';
-    else if (row['Functionality'] === 'Defective') kind = 'Defective';
-    if (!kind) return;
-    var key = materialId + '\n' + kind;
-    counts[key] = (counts[key] || 0) + 1;
+    var parts = typeof partsFromWideRow_ === 'function' ? partsFromWideRow_(row) : [];
+    if (!parts.length && row['Component Name']) {
+      var legacy = partWordFromDetail_(row);
+      if (legacy) parts = [{ component: String(row['Component Name']).trim(), word: legacy }];
+    }
+    parts.forEach(function (part) {
+      var kind = '';
+      if (part.word === 'Missing' || part.word === 'Not Present' || part.presence === 'Missing') kind = 'Missing';
+      else if (part.word === 'Defective' || part.word === 'Not Working' || part.functionality === 'Defective') kind = 'Defective';
+      if (!kind || !part.component) return;
+      var key = part.component + '\n' + kind;
+      counts[key] = (counts[key] || 0) + 1;
+    });
   });
   return counts;
 }

@@ -1,6 +1,6 @@
 # Plan 05 — Hardening, test, and migrate
 
-**Status:** in progress (phases A–B are source in `apps-script/` as of 2026-12-10 and were exercised in memory; phase C has not been run on the named spreadsheet; a live Drive backup has not been created; historical migration has not started)  
+**Status:** in progress (phases A–B are source in `apps-script/` as of 2026-12-10 and were exercised in memory, including an authenticated admin cancel after 24 hours; phase C has not been run on the named spreadsheet; a live Drive backup has not been created; historical migration has not started)  
 **Maps to:** blueprint §21 steps 8–10; §§9, 16–17, 20  
 **Target spreadsheet:** `1mebwpx8IJ7H_Fmd746NmN_waftwQDGIlMp4DvNzO6Ro` (DEC-2026-12-09-006)  
 **Depends on:** [[Plan 02 Leanbot operations]], [[Plan 03 Materials]], [[Plan 04 Views dashboard reports]]  

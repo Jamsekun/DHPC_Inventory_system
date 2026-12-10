@@ -452,9 +452,9 @@ assert(
   assert(stock[1]['Transaction Type'] === 'Recording newly damaged stock' && stock[1]['Stock Bucket'] === 'Damaged', 'Replaced keeps the old part as damaged stock');
   assert(stock[2]['Transaction Type'] === 'Damaged stock disposal', 'Disposed decreases damaged stock on the same post');
   var component = rows(store, 'INSPECTION_COMPONENT_DETAILS').filter(function (line) {
-    return line['Transaction ID / Transaction Reference'] === finalized.transactionReference && line['Action'] === 'Replaced';
+    return line['Transaction ID / Transaction Reference'] === finalized.transactionReference;
   })[0];
-  assert(component && component['Material ID'] === 'MAT-1' && component['Presence'] === 'Present' && component['Functionality'] === 'Working', 'component line uses the section 5.2 fields');
+  assert(component && component['Serial Number'] === 'LB-1' && !component['Material ID'], 'the inspection stores one wide component row and leaves stock on the materials log');
   assert(!component['Component Line ID'] && !component['Link ID'], 'no extra linking key is written');
   assert(master(store, 'LB-1')['Overall Condition'] === 'Functional', 'final inspection updates the official condition');
   assert(master(store, 'LB-1')['Latest Inspection ID'] !== 'INS-0009', 'final inspection updates the latest id');
@@ -614,12 +614,16 @@ assert(
       {
         serialNumber: 'LB-1',
         version: 'V2',
+        outcome: 'failed',
+        visitLocation: 'Black Box A',
         remarks: 'Sample note: cable reseated',
         cells: [{ component: 'Arduino Nano', word: 'Working' }]
       },
       {
         serialNumber: 'LB-2',
         version: 'V3',
+        outcome: 'failed',
+        visitLocation: 'ICA',
         cells: [{ component: 'RGB LEDs', word: 'Added' }, { component: 'Left Servo', word: 'Missing' }]
       }
     ]
@@ -627,10 +631,22 @@ assert(
   assert(good.ok && good.updated.length === 2, 'bulk checking updates both known serials ' + JSON.stringify(good.errors || good));
   assert(master(store, 'LB-1')['Version'] === 'V1', 'the file version is not written onto the master');
   assert(master(store, 'LB-2')['Version'] === 'V1', 'version is not detected or copied from the file');
-  assert(/Arduino Nano: Working/.test(master(store, 'LB-1')['Remarks']), 'a dated remark is appended');
+  assert(!/Arduino Nano/.test(master(store, 'LB-1')['Remarks']), 'the part list is not stored in master remarks');
   assert(/Earlier sample note/.test(master(store, 'LB-1')['Remarks']), 'the earlier remark stays');
+  assert(/Sample note: cable reseated/.test(master(store, 'LB-1')['Remarks']), 'the human note is appended');
+  assert(!/Arduino Nano|Left Servo|RGB LEDs/.test(master(store, 'LB-2')['Remarks'] || ''), 'a check with no human note does not write a part list onto the master');
   assert(master(store, 'LB-1')['Current Physical Location ID'] === 'Black Box A', 'checking upload does not move the kit');
   assert(rows(store, 'LEANBOT_REPAIR_LOG').length === 2, 'one repair log row per serial');
+  var lb1Repair = rows(store, 'LEANBOT_REPAIR_LOG').filter(function (row) { return row['Serial Number'] === 'LB-1'; })[0];
+  assert(!/Arduino Nano/.test(lb1Repair['Remarks']), 'repair remarks keep the human note, not the part list');
+  assert(/cable reseated/.test(lb1Repair['Remarks']), 'the repair log keeps the human note');
+  assert(lb1Repair['Visit Location'] === 'Black Box A' && lb1Repair.Outcome === 'failed', 'the repair log stores the visit and the outcome');
+  var details = rows(store, 'INSPECTION_COMPONENT_DETAILS');
+  assert(details.length === 2, 'one wide component row per serial');
+  var nano = details.filter(function (row) { return row['Serial Number'] === 'LB-1'; })[0];
+  assert(nano && nano['Arduino Nano'] === 'Working' && !nano['Material ID'], 'Working is stored in the part column');
+  var added = details.filter(function (row) { return row['Serial Number'] === 'LB-2'; })[0];
+  assert(added && added['RGB LEDs'] === 'Added' && added['Left Servo'] === 'Missing', 'each part word is on the same row');
   assert(rows(store, 'MATERIALS_TRANSACTION_LOG').length === 0, 'a checking file has no Material ID, so stock is unchanged');
   assert(good.updated[1].status === 'In progress', 'a missing part stays in progress');
 
@@ -649,13 +665,43 @@ assert(
   assert(!blankVersion.ok && /not detected/.test(blankVersion.errors[0].message), 'a blank version is not detected');
   assert(rows(store, 'LEANBOT_REPAIR_LOG').length === logCount, 'a blank version writes nothing');
 
+  var missingOutcome = context.commitRepairCheckingBulk_(store, {
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'LB-1', version: 'V1', visitLocation: 'Black Box A', cells: [{ component: 'Arduino Nano', word: 'Working' }] }]
+  });
+  assert(!missingOutcome.ok && /Outcome/.test(missingOutcome.errors[0].message), 'a file missing Outcome is rejected');
+  assert(rows(store, 'LEANBOT_REPAIR_LOG').length === logCount, 'a missing Outcome writes nothing');
+
+  var succeededGap = context.commitRepairCheckingBulk_(store, {
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'LB-2', version: 'V1', outcome: 'succeeded', visitLocation: 'ICA', cells: [{ component: 'Arduino Nano', word: 'Missing' }] }]
+  });
+  assert(!succeededGap.ok && /Functional/.test(succeededGap.errors[0].message), 'a succeeded row with a missing part is rejected');
+  assert(rows(store, 'LEANBOT_REPAIR_LOG').length === logCount, 'a rejected succeeded row writes nothing');
+
+  var fullCells = context.REPAIR_CHECKING_PARTS_.map(function (name) {
+    return { component: name, word: 'Working' };
+  });
+  var succeeded = context.commitRepairCheckingBulk_(store, {
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'LB-2', version: 'V1', outcome: 'succeeded', visitLocation: 'ICA', cells: fullCells }]
+  });
+  assert(succeeded.ok, 'a full working check at the school repairs the kit ' + JSON.stringify(succeeded.errors || succeeded));
+  assert(master(store, 'LB-2')['Current Physical Location ID'] === 'ICA' && master(store, 'LB-2')['Overall Condition'] === 'Functional', 'the school repair stays at the school and becomes Functional');
+  var schoolRow = rows(store, 'LEANBOT_REPAIR_LOG').filter(function (row) {
+    return row['Serial Number'] === 'LB-2' && row.Outcome === 'succeeded';
+  })[0];
+  assert(schoolRow && schoolRow['Visit Location'] === 'ICA', 'the succeeded repair stores the visit');
+  assert(rows(store, 'MATERIALS_TRANSACTION_LOG').length === 0, 'the checking file still posts no stock');
+
+  var afterSuccess = rows(store, 'LEANBOT_REPAIR_LOG').length;
   var unknown = context.commitRepairCheckingBulk_(store, {
     processedBy: 'James Balolong',
-    lines: [{ serialNumber: 'MISSING-1', version: 'V1', cells: [{ component: 'Arduino Nano', word: 'Present' }] }]
+    lines: [{ serialNumber: 'MISSING-1', version: 'V1', outcome: 'failed', visitLocation: 'Black Box A', cells: [{ component: 'Arduino Nano', word: 'Present' }] }]
   });
   assert(!unknown.ok && unknown.errors[0].code === 'UNKNOWN_SERIAL', 'an unknown serial holds the batch');
   assert(rows(store, 'PENDING_SERIAL_REVIEW').length === 0, 'a held checking file does not append pending review');
-  assert(rows(store, 'LEANBOT_REPAIR_LOG').length === logCount, 'an unknown serial writes no repair log');
+  assert(rows(store, 'LEANBOT_REPAIR_LOG').length === afterSuccess, 'an unknown serial writes no repair log');
 })();
 
 (function borrowExpectedReturnDate() {

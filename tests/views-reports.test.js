@@ -217,28 +217,19 @@ function fixture() {
     ],
     INSPECTION_COMPONENT_DETAILS: [
       {
-        'Presence': 'Missing',
-        'Functionality': 'N/A',
-        'Action': 'None',
         'Transaction ID / Transaction Reference': 'TXN-INS',
         'Serial Number': 'LB-SOLD',
-        'Material ID': 'MAT-1'
+        'Arduino Nano': 'Missing'
       },
       {
-        'Presence': 'Present',
-        'Functionality': 'Defective',
-        'Action': 'None',
         'Transaction ID / Transaction Reference': 'TXN-DRAFT',
         'Serial Number': 'LB-SOLD',
-        'Material ID': 'MAT-1'
+        'Arduino Nano': 'Defective'
       },
       {
-        'Presence': 'Present',
-        'Functionality': 'Defective',
-        'Action': 'None',
         'Transaction ID / Transaction Reference': 'TXN-INS-X',
         'Serial Number': 'LB-SOLD',
-        'Material ID': 'MAT-2'
+        'Left Servo': 'Defective'
       }
     ],
     MATERIALS_TRANSACTION_LOG: [
@@ -410,7 +401,7 @@ assert(JSON.stringify(context.monthsToRecover_(new Date('2027-02-01T00:00:00.000
   assert(metric('Original', 'Deliveries', 'Assigned School', 'ICA').Value === 1, 'the counted delivery is kept by school');
   assert(metric('Original', 'Borrowing', 'Borrowed', '').Value === 1, 'December borrows are counted');
   assert(metric('Original', 'Borrowing', 'Returned', '').Value === 0, 'a month with no return still records zero');
-  assert(metric('Original', 'Component defects', 'Missing', 'MAT-1').Value === 1, 'a completed inspection counts a missing component');
+  assert(metric('Original', 'Component defects', 'Missing', 'Arduino Nano').Value === 1, 'a completed inspection counts a missing component');
   assert(metric('Original', 'Component defects', 'Total', '').Value === 1, 'drafts and cancelled inspections stay out of the defect total');
   assert(metric('Original', 'Repair', 'Repaired', '').Value === 1 && metric('Original', 'Repair', 'Under Repair', '').Value === 1, 'repaired this month and still under repair are both shown');
   assert(metric('Original', 'Materials', 'Beginning usable', 'MAT-1').Value === 2 && metric('Original', 'Materials', 'Beginning usable', 'MAT-1').Unit === 'pieces', 'beginning usable keeps the material unit');

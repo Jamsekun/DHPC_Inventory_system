@@ -41,7 +41,7 @@ function assert(condition, message) {
     if (column === 'Lithium Battery 3.2V') return 'Battery';
     return column;
   });
-  var aliased = bulk.parseRepairCheckingCsv(csvLine(oldHeader) + '\n1,SAMPLE-LB-100,V2,Sample Tech,Working\n');
+  var aliased = bulk.parseRepairCheckingCsv(csvLine(oldHeader) + '\n1,SAMPLE-LB-100,V2,Repaired (Functional),Black Box A,Sample Tech,Working\n');
   assert(aliased.ok && aliased.updates[0].cells[0].component === 'Arduino Nano', 'older ICA headers still parse ' + JSON.stringify(aliased.errors || aliased));
   bulk.columns.forEach(function (column) {
     assert(template.indexOf(column) !== -1, 'template includes ' + column);
@@ -64,8 +64,10 @@ function assert(condition, message) {
     cells[0] = String(i);
     cells[1] = 'SAMPLE-LB-' + (100 + i);
     cells[2] = version;
-    cells[3] = 'Sample Tech A';
-    cells[4] = i % 2 === 0 ? 'Added' : 'Working';
+    cells[3] = 'Failed visit (stays Under Repair / Defective)';
+    cells[4] = 'Black Box A';
+    cells[5] = 'Sample Tech A';
+    cells[6] = i % 2 === 0 ? 'Added' : 'Working';
     cells[bulk.columns.length - 1] = 'Sample note ' + i;
     rows.push(csvLine(cells));
   }
@@ -74,15 +76,33 @@ function assert(condition, message) {
   assert(parsed.updates[0].version === 'V1' && parsed.updates[1].version === 'V2', 'version comes from the cell');
   assert(parsed.updates[0].summary.indexOf('Arduino Nano: Working') !== -1, 'the notice names the part and the word');
 
-  var ambiguous = bulk.parseRepairCheckingCsv(header + '\n1,SAMPLE-LB-100,V1,Sample Tech,Fixed/Replaced\n');
+  var ambiguous = bulk.parseRepairCheckingCsv(header + '\n1,SAMPLE-LB-100,V1,Repaired (Functional),Black Box A,Sample Tech,Fixed/Replaced\n');
   assert(!ambiguous.ok && /Fixed\/Replaced/.test(ambiguous.errors[0]), 'Fixed/Replaced holds the file');
 
-  var detected = bulk.parseRepairCheckingCsv(header + '\n1,SAMPLE-LB-100,,Sample Tech,Working\n');
+  var detected = bulk.parseRepairCheckingCsv(header + '\n1,SAMPLE-LB-100,,Repaired (Functional),Black Box A,Sample Tech,Working\n');
   assert(!detected.ok && /not detected/.test(detected.errors[0]), 'a blank version is not detected');
 
-  var wide = header + ',Extra Column\n1,SAMPLE-LB-100,V1,Sample Tech,Working,\n';
+  var missingOutcome = bulk.parseRepairCheckingCsv(header + '\n1,SAMPLE-LB-100,V1,,Black Box A,Sample Tech,Working\n');
+  assert(!missingOutcome.ok && /Outcome/.test(missingOutcome.errors[0]), 'a row missing Outcome is rejected');
+
+  var wide = header + ',Extra Column\n1,SAMPLE-LB-100,V1,Repaired (Functional),Black Box A,Sample Tech,Working,\n';
   var extra = bulk.parseRepairCheckingCsv(wide);
   assert(!extra.ok && /not on the checking template/.test(extra.errors[0]), 'an unknown column is rejected');
+})();
+
+(function checklistDisplay() {
+  var blob = '12/10/2026: Arduino Nano: Missing; Left Servo: Present; RGB LEDs: Working. Remarks: cable reseated';
+  var parsed = bulk.parseChecklistRemark(blob);
+  assert(parsed.checklist && parsed.parts.length === 3, 'a remarks blob splits into parts');
+  assert(parsed.note === 'cable reseated', 'the human note is kept');
+  var view = bulk.checklistView(parsed.parts, parsed.note);
+  assert(view.issue.indexOf('Missing: Arduino Nano') === 0, 'missing parts lead the line');
+  assert(view.issue.indexOf('Left Servo') === -1 && view.issue.indexOf('RGB LEDs') === -1, 'present parts are not named');
+  assert(view.issue.indexOf('2 present') !== -1, 'present parts are a count');
+  assert(view.timelineNote === 'cable reseated' && view.partsLine === view.issue, 'history keeps the note and the short list apart');
+  var earlier = bulk.shapeCheckingDisplay('Earlier sample note\n' + blob, []);
+  assert(earlier.note.indexOf('Earlier sample note') !== -1 && earlier.note.indexOf('cable reseated') !== -1, 'an older note stays with the human remark');
+  assert(earlier.issue.indexOf('Arduino Nano: Missing') === -1, 'the shaped issue is not the raw sentence');
 })();
 
 (function monthlyCsv() {
@@ -148,6 +168,7 @@ function assert(condition, message) {
   assert(context.WEB_APP_ACTIONS_.repairBulk === 'postLeanbotRepairBulk', 'the action name is postLeanbotRepairBulk');
   var reader = context.readBoundSheet_.toString();
   assert(reader.indexOf("table_('LEANBOT_MASTER')") !== -1, 'the sheet read lists LEANBOT_MASTER');
+  assert(reader.indexOf("table_('INSPECTION_COMPONENT_DETAILS')") !== -1, 'the sheet read lists component rows');
   assert(reader.indexOf('LEANBOT_INVENTORY_VIEW') === -1, 'the sheet read does not list the inventory view');
 })();
 
@@ -285,10 +306,10 @@ bulk.parseRepairCheckingFile(bulk.templateXlsx()).then(function (parsed) {
   return sheets.parse(deflatedSheet([['000000', 'IoT kit']]));
 }).then(function (parsed) {
   assert(parsed.ok && parsed.rows[0]['Serial Number'] === '000000', 'a compressed Excel file still returns the text serial ' + JSON.stringify(parsed));
-  var shared = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>Leanbot Serial No.</t></si><si><t>Version</t></si><si><t>Remarks</t></si><si><t>000000</t></si><si><t>V1</t></si><si><t>Sample note</t></si></sst>';
+  var shared = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>Leanbot Serial No.</t></si><si><t>Version</t></si><si><t>Outcome *</t></si><si><t>Visit Location *</t></si><si><t>Remarks</t></si><si><t>000000</t></si><si><t>V1</t></si><si><t>Repaired (Functional)</t></si><si><t>Black Box A</t></si><si><t>Sample note</t></si></sst>';
   var sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' +
-    '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="s"><v>2</v></c></row>' +
-    '<row r="3"><c r="A3" t="s"><v>3</v></c><c r="B3" t="s"><v>4</v></c><c r="C3" t="s"><v>5</v></c></row>' +
+    '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="s"><v>2</v></c><c r="D1" t="s"><v>3</v></c><c r="E1" t="s"><v>4</v></c></row>' +
+    '<row r="3"><c r="A3" t="s"><v>5</v></c><c r="B3" t="s"><v>6</v></c><c r="C3" t="s"><v>7</v></c><c r="D3" t="s"><v>8</v></c><c r="E3" t="s"><v>9</v></c></row>' +
     '</sheetData></worksheet>';
   return bulk.parseRepairCheckingFile(zipSheets([
     { name: 'xl/sharedStrings.xml', xml: shared },
