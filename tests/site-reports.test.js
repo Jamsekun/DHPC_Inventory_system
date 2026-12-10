@@ -146,7 +146,54 @@ function assert(condition, message) {
   });
   assert(routed.ok && seen.lines.length === 1, 'repairBulk routes to the local handler');
   assert(context.WEB_APP_ACTIONS_.repairBulk === 'postLeanbotRepairBulk', 'the action name is postLeanbotRepairBulk');
+  var reader = context.readBoundSheet_.toString();
+  assert(reader.indexOf("table_('LEANBOT_MASTER')") !== -1, 'the sheet read lists LEANBOT_MASTER');
+  assert(reader.indexOf('LEANBOT_INVENTORY_VIEW') === -1, 'the sheet read does not list the inventory view');
 })();
+
+function zipSheets(parts) {
+  function utf8(text) { return Buffer.from(text, 'utf8'); }
+  var files = parts.map(function (part) {
+    return { name: part.name, data: zlib.deflateRawSync(utf8(part.xml)) };
+  });
+  var locals = [];
+  var central = [];
+  var offset = 0;
+  files.forEach(function (file) {
+    var name = utf8(file.name);
+    var data = file.data;
+    var local = Buffer.concat([
+      Buffer.from([0x50, 0x4b, 0x03, 0x04, 20, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+      Buffer.alloc(8),
+      Buffer.from([name.length, 0, 0, 0]),
+      name,
+      data
+    ]);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    locals.push(local);
+    var centralRow = Buffer.concat([
+      Buffer.from([0x50, 0x4b, 0x01, 0x02, 20, 0, 20, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+      Buffer.alloc(8),
+      Buffer.from([name.length, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+      Buffer.alloc(4),
+      name
+    ]);
+    centralRow.writeUInt32LE(data.length, 20);
+    centralRow.writeUInt32LE(data.length, 24);
+    centralRow.writeUInt32LE(offset, 42);
+    central.push(centralRow);
+    offset += local.length;
+  });
+  var centralBytes = Buffer.concat(central);
+  var end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(files.length, 8);
+  end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(centralBytes.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat(locals.concat([centralBytes, end]));
+}
 
 function deflatedSheet(rows) {
   function utf8(text) { return Buffer.from(text, 'utf8'); }
@@ -215,6 +262,10 @@ bulk.parseRepairCheckingFile(bulk.templateXlsx()).then(function (parsed) {
   var xml = Buffer.from(registerBytes).toString('latin1');
   assert(registerBytes[0] === 0x50 && registerBytes[1] === 0x4b, 'the register template is an xlsx zip');
   assert(xml.indexOf('dataValidation') !== -1, 'the register template has dropdowns');
+  assert(xml.indexOf('<dimension') < xml.indexOf('<sheetViews'), 'Excel keeps cells only when dimension comes before the sheet view');
+  assert(xml.indexOf('<cols>') !== -1 && xml.indexOf('width="15"') !== -1, 'header columns are wide enough to read');
+  var hosted = fs.readFileSync(path.join(__dirname, '../site/templates/leanbot-register-template.xlsx'));
+  assert(hosted[0] === 0x50 && hosted[1] === 0x4b, 'the hosted register template is an xlsx file');
   assert(xml.indexOf('Lists!$B$1:$B$3') !== -1, 'version dropdown points at the hidden list');
   assert(xml.indexOf('state="hidden"') !== -1, 'the choice list sheet is hidden');
   assert(xml.indexOf('SAMPLE-NEW') !== -1, 'a filled row is stored as text');
@@ -234,6 +285,19 @@ bulk.parseRepairCheckingFile(bulk.templateXlsx()).then(function (parsed) {
   return sheets.parse(deflatedSheet([['000000', 'IoT kit']]));
 }).then(function (parsed) {
   assert(parsed.ok && parsed.rows[0]['Serial Number'] === '000000', 'a compressed Excel file still returns the text serial ' + JSON.stringify(parsed));
+  var shared = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>Leanbot Serial No.</t></si><si><t>Version</t></si><si><t>Remarks</t></si><si><t>000000</t></si><si><t>V1</t></si><si><t>Sample note</t></si></sst>';
+  var sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' +
+    '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="s"><v>2</v></c></row>' +
+    '<row r="3"><c r="A3" t="s"><v>3</v></c><c r="B3" t="s"><v>4</v></c><c r="C3" t="s"><v>5</v></c></row>' +
+    '</sheetData></worksheet>';
+  return bulk.parseRepairCheckingFile(zipSheets([
+    { name: 'xl/sharedStrings.xml', xml: shared },
+    { name: 'xl/worksheets/sheet1.xml', xml: sheet }
+  ]));
+}).then(function (parsed) {
+  assert(parsed.ok && parsed.updates.length === 1, 'a compressed checking file reads shared strings ' + JSON.stringify(parsed.errors || parsed));
+  assert(parsed.updates[0].serialNumber === '000000' && parsed.updates[0].version === 'V1', 'the checking serial stays text');
+  assert(parsed.updates[0].summary.indexOf('Sample note') !== -1, 'the checking remark comes from the shared string');
   return sheets.parse(sheets.workbook({
     sheetName: 'Movement',
     columns: [{ header: 'Serial Number' }, { header: 'Movement Type', list: ['Pull-out'] }],
@@ -241,6 +305,18 @@ bulk.parseRepairCheckingFile(bulk.templateXlsx()).then(function (parsed) {
   }));
 }).then(function (parsed) {
   assert(!parsed.ok && /no rows/.test(parsed.errors[0]), 'an empty movement template has no rows ' + JSON.stringify(parsed.errors || parsed));
+  var hostedRegister = fs.readFileSync(path.join(__dirname, '../site/templates/leanbot-register-template.xlsx'));
+  var hostedMove = fs.readFileSync(path.join(__dirname, '../site/templates/leanbot-movement-template.xlsx'));
+  var hostedCheck = fs.readFileSync(path.join(__dirname, '../site/templates/leanbot-repair-checking.xlsx'));
+  return Promise.all([
+    sheets.parse(hostedRegister),
+    sheets.parse(hostedMove),
+    bulk.parseRepairCheckingFile(hostedCheck)
+  ]);
+}).then(function (hosted) {
+  assert(!hosted[0].ok && /no rows/.test(hosted[0].errors[0]), 'the hosted register file has headers and no rows ' + JSON.stringify(hosted[0]));
+  assert(!hosted[1].ok && /no rows/.test(hosted[1].errors[0]), 'the hosted movement file has headers and no rows ' + JSON.stringify(hosted[1]));
+  assert(!hosted[2].ok && /no Leanbot rows/.test(hosted[2].errors[0]), 'the hosted checking file has headers and no serials ' + JSON.stringify(hosted[2]));
   if (failed) {
     console.error(failed + ' failed, ' + passed + ' passed');
     process.exit(1);

@@ -1,0 +1,168 @@
+/* Writes the three Excel templates the page downloads.
+   ExcelJS produces a workbook Excel will open. The page does not build these files. */
+const fs = require("fs");
+const path = require("path");
+const ExcelJS = require("exceljs");
+const repair = require("../site/js/repair-bulk.js");
+
+const OUT = path.join(__dirname, "..", "site", "templates");
+const ROWS = 40;
+const PLACES = ["Black Box A", "Black Box B", "Brown Box A", "James room"];
+const SCHOOLS = [
+  "International Christian Academy",
+  "MGC New Life Christian Academy",
+  "Fortridge Asian School",
+  "Merry Sunshine Montessori School",
+  "Berean Crosspointe International (BCI)",
+  "Miriam College",
+  "Gracel Christian College Foundation",
+  "Victoria Heights School - Manila",
+  "Thy Covenant Montessori School",
+  "Harrell Horne Integrated School",
+  "The Little Farm House Holistic Education and Development Center",
+  "The Manila Times College of Subic",
+  "United Christian Academy",
+  "Bestlink College of the Philippines",
+  "San Lorenzo School of Polomolok",
+  "Davao Doctor's College",
+  "Harmony Heights Montessori",
+  "The College of Maasin",
+  "SJC",
+  "San Vicente Parochial School",
+  "San Beda College Alabang",
+  "St. Paul College Pasig"
+];
+const PARTNERS = [
+  "OITC (OPTIMUS)",
+  "DHPC (Digital Hub PH Corp)",
+  "ACSI (Association of Christian School International)",
+  "TGSI (The Gifted Solutions Inc.)"
+];
+const LOCATIONS = PLACES.concat(SCHOOLS);
+const KITS = ["Standard Kit", "Advanced kit", "IoT kit"];
+const VERSIONS = ["V1", "V2", "V3"];
+const SALES = ["Sold", "Leased", "N/A"];
+const MOVEMENTS = [
+  "Receiving new Leanbots",
+  "Delivery to schools/business partners",
+  "Borrowing for events, demonstrations or temporary use",
+  "Returning borrowed Leanbots",
+  "Pull-out",
+  "Repair/maintenance",
+  "Repair will not be attempted again",
+  "Retirement/disposal",
+  "Transfer between schools, offices, or storage locations"
+];
+
+function columnLetter(index) {
+  let name = "";
+  let n = index;
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    name = String.fromCharCode(65 + rem) + name;
+    n = Math.floor((n - 1) / 26);
+  }
+  return name;
+}
+
+async function writeTemplate(fileName, sheetName, columns, notes) {
+  const book = new ExcelJS.Workbook();
+  book.creator = "DHPC Inventory";
+  const sheet = book.addWorksheet(sheetName, {
+    views: [{ state: "frozen", ySplit: 1, activeCell: "A2" }]
+  });
+  const lists = book.addWorksheet("Lists", { state: "hidden" });
+  const how = book.addWorksheet("How to fill");
+  let listColumn = 1;
+
+  columns.forEach(function (column, index) {
+    const header = sheet.getCell(1, index + 1);
+    header.value = column.header;
+    header.font = { bold: true, color: { argb: "FFFFFFFF" }, name: "Calibri", size: 11 };
+    header.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1D4ED8" } };
+    const width = Math.min(36, Math.max(14, column.header.length + 2));
+    sheet.getColumn(index + 1).width = width;
+    if (column.text) sheet.getColumn(index + 1).numFmt = "@";
+    if (!column.list || !column.list.length) return;
+    column.list.forEach(function (value, row) {
+      lists.getCell(row + 1, listColumn).value = value;
+    });
+    const letter = columnLetter(listColumn);
+    const target = columnLetter(index + 1);
+    sheet.dataValidations.add(target + "2:" + target + (ROWS + 1), {
+      type: "list",
+      allowBlank: true,
+      formulae: ["Lists!$" + letter + "$1:$" + letter + "$" + column.list.length],
+      showErrorMessage: true,
+      errorStyle: "warning",
+      errorTitle: "Choose from the list",
+      error: "Pick a value from the dropdown."
+    });
+    listColumn += 1;
+  });
+
+  notes.forEach(function (line, index) {
+    how.getCell(index + 1, 1).value = line;
+  });
+  how.getColumn(1).width = 110;
+
+  const file = path.join(OUT, fileName);
+  await book.xlsx.writeFile(file);
+  console.log(fileName);
+}
+
+async function main() {
+  fs.mkdirSync(OUT, { recursive: true });
+  await writeTemplate("leanbot-register-template.xlsx", "Register", [
+    { header: "Serial Number", text: true },
+    { header: "Kit Type", list: KITS },
+    { header: "Version", list: VERSIONS },
+    { header: "Sold or Leased", list: SALES },
+    { header: "Physical Location", list: LOCATIONS },
+    { header: "Assigned School", list: SCHOOLS },
+    { header: "Assigned Business Partner", list: PARTNERS },
+    { header: "Remarks" }
+  ], [
+    "One row is one new Leanbot. Leave unused rows blank.",
+    "Serial Number cells are text. Type 000000 with the zeros.",
+    "Kit Type, Version, Sold or Leased, location, school, and partner use the dropdowns.",
+    "Version must be V1, V2, or V3.",
+    "Sold or Leased must be Sold, Leased, or N/A.",
+    "Do not add a column."
+  ]);
+  await writeTemplate("leanbot-movement-template.xlsx", "Movement", [
+    { header: "Movement Type", list: MOVEMENTS },
+    { header: "Serial Number", text: true },
+    { header: "Transaction Date", text: true },
+    { header: "New Physical Location", list: LOCATIONS },
+    { header: "New Assigned School", list: SCHOOLS },
+    { header: "New Assigned Business Partner", list: PARTNERS },
+    { header: "End business partner", list: ["Yes", "No"] },
+    { header: "Reference Document" },
+    { header: "Remarks" }
+  ], [
+    "One row is one Leanbot. Leave unused rows blank.",
+    "Movement type, location, school, partner, and End business partner use the dropdowns.",
+    "Type the date as yyyy-mm-dd. A blank date is allowed.",
+    "End business partner Yes clears the school and the partner and moves the Leanbot to DHPC storage.",
+    "Rows with the same movement type and the same date are sent together.",
+    "Do not add a column."
+  ]);
+  await writeTemplate("leanbot-repair-checking.xlsx", "Checking", repair.columns.map(function (header) {
+    if (header === "Version") return { header: header, list: repair.versions };
+    if (repair.parts.indexOf(header) !== -1) return { header: header, list: repair.partChoices };
+    if (header === "Leanbot Serial No.") return { header: header, text: true };
+    return { header: header };
+  }), [
+    "One row is one repair. Leave unused rows blank.",
+    "Leanbot Serial No. stays text. Type 000000 with the zeros.",
+    "Version must be V1, V2, or V3.",
+    "Each part column uses the dropdown.",
+    "Do not add a column."
+  ]);
+}
+
+main().catch(function (err) {
+  console.error(err);
+  process.exit(1);
+});

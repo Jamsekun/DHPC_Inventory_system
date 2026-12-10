@@ -321,18 +321,6 @@
     notice.textContent = '';
   }
 
-  function downloadBytes(bytes, filename) {
-    var blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-    var url = URL.createObjectURL(blob);
-    var link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-  }
-
   function readFile(file) {
     return new Promise(function (resolve, reject) {
       var reader = new FileReader();
@@ -474,8 +462,6 @@
     var input = document.getElementById(inputId);
     if (button) {
       button.addEventListener('click', function () {
-        if (!window.DHPC_SHEETS) return;
-        downloadBytes(window.DHPC_SHEETS.workbook(spec()), filename);
         showBulk(noticeId, true, 'Downloaded ' + filename + '. Fill one row per Leanbot. Use the dropdowns. Leave unused rows blank. Then upload the file.');
       });
     }

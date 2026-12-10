@@ -43,3 +43,6 @@ Sessions are history. They stay out of the graph on purpose.
 - [[Session 2026-12-10 test and live alignment]] — The page and the sheet read both use LEANBOT_MASTER. config.js is the only live/test switch. The administrator role change stays refused.
 - [[Session 2026-12-10 public sheet read]] — The page read uses the test copy, which visualization can load. The live workbook stays the write target. Published to GitHub Pages.
 - [[Session 2026-12-10 clasp test and live]] — Push to test uses DHPC_System_Test and the test copy. Make it live uses the locked script and the locked spreadsheet. Nothing was pushed.
+- [[Session 2026-12-10 register template excel]] — The register download is built in the browser. Excel now keeps the header row. Not published.
+- [[Session 2026-12-10 push to test]] — Source was pushed to DHPC_System_Test and the existing test web app was deployed as version 11. The live project was not pushed.
+- [[Session 2026-12-10 hosted templates]] — Template buttons download the xlsx files in site/templates. The page no longer builds those workbooks.

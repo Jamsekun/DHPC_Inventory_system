@@ -245,7 +245,7 @@
         <form class="tx-form" id="tx-form-register" data-tx-panel="register">
           <p class="tx-lead">Add one new Leanbot here, or download the Excel file and upload many rows. Use the dropdowns in the file.</p>
           <div class="bulk-actions repair-template-actions">
-            <button type="button" class="tx-btn tx-btn-secondary" id="register-template-btn">Download register template</button>
+            <a class="tx-btn tx-btn-secondary" id="register-template-btn" href="templates/leanbot-register-template.xlsx" download="leanbot-register-template.xlsx">Download register template</a>
             <label class="tx-btn tx-btn-secondary file-btn">
               Upload filled register file
               <input id="register-upload" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
@@ -304,7 +304,7 @@
         <form class="tx-form" id="tx-form-move" data-tx-panel="move" hidden>
           <p class="tx-lead">Record where Leanbots went. One form is enough for a few serials. For many rows, download the Excel file, use the dropdowns, and upload it.</p>
           <div class="bulk-actions repair-template-actions">
-            <button type="button" class="tx-btn tx-btn-secondary" id="move-template-btn">Download movement template</button>
+            <a class="tx-btn tx-btn-secondary" id="move-template-btn" href="templates/leanbot-movement-template.xlsx" download="leanbot-movement-template.xlsx">Download movement template</a>
             <label class="tx-btn tx-btn-secondary file-btn">
               Upload filled movement file
               <input id="move-upload" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
@@ -356,7 +356,7 @@
         <form class="tx-form" id="tx-form-repair" data-tx-panel="repair" hidden>
           <p class="tx-lead">A check and a repair are saved together. One submit writes both. For many Leanbots, download the checking file, fill one row each, and upload it.</p>
           <div class="bulk-actions repair-template-actions">
-            <button type="button" class="tx-btn tx-btn-secondary" id="repair-template-btn">Download checking template</button>
+            <a class="tx-btn tx-btn-secondary" id="repair-template-btn" href="templates/leanbot-repair-checking.xlsx" download="leanbot-repair-checking.xlsx">Download checking template</a>
             <label class="tx-btn tx-btn-secondary file-btn">
               Upload filled checking file
               <input id="repair-upload" type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv">
@@ -430,11 +430,11 @@
   <script src="js/data.js"></script>
   <script src="js/charts.js"></script>
   <script src="js/repair-bulk.js?v=20261210-align"></script>
-  <script src="js/sheet-template.js"></script>
+  <script src="js/sheet-template.js?v=20261210-template"></script>
   <script src="js/monthly-report.js"></script>
   <script src="js/config.js?v=20261210-test-exec"></script>
-  <script src="js/app.js?v=20261210-test-exec"></script>
+  <script src="js/app.js?v=20261210-template-file"></script>
   <script src="js/sheet-read.js?v=20261210-align"></script>
-  <script src="js/submit.js?v=20261210-test-exec"></script>
+  <script src="js/submit.js?v=20261210-template-file"></script>
 </body>
 </html>

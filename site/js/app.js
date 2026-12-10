@@ -1076,16 +1076,6 @@
       renderHistory();
     });
     document.getElementById("repair-template-btn").addEventListener("click", function () {
-      var bytes = window.DHPC_REPAIR_BULK.templateXlsx();
-      var blob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-      var url = URL.createObjectURL(blob);
-      var link = document.createElement("a");
-      link.href = url;
-      link.download = "leanbot-repair-checking.xlsx";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
       showBulkNotice(true, "Downloaded leanbot-repair-checking.xlsx. Fill one row per Leanbot. Use the dropdowns. Version must be V1, V2, or V3. Then upload the filled file.");
     });
     document.getElementById("repair-upload").addEventListener("change", function (event) {

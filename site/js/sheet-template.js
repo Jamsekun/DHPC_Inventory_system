@@ -113,6 +113,18 @@
     return '<c r="' + ref + '"' + (style ? ' s="' + style + '"' : "") + ' t="inlineStr"><is><t xml:space="preserve">' + xmlEscape(text) + "</t></is></c>";
   }
 
+  function columnWidths(columns) {
+    var cols = "<cols>";
+    var c;
+    for (c = 0; c < columns.length; c++) {
+      var width = String(columns[c].header || "").length + 2;
+      if (width < 14) width = 14;
+      if (width > 36) width = 36;
+      cols += '<col min="' + (c + 1) + '" max="' + (c + 1) + '" width="' + width + '" customWidth="1"/>';
+    }
+    return cols + "</cols>";
+  }
+
   function dataSheetXml(columns, rows, entryRows) {
     var lastCol = columnLetter(columns.length);
     var header = '<row r="1">';
@@ -149,8 +161,9 @@
     return '' +
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-      '<sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
       "<dimension ref=\"A1:" + lastCol + (entryRows + 1) + "\"/>" +
+      '<sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
+      columnWidths(columns) +
       "<sheetData>" + header + body + "</sheetData>" +
       (count ? '<dataValidations count="' + count + '">' + validations + "</dataValidations>" : "") +
       "</worksheet>";

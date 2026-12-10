@@ -805,6 +805,7 @@ select {
 }
 
 .tx-btn {
+  display: inline-block;
   padding: 10px 16px;
   border: 0;
   border-radius: 8px;
@@ -814,6 +815,7 @@ select {
   font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
+  text-decoration: none;
 }
 
 .tx-btn:disabled {
