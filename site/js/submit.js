@@ -308,6 +308,13 @@
     notice.textContent = message;
   }
 
+  function hideBulk(id) {
+    var notice = document.getElementById(id);
+    if (!notice) return;
+    notice.hidden = true;
+    notice.textContent = '';
+  }
+
   function downloadBytes(bytes, filename) {
     var blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     var url = URL.createObjectURL(blob);
@@ -388,7 +395,7 @@
     function finish(ok, title, detail) {
       clearInterval(timer);
       if (button) button.disabled = false;
-      showBulk(noticeId, ok, title + '\n' + detail);
+      hideBulk(noticeId);
       showResult(ok, title, detail);
     }
     function next() {
@@ -429,7 +436,7 @@
     function stop(ok, title, detail) {
       clearInterval(timer);
       if (button) button.disabled = false;
-      showBulk(noticeId, ok, title + (detail ? '\n' + detail : ''));
+      hideBulk(noticeId);
       showResult(ok, title, detail || '');
     }
     function next() {
