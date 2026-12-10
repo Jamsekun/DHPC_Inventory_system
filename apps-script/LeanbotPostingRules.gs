@@ -325,7 +325,8 @@ function movementRecord_(current, patch, type, overrides) {
     logPreviousPartner: current.assignedBusinessPartner || '',
     logNewPartner: partner,
     remarks: extra.remarks || '',
-    referenceDocument: extra.referenceDocument || ''
+    referenceDocument: extra.referenceDocument || '',
+    expectedReturnDate: extra.expectedReturnDate || ''
   };
 }
 
@@ -437,7 +438,18 @@ function planBorrow_(current, input, context) {
   if (hasText_(input, 'newAssignedSchool') || hasText_(input, 'newAssignedBusinessPartner')) {
     return failPlan_(current.serialNumber, 'VALIDATION', 'Borrowing does not assign a school or a business partner.');
   }
-  return movementRecord_(current, { physicalLocation: location, borrowed: true, repairOpen: false }, input.movementType, input);
+  var expectedReturn = textOf_(input, 'expectedReturnDate');
+  if (expectedReturn) {
+    var parsedReturn = new Date(expectedReturn);
+    if (isNaN(parsedReturn.getTime())) {
+      return failPlan_(current.serialNumber, 'VALIDATION', 'Expected Return Date must be a valid date when supplied (section 6.4).');
+    }
+  }
+  return movementRecord_(current, { physicalLocation: location, borrowed: true, repairOpen: false }, input.movementType, {
+    remarks: input.remarks || '',
+    referenceDocument: input.referenceDocument || '',
+    expectedReturnDate: expectedReturn
+  });
 }
 
 function planReturnBorrow_(current, input, context) {

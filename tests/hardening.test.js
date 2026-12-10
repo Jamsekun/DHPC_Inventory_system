@@ -197,6 +197,8 @@ function backdate(store, sheet, rowNumber, hours) {
   });
   assert(cancelled.ok, 'the latest movement cancels ' + JSON.stringify(cancelled.errors || cancelled));
   assert(master(store, 'LB-1')['Current Physical Location ID'] === 'Black Box B', 'cancellation restores the previous location');
+  var cancelAudit = rows(store, 'AUDIT_LOG').filter(function (row) { return row['New Value'] === 'Cancelled'; })[0];
+  assert(cancelAudit && /physicalLocation=Black Box B/.test(cancelAudit['Previous Value']), 'the cancel audit records the reversal');
   var afterCells = rows(store, 'LEANBOT_MOVEMENT_LOG').map(function (row) {
     return row['Transaction ID / Transaction Reference'] + '|' + row['New Physical Location'];
   });
@@ -260,6 +262,8 @@ function backdate(store, sheet, rowNumber, hours) {
   });
   assert(undone.ok, 'the release cancels ' + JSON.stringify(undone.errors || undone));
   assert(material(store, 'MAT-1')['Current Usable Stock'] === 6, 'cancelling the release puts the receipt back');
+  var stockAudit = rows(store, 'AUDIT_LOG').filter(function (row) { return row['Affected Record'] === released.transactionReference && row['New Value'] === 'Cancelled'; })[0];
+  assert(stockAudit && /Materials stock follows the lines that remain/.test(stockAudit['Previous Value']), 'a materials cancel records the stock reversal');
   assert(rows(store, 'MATERIALS_TRANSACTION_LOG').length === 2, 'both materials lines remain');
   var overwritten = context.commitCorrectTransaction_(store, {
     transactionReference: received.transactionReference,
@@ -361,13 +365,16 @@ function backdate(store, sheet, rowNumber, hours) {
   });
   assert(!quiet.ok && quiet.errors[0].code === 'RESTORE_NOT_CONFIRMED', 'restore waits for the warning to be confirmed');
   assert(master(store, 'LB-1'), 'an unconfirmed restore writes nothing');
-  context.commitMasterDataChange_(store, {
+  var override = context.commitMasterDataChange_(store, {
     sheet: 'LOCATION_MASTER',
     key: 'James room',
     processedBy: 'James Balolong',
     allowSimilar: true,
-    changes: { 'Location Name': 'James office' }
+    changes: { 'Location Name': 'Black Box AA' }
   });
+  assert(override.ok, 'a similar name posts when the override is set');
+  var overrideLog = rows(store, 'MASTER_DATA_CHANGE_LOG').filter(function (row) { return row['New Value'] === 'Black Box AA'; })[0];
+  assert(overrideLog && /Similar-name override: Black Box A/.test(overrideLog['Reason']), 'the similar-name override is logged');
   var restored = context.commitInventoryRestore_(store, {
     processedBy: 'James Balolong',
     confirmRestore: 'RESTORE',
@@ -376,7 +383,7 @@ function backdate(store, sheet, rowNumber, hours) {
   assert(restored.ok && restored.safetyBackup, 'restore keeps a safety copy ' + JSON.stringify(restored.errors || restored));
   assert(restored.verified === false, 'restore does not claim the backup was verified');
   assert(rows(store, 'LOCATION_MASTER').some(function (row) { return row['Location Name'] === 'James room'; }), 'the location name returns');
-  assert(!rows(store, 'LOCATION_MASTER').some(function (row) { return row['Location Name'] === 'James office'; }), 'the later rename is replaced by the backup');
+  assert(!rows(store, 'LOCATION_MASTER').some(function (row) { return row['Location Name'] === 'Black Box AA'; }), 'the later rename is replaced by the backup');
   var actions = rows(store, 'BACKUP_HISTORY').map(function (row) { return row['Action']; });
   assert(actions.indexOf('Safety backup') !== -1 && actions.indexOf('Restore') !== -1, 'safety and restore are both recorded');
   assert(actions.indexOf('Safety backup') < actions.indexOf('Restore'), 'the safety copy is recorded before the restore');
@@ -397,6 +404,64 @@ function backdate(store, sheet, rowNumber, hours) {
   assert(mapped.remarks === 'FOR DEMO', 'FOR DEMO stays in remarks');
   assert(mapped.writesStock === false, 'a Fixed/Replaced cell does not post stock');
   assert(mapped.soldOrLeased === '' && mapped.flags.some(function (flag) { return /Sold or Leased/.test(flag); }), 'Sold or Leased is not invented');
+  var functional = context.mapHistoricalWords_({ status: 'Complete', condition: 'Functional', soldOrLeased: 'N/A' });
+  assert(functional.overallCondition === 'Functional' && functional.soldOrLeased === 'N/A', 'Complete with a functional condition maps to Functional');
+  var unfinished = context.mapHistoricalWords_({ status: 'Complete', condition: '', soldOrLeased: 'N/A' });
+  assert(unfinished.overallCondition !== 'Functional' && unfinished.flags.some(function (flag) { return /without a functional condition/.test(flag); }), 'Complete without a functional condition is not mapped to Functional');
+  var unknown = context.mapHistoricalWords_({ status: 'OK', soldOrLeased: 'N/A' });
+  assert(unknown.flags.some(function (flag) { return /unmappable/.test(flag); }), 'an unknown status is flagged');
+  var conflicts = context.flagHistoricalConflicts_([
+    { serial: 'LB-1', date: 'not-a-date', status: 'Incomplete', soldOrLeased: 'N/A' },
+    { serial: 'LB-1', date: '2026-01-02', status: 'Incomplete', soldOrLeased: '' },
+    { serial: '', status: 'Incomplete', soldOrLeased: 'N/A' }
+  ]);
+  assert(conflicts.merged === false && conflicts.writesStock === false, 'conflict flags do not merge or post stock');
+  assert(conflicts.flags.some(function (flag) { return /duplicate serial/.test(flag); }), 'a duplicate serial is flagged');
+  assert(conflicts.flags.some(function (flag) { return /unclear date/.test(flag); }), 'an unclear date is flagged');
+  assert(conflicts.flags.some(function (flag) { return /missing serial number/.test(flag); }), 'a missing serial is flagged');
+  assert(!context.designatedBackupFolder_('').ok && context.designatedBackupFolder_('').errors[0].code === 'BACKUP_FOLDER', 'a live backup file is not created without a Drive folder');
+  assert(context.designatedBackupFolder_('folder-1').ok, 'a named folder is accepted');
+})();
+
+(function roleAndChecklistChanges() {
+  var store = fixture();
+  var role = context.commitMasterDataChange_(store, {
+    sheet: 'USER_MASTER',
+    key: 'James Balolong',
+    processedBy: 'James Balolong',
+    changes: { 'Access Level / Role': 'Administrator' }
+  });
+  assert(!role.ok && role.errors[0].code === 'ADMIN_UNPROVEN', 'a selected name cannot change Access Level / Role');
+  assert(rows(store, 'USER_MASTER')[0]['Access Level / Role'] === '', 'the role cell stays empty');
+  var display = context.commitMasterDataChange_(store, {
+    sheet: 'USER_MASTER',
+    key: 'James Balolong',
+    processedBy: 'James Balolong',
+    changes: { 'Display Name': 'James B' }
+  });
+  assert(display.ok, 'another user field still posts ' + JSON.stringify(display.errors || display));
+  assert(rows(store, 'USER_MASTER')[0]['Display Name'] === 'James B', 'the display name changes');
+  store.appendObjects('KIT_COMPONENT_CONFIG', [
+    { 'Kit Type': 'Standard Kit', 'Version': 'V1', 'Material ID': 'MAT-1', 'Required': 'Yes' },
+    { 'Kit Type': 'Standard Kit', 'Version': 'V1', 'Material ID': 'MAT-2', 'Required': 'No' }
+  ]);
+  var required = context.commitMasterDataChange_(store, {
+    sheet: 'KIT_COMPONENT_CONFIG',
+    key: 'Standard Kit|V1|MAT-1',
+    processedBy: 'James B',
+    changes: { 'Required': 'No' }
+  });
+  assert(required.ok, 'a checklist row changes through the master log ' + JSON.stringify(required.errors || required));
+  assert(rows(store, 'KIT_COMPONENT_CONFIG')[0]['Required'] === 'No', 'the checklist required flag changes');
+  assert(rows(store, 'MASTER_DATA_CHANGE_LOG').some(function (row) { return row['Old Value'] === 'Yes' && row['New Value'] === 'No'; }), 'the checklist change is logged');
+  var duplicate = context.commitMasterDataChange_(store, {
+    sheet: 'KIT_COMPONENT_CONFIG',
+    key: 'Standard Kit|V1|MAT-2',
+    processedBy: 'James B',
+    changes: { 'Material ID': 'MAT-1' }
+  });
+  assert(!duplicate.ok && duplicate.errors[0].code === 'DUPLICATE_MASTER', 'a checklist key cannot copy another row');
+  assert(rows(store, 'KIT_COMPONENT_CONFIG')[1]['Material ID'] === 'MAT-2', 'the blocked checklist row stays');
 })();
 
 (function lockAndRoute() {
@@ -410,6 +475,18 @@ function backdate(store, sheet, rowNumber, hours) {
   assert(!routed.ok && routed.errors[0].code === 'MIGRATION_GATE', 'the web route cannot start migration');
   var ping = context.routeWebAppPost_({ action: 'ping' });
   assert(ping.ok && ping.actions.indexOf('cancel') !== -1 && ping.actions.indexOf('backup') !== -1, 'correction and backup actions are listed');
+})();
+
+(function authenticatedAdminAfter24Hours() {
+  var store = fixture();
+  store.appendObjects('SYSTEM_CONFIG', [{ 'Config Key': 'ADMIN_EMAILS', 'Config Value': 'admin@dhpc.org, lead@dhpc.org' }]);
+  var oldTime = new Date('2026-12-01T00:00:00Z');
+  var nowTime = new Date('2026-12-05T00:00:00Z');
+  var line = [{ values: { 'Processed By': 'James B', 'System Timestamp': oldTime } }];
+  var denied = context.correctionAccess_(line, 'James B', nowTime, { callerEmail: 'staff@dhpc.org', adminEmails: ['admin@dhpc.org'] });
+  assert(!denied.ok && denied.errors[0].code === 'ADMIN_UNPROVEN', 'non-admin email is refused after 24 hours');
+  var allowed = context.correctionAccess_(line, 'James B', nowTime, { callerEmail: 'ADMIN@dhpc.org', adminEmails: ['admin@dhpc.org'] });
+  assert(allowed.ok && allowed.isAdmin === true, 'authenticated admin email in SYSTEM_CONFIG is allowed after 24 hours');
 })();
 
 if (failed) {

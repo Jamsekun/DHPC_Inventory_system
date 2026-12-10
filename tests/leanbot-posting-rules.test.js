@@ -658,6 +658,39 @@ assert(
   assert(rows(store, 'LEANBOT_REPAIR_LOG').length === logCount, 'an unknown serial writes no repair log');
 })();
 
+(function borrowExpectedReturnDate() {
+  var store = fixture();
+  putMaster(store, { serialNumber: 'LB-BRW-1', physicalLocation: 'Black Box A' });
+  setMaster(store, 'LB-BRW-1', {
+    'Overall Condition': 'Functional',
+    'Deployability': 'Deployable',
+    'Current Status': 'In Storage'
+  });
+  var bad = context.commitLeanbotMovements_(store, {
+    movementType: 'Borrowing for events, demonstrations or temporary use',
+    processedBy: 'James Balolong',
+    lines: [{
+      serialNumber: 'LB-BRW-1',
+      newPhysicalLocation: 'ICA',
+      expectedReturnDate: 'not-a-date'
+    }]
+  });
+  assert(!bad.ok && bad.errors[0].code === 'VALIDATION', 'invalid expectedReturnDate is rejected');
+
+  var ok = context.commitLeanbotMovements_(store, {
+    movementType: 'Borrowing for events, demonstrations or temporary use',
+    processedBy: 'James Balolong',
+    lines: [{
+      serialNumber: 'LB-BRW-1',
+      newPhysicalLocation: 'ICA',
+      expectedReturnDate: '2026-12-20'
+    }]
+  });
+  assert(ok.ok, 'borrow with valid expectedReturnDate posts: ' + JSON.stringify(ok.errors || ok));
+  var logRow = rows(store, 'LEANBOT_MOVEMENT_LOG').filter(function (r) { return r['Serial Number'] === 'LB-BRW-1'; })[0];
+  assert(logRow && logRow['Expected Return Date'] === '2026-12-20', 'Expected Return Date is stored on LEANBOT_MOVEMENT_LOG');
+})();
+
 if (failed) {
   console.error(failed + ' failed, ' + passed + ' passed');
   process.exit(1);

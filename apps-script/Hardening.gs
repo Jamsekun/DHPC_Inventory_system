@@ -76,13 +76,38 @@ function migrateHistoricalInventory() {
   };
 }
 
+function adminContext_(store, request) {
+  var callerEmail = request && request.callerEmail ? String(request.callerEmail).trim() : '';
+  if (!callerEmail && typeof Session !== 'undefined' && Session && typeof Session.getActiveUser === 'function') {
+    try {
+      callerEmail = String(Session.getActiveUser().getEmail() || '').trim();
+    } catch (e) {
+      callerEmail = '';
+    }
+  }
+  var adminEmails = [];
+  if (store && typeof store.listRows === 'function') {
+    store.listRows('SYSTEM_CONFIG').forEach(function (row) {
+      var key = String(row.values['Config Key'] || row.values['Key'] || '').trim();
+      if (key === 'ADMIN_EMAILS') {
+        var raw = String(row.values['Config Value'] || row.values['Value'] || '');
+        raw.split(',').forEach(function (item) {
+          var email = item.trim().toLowerCase();
+          if (email) adminEmails.push(email);
+        });
+      }
+    });
+  }
+  return { callerEmail: callerEmail, adminEmails: adminEmails };
+}
+
 function commitCorrectTransaction_(store, request) {
   var begun = beginLeanbotCommit_(store, request);
   if (begun.replay) return begun.replay;
   if (begun.ok === false) return begun;
   var reference = String(request.transactionReference || '').trim();
   var lines = linesForReference_(store, reference);
-  var access = correctionAccess_(lines, begun.user.displayName, begun.now);
+  var access = correctionAccess_(lines, begun.user.displayName, begun.now, adminContext_(store, request));
   if (!access.ok) return access;
   var corrections = request.corrections;
   if (!Array.isArray(corrections) || !corrections.length) {
@@ -127,7 +152,7 @@ function commitCancelTransaction_(store, request) {
   if (begun.ok === false) return begun;
   var reference = String(request.transactionReference || '').trim();
   var lines = linesForReference_(store, reference);
-  var access = correctionAccess_(lines, begun.user.displayName, begun.now);
+  var access = correctionAccess_(lines, begun.user.displayName, begun.now, adminContext_(store, request));
   if (!access.ok) return access;
   var cancelled = auditCancelledMap_(auditValues_(store));
   if (cancelled[reference]) {
@@ -143,16 +168,21 @@ function commitCancelTransaction_(store, request) {
     var serial = serialKey_(line.values['Serial Number']);
     if (serial && serials.indexOf(serial) === -1) serials.push(serial);
   }
+  var reversals = [];
   for (index = 0; index < serials.length; index++) {
     var restored = restoreSerialAfterCancel_(store, begun, serials[index], reference, lines);
     if (!restored.ok) return restored;
+    if (restored.reversal) reversals.push(restored.reversal);
+  }
+  if (lines.some(function (line) { return line.sheet === 'MATERIALS_TRANSACTION_LOG'; })) {
+    reversals.push('Materials stock follows the lines that remain.');
   }
   var mark = {
     'User': begun.user.displayName,
     'Date/Time': begun.now,
     'Action': 'Cancel transaction',
     'Affected Record': reference,
-    'Previous Value': '',
+    'Previous Value': reversals.join('; '),
     'New Value': 'Cancelled',
     'Reason': request.reason || ''
   };
@@ -185,7 +215,8 @@ function commitMasterDataChange_(store, request) {
   }
   var sheet = String(request.sheet || '').trim();
   var nameColumn = MASTER_NAME_COLUMNS[sheet];
-  if (!nameColumn) {
+  var checklist = sheet === 'KIT_COMPONENT_CONFIG';
+  if (!nameColumn && !checklist) {
     return { ok: false, errors: [leanbotError_('', 'VALIDATION', 'That sheet is not a master this change can update.')] };
   }
   var key = String(request.key || '').trim();
@@ -205,19 +236,39 @@ function commitMasterDataChange_(store, request) {
   if (!fields.length) {
     return { ok: false, errors: [leanbotError_('', 'VALIDATION', 'A master change needs at least one field.')] };
   }
-  if (Object.prototype.hasOwnProperty.call(changes, 'User ID') || Object.prototype.hasOwnProperty.call(changes, 'Material ID') || Object.prototype.hasOwnProperty.call(changes, 'Serial Number')) {
+  var frozenKeys = ['User ID', 'Serial Number'];
+  if (!checklist) frozenKeys.push('Material ID');
+  if (frozenKeys.some(function (field) { return Object.prototype.hasOwnProperty.call(changes, field); })) {
     return { ok: false, errors: [leanbotError_('', 'VALIDATION', 'The key column stays. Deactivate a master instead of renaming its id (section 10.3).')] };
   }
   var headers = store.headers(sheet);
   var unknown = fields.filter(function (field) { return headers.indexOf(field) === -1; });
   if (unknown.length) return missingColumnResult_(unknown.map(function (field) { return sheet + ' [' + field + ']'; }));
+  if (sheet === 'USER_MASTER' && Object.prototype.hasOwnProperty.call(changes, 'Access Level / Role')) {
+    return {
+      ok: false,
+      errors: [leanbotError_('', 'ADMIN_UNPROVEN', 'Access Level / Role is not changed from a selected name. Section 8 does not prove an administrator, so that change is not self-service. Nothing was posted.')]
+    };
+  }
   if (Object.prototype.hasOwnProperty.call(changes, 'Active/Inactive')) {
     var flag = String(changes['Active/Inactive'] || '').trim();
     if (flag !== 'Active' && flag !== 'Inactive') {
       return { ok: false, errors: [leanbotError_('', 'VALIDATION', 'Active/Inactive must be Active or Inactive.')] };
     }
   }
-  if (Object.prototype.hasOwnProperty.call(changes, nameColumn)) {
+  var similarNote = '';
+  if (checklist) {
+    var nextValues = objectCopy_(found.values);
+    Object.keys(changes).forEach(function (field) { nextValues[field] = changes[field]; });
+    var nextKey = checklistKey_(nextValues);
+    var keyClash = rows.some(function (row) {
+      return row.rowNumber !== found.rowNumber && checklistKey_(row.values) === nextKey;
+    });
+    if (keyClash) {
+      return { ok: false, errors: [leanbotError_(key, 'DUPLICATE_MASTER', 'Another checklist row already uses "' + nextKey + '". Exact duplicates are blocked (section 10.3).')] };
+    }
+  }
+  if (nameColumn && Object.prototype.hasOwnProperty.call(changes, nameColumn)) {
     var clash = masterNameClash_(rows, nameColumn, changes[nameColumn], found.rowNumber);
     if (clash.duplicate) {
       return { ok: false, errors: [leanbotError_(key, 'DUPLICATE_MASTER', 'Another row already uses "' + clash.duplicate + '". Exact duplicates are blocked (section 10.3).')] };
@@ -225,12 +276,15 @@ function commitMasterDataChange_(store, request) {
     if (clash.similar.length && !request.allowSimilar) {
       return { ok: false, errors: [leanbotError_(key, 'SIMILAR_NAME', 'Similar names need an override: ' + clash.similar.join(', ') + ' (section 10.3).')] };
     }
+    if (clash.similar.length && request.allowSimilar) similarNote = 'Similar-name override: ' + clash.similar.join(', ');
   }
   var logs = [];
   fields.forEach(function (field) {
     var previous = found.values[field] === undefined || found.values[field] === null ? '' : String(found.values[field]);
     var next = changes[field] === undefined || changes[field] === null ? '' : String(changes[field]);
     if (previous === next) return;
+    var reason = request.reason || '';
+    if (field === nameColumn && similarNote) reason = reason ? (reason + ' ' + similarNote) : similarNote;
     logs.push({
       'Field': sheet + ' | ' + key + ' | ' + field,
       'Old Value': previous,
@@ -238,7 +292,7 @@ function commitMasterDataChange_(store, request) {
       'User ID': begun.user.id,
       'User Name': begun.user.displayName,
       'Date/Time': begun.now,
-      'Reason': request.reason || ''
+      'Reason': reason
     });
   });
   if (!logs.length) {
@@ -460,12 +514,17 @@ function restoreSerialAfterCancel_(store, begun, serial, reference, lines) {
       patch.latestInspectionDate = prior ? (prior['Inspection Date'] || '') : '';
     }
   });
-  if (!Object.keys(patch).length) return { ok: true };
+  if (!Object.keys(patch).length) return { ok: true, reversal: '' };
   var committed = commitMasterFields_(master.values, patch, begun.context.dhpcPlaces, {
     now: begun.now,
     user: begun.user.displayName
   });
-  return store.updateObject('LEANBOT_MASTER', master.rowNumber, committed.values);
+  var saved = store.updateObject('LEANBOT_MASTER', master.rowNumber, committed.values);
+  if (!saved.ok) return saved;
+  var reversal = serial + ': ' + Object.keys(patch).map(function (field) {
+    return field + '=' + patch[field];
+  }).join(', ');
+  return { ok: true, reversal: reversal };
 }
 
 function previousCompleteInspection_(store, serial, skipReference) {
@@ -545,7 +604,25 @@ function masterRowKey_(sheet, values) {
   if (sheet === 'VERSION_MASTER') {
     return String(values['Kit Type'] || '').trim() + '|' + String(values['Version'] || '').trim();
   }
+  if (sheet === 'KIT_COMPONENT_CONFIG') return checklistKey_(values);
   return String(values[MASTER_NAME_COLUMNS[sheet]] || '').trim();
+}
+
+function checklistKey_(values) {
+  return ['Kit Type', 'Version', 'Material ID'].map(function (field) {
+    return String(values[field] || '').trim();
+  }).join('|');
+}
+
+function designatedBackupFolder_(folderId) {
+  var id = String(folderId || '').trim();
+  if (!id) {
+    return {
+      ok: false,
+      errors: [leanbotError_('', 'BACKUP_FOLDER', 'A backup file needs the designated Drive folder. No folder was named, so no Drive file was created (section 16).')]
+    };
+  }
+  return { ok: true, folderId: id };
 }
 
 function inventoryBackupPayload_(store, now) {
@@ -583,10 +660,12 @@ function objectCopy_(value) {
 function copyNamedSpreadsheetFile_(folderId) {
   var gate = namedInventorySpreadsheet_();
   if (!gate.ok) return gate;
+  var folder = designatedBackupFolder_(folderId);
+  if (!folder.ok) return folder;
   try {
     var source = DriveApp.getFileById(gate.spreadsheet.getId());
-    var copy = source.makeCopy('DHPC inventory backup ' + new Date().toISOString());
-    if (folderId) DriveApp.getFolderById(folderId).addFile(copy);
+    var destination = DriveApp.getFolderById(folder.folderId);
+    var copy = source.makeCopy('DHPC inventory backup ' + new Date().toISOString(), destination);
     return { ok: true, fileId: copy.getId(), fileName: copy.getName(), verified: false };
   } catch (error) {
     return {

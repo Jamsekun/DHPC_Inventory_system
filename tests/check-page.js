@@ -44,7 +44,7 @@ var document = {
   documentElement: { setAttribute: function () {}, getAttribute: function () { return "light"; } },
   body: el("body")
 };
-["notice", "overview-insight", "inventory-insight", "repairs-insight", "stats", "leanbot-table", "inventory-table", "repairs-table", "leanbot-pager", "stock-pager", "repairs-pager", "inventory-count", "repairs-count", "year-filter", "kit-filter", "version-filter", "category-filter", "status-filter", "history-kit", "history-version", "history-serial", "history-results", "history-timeline", "search", "theme-btn", "menu-btn", "backdrop", "repair-template-btn", "repair-upload", "monthly-download-btn", "monthly-notice", "chart-category", "chart-months", "chart-faults"].forEach(function (id) {
+["notice", "overview-insight", "inventory-insight", "repairs-insight", "stats", "leanbot-table", "inventory-table", "repairs-table", "leanbot-pager", "stock-pager", "repairs-pager", "inventory-count", "repairs-count", "year-filter", "kit-filter", "version-filter", "category-filter", "status-filter", "history-kit", "history-version", "history-serial", "history-results", "history-timeline", "history-pager", "search", "theme-btn", "menu-btn", "backdrop", "repair-template-btn", "repair-upload", "monthly-download-btn", "monthly-notice", "chart-category", "chart-months", "chart-faults"].forEach(function (id) {
   var node = el("div");
   node.id = id;
   node.appendChild = function (child) { this.children.push(child); return child; };
@@ -96,6 +96,8 @@ var stock = ids["inventory-table"].children.filter(function (node) { return node
 if (stock.length !== 10) throw new Error("expected first page of 10 stock rows, got " + stock.length);
 var pager = textOf(ids["leanbot-pager"]);
 if (pager.indexOf("1\u201310 of 16") === -1 && pager.indexOf("1-10 of 16") === -1) throw new Error("pager text: " + pager);
+var historyPager = textOf(ids["history-pager"]);
+if (historyPager.indexOf("1\u201310 of 16") === -1 && historyPager.indexOf("1-10 of 16") === -1) throw new Error("history pager: " + historyPager);
 var reportInsight = textOf(ids["report-insight"]);
 if (reportInsight.indexOf("available and complete") === -1) throw new Error("report insight: " + reportInsight);
 var reportRows = ids["report-table"].children.filter(function (node) { return node.className === "data-row"; });

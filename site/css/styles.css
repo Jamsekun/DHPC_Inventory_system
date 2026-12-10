@@ -197,19 +197,24 @@ body {
 }
 
 .section-nav {
-  position: sticky;
-  top: var(--header-h);
-  align-self: start;
-  height: calc(100vh - var(--header-h));
-  height: calc(100dvh - var(--header-h));
-  padding: calc(var(--space) * 2);
-  padding-bottom: calc(var(--space) * 2 + var(--sab));
+  align-self: stretch;
+  min-height: calc(100vh - var(--header-h));
+  min-height: calc(100dvh - var(--header-h));
   border-right: 1px solid var(--line);
   background: var(--card);
+}
+
+.section-nav-inner {
+  position: sticky;
+  top: var(--header-h);
   display: flex;
   flex-direction: column;
   gap: var(--space);
+  max-height: calc(100vh - var(--header-h));
+  max-height: calc(100dvh - var(--header-h));
   overflow: auto;
+  padding: calc(var(--space) * 2);
+  padding-bottom: calc(var(--space) * 2 + var(--sab));
 }
 
 .section-nav a {
@@ -231,8 +236,49 @@ body {
   color: var(--accent-ink);
 }
 
+.has-tip { cursor: help; }
+
+.nav-tip {
+  position: fixed;
+  z-index: 40;
+  max-width: 260px;
+  padding: 8px 10px;
+  background: #0f172a;
+  color: #f8fafc;
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.4;
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
+
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.steps li {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+}
+
+.steps strong { display: block; margin-bottom: 4px; }
+
+.tx-lead {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
 main {
-  width: min(1120px, 100%);
+  width: 100%;
   min-width: 0;
   padding: calc(var(--space) * 3) calc(var(--space) * 3 + var(--sar)) calc(var(--space) * 5 + var(--sab)) calc(var(--space) * 3 + var(--sal));
 }
@@ -575,9 +621,21 @@ select {
     bottom: 0;
     width: min(280px, 86vw);
     height: calc(100dvh - var(--header-h));
+    min-height: 0;
     padding: calc(var(--space) * 2) calc(var(--space) * 2) calc(var(--space) * 2 + var(--sab)) calc(var(--space) * 2 + var(--sal));
     transform: translateX(-105%);
     box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .section-nav-inner {
+    position: static;
+    top: auto;
+    max-height: none;
+    flex: 1;
+    min-height: 0;
+    padding: 0;
   }
 
   .section-nav.is-open { transform: none; }

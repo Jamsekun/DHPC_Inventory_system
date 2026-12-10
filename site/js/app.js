@@ -40,9 +40,11 @@
     leanbotPage: 1,
     stockPage: 1,
     repairPage: 1,
+    historyPage: 1,
     leanbotPageSize: 10,
     stockPageSize: 10,
-    repairPageSize: 10
+    repairPageSize: 10,
+    historyPageSize: 10
   };
 
   function el(tag, className, text) {
@@ -796,8 +798,10 @@
     if (!units.some(function (unit) { return unit.serialNumber === state.historySelected; })) {
       state.historySelected = "";
     }
-    if (!units.length) results.appendChild(el("p", "empty", "No Leanbots match."));
-    units.forEach(function (unit) {
+    var slice = pageSlice(units, state.historyPage, state.historyPageSize);
+    state.historyPage = slice.page;
+    if (!slice.rows.length) results.appendChild(el("p", "empty", "No Leanbots match."));
+    slice.rows.forEach(function (unit) {
       var selected = unit.serialNumber === state.historySelected;
       var button = el("button", "history-result" + (selected ? " is-selected" : ""));
       button.type = "button";
@@ -810,6 +814,14 @@
         renderHistory();
       });
       results.appendChild(button);
+    });
+    renderPager("history-pager", slice, function (size) {
+      state.historyPageSize = size;
+      state.historyPage = 1;
+      renderHistory();
+    }, function (page) {
+      state.historyPage = page;
+      renderHistory();
     });
     var chosen = units.filter(function (unit) { return unit.serialNumber === state.historySelected; })[0];
     if (!chosen) {
@@ -988,7 +1000,7 @@
 
   function spy() {
     var current = "overview";
-    ["overview", "inventory", "repairs", "history", "reports", "transactions"].forEach(function (id) {
+    ["overview", "inventory", "repairs", "history", "reports", "transactions", "guide"].forEach(function (id) {
       var node = document.getElementById(id);
       if (node && node.getBoundingClientRect().top <= 140) current = id;
     });
@@ -1004,6 +1016,7 @@
       state.leanbotPage = 1;
       state.stockPage = 1;
       state.repairPage = 1;
+      state.historyPage = 1;
       renderLeanbots();
       renderInventory();
       renderRepairs();
@@ -1036,14 +1049,17 @@
     });
     document.getElementById("history-kit").addEventListener("change", function (event) {
       state.historyKit = event.target.value;
+      state.historyPage = 1;
       renderHistory();
     });
     document.getElementById("history-version").addEventListener("change", function (event) {
       state.historyVersion = event.target.value;
+      state.historyPage = 1;
       renderHistory();
     });
     document.getElementById("history-serial").addEventListener("input", function (event) {
       state.historySerial = String(event.target.value || "").trim();
+      state.historyPage = 1;
       renderHistory();
     });
     document.getElementById("repair-template-btn").addEventListener("click", function () {
@@ -1091,6 +1107,33 @@
     document.querySelectorAll(".section-nav a").forEach(function (link) {
       link.addEventListener("click", function () { setMenu(false, true); });
     });
+    var tip = document.createElement("div");
+    tip.className = "nav-tip";
+    tip.hidden = true;
+    if (document.body) document.body.appendChild(tip);
+    function hideTip() { tip.hidden = true; }
+    Array.prototype.forEach.call(document.querySelectorAll("[data-tip]"), function (node) {
+      function show() {
+        var box = node.getBoundingClientRect();
+        var width = 260;
+        var nav = document.querySelector(".section-nav");
+        var navRight = nav ? nav.getBoundingClientRect().right : box.right;
+        var left = navRight + 8;
+        var limit = (window.innerWidth || 0) - width - 8;
+        if (left > limit) left = Math.max(8, box.left);
+        tip.textContent = node.getAttribute("data-tip") || "";
+        tip.hidden = false;
+        tip.style.left = left + "px";
+        tip.style.top = Math.max(8, box.top) + "px";
+      }
+      node.addEventListener("mouseenter", show);
+      node.addEventListener("mouseleave", hideTip);
+      if (node.classList && node.classList.contains("has-tip")) {
+        node.addEventListener("focus", show);
+        node.addEventListener("blur", hideTip);
+      }
+    });
+    window.addEventListener("scroll", hideTip, { passive: true });
     window.addEventListener("scroll", spy, { passive: true });
     window.addEventListener("resize", function () {
       if (window.innerWidth >= 900 && window.innerHeight >= 520) setMenu(false);

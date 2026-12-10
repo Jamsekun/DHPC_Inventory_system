@@ -41,19 +41,22 @@
   <div class="backdrop" id="backdrop" hidden></div>
   <div class="shell">
     <nav class="section-nav" id="section-nav" aria-label="Sections">
-      <a href="#overview"><i data-lucide="layout-dashboard" aria-hidden="true"></i><span>Overview</span></a>
-      <a href="#inventory"><i data-lucide="package" aria-hidden="true"></i><span>Inventory</span></a>
-      <a href="#repairs"><i data-lucide="wrench" aria-hidden="true"></i><span>Leanbot Repairs</span></a>
-      <a href="#history"><i data-lucide="history" aria-hidden="true"></i><span>Leanbot History</span></a>
-      <a href="#reports"><i data-lucide="file-down" aria-hidden="true"></i><span>Monthly Report</span></a>
-      <a href="#transactions"><i data-lucide="send" aria-hidden="true"></i><span>Post Transaction</span></a>
+      <div class="section-nav-inner">
+        <a href="#overview" data-tip="How many Leanbots are ready, already out, or cannot go out."><i data-lucide="layout-dashboard" aria-hidden="true"></i><span>Overview</span></a>
+        <a href="#inventory" data-tip="Find a Leanbot, a part, or an office supply."><i data-lucide="package" aria-hidden="true"></i><span>Inventory</span></a>
+        <a href="#repairs" data-tip="Units that are waiting, being fixed, fixed, or cannot be fixed."><i data-lucide="wrench" aria-hidden="true"></i><span>Leanbot Repairs</span></a>
+        <a href="#history" data-tip="The dated notes for one Leanbot."><i data-lucide="history" aria-hidden="true"></i><span>Leanbot History</span></a>
+        <a href="#reports" data-tip="This month's ready Leanbots, and a CSV download."><i data-lucide="file-down" aria-hidden="true"></i><span>Monthly Report</span></a>
+        <a href="#transactions" data-tip="Write a registration, a move, or a check and repair to the sheet."><i data-lucide="send" aria-hidden="true"></i><span>Post Transaction</span></a>
+        <a href="#guide" data-tip="Short steps for each part of this page."><i data-lucide="book-open" aria-hidden="true"></i><span>How to use</span></a>
+      </div>
     </nav>
     <main>
       <p class="notice" id="notice" role="note"></p>
 
       <section id="overview" aria-labelledby="overview-heading">
         <div class="section-head">
-          <h2 id="overview-heading">Overview</h2>
+          <h2 id="overview-heading" class="has-tip" tabindex="0" data-tip="How many Leanbots are ready, already out, or cannot go out.">Overview</h2>
         </div>
         <p class="insight" id="overview-insight"></p>
         <div class="stats" id="stats"></div>
@@ -81,7 +84,7 @@
 
       <section id="inventory" aria-labelledby="inventory-heading">
         <div class="section-head">
-          <h2 id="inventory-heading">Inventory</h2>
+          <h2 id="inventory-heading" class="has-tip" tabindex="0" data-tip="Find a Leanbot, a part, or an office supply.">Inventory</h2>
         </div>
         <p class="insight" id="inventory-insight"></p>
         <h3 class="subhead" id="leanbot-heading">Leanbots</h3>
@@ -132,7 +135,7 @@
 
       <section id="repairs" aria-labelledby="repairs-heading">
         <div class="section-head">
-          <h2 id="repairs-heading">Leanbot Repairs</h2>
+          <h2 id="repairs-heading" class="has-tip" tabindex="0" data-tip="Units that are waiting, being fixed, fixed, or cannot be fixed.">Leanbot Repairs</h2>
         </div>
         <p class="insight" id="repairs-insight"></p>
         <div class="toolbar">
@@ -152,7 +155,7 @@
 
       <section id="history" aria-labelledby="history-heading">
         <div class="section-head">
-          <h2 id="history-heading">Leanbot History</h2>
+          <h2 id="history-heading" class="has-tip" tabindex="0" data-tip="The dated notes for one Leanbot.">Leanbot History</h2>
         </div>
         <p class="insight">Filter by kit type, serial number, and version. Select a result to see that Leanbot's dated remarks as a timeline. These events are sample notes until a sheet read is connected.</p>
         <div class="toolbar">
@@ -177,14 +180,17 @@
           </div>
         </div>
         <div class="history-layout">
-          <div id="history-results" class="history-results" role="listbox" aria-label="Matching Leanbots"></div>
+          <div class="history-list">
+            <div id="history-results" class="history-results" role="listbox" aria-label="Matching Leanbots"></div>
+            <div class="pager" id="history-pager"></div>
+          </div>
           <div id="history-timeline" class="history-timeline" aria-live="polite"></div>
         </div>
       </section>
 
       <section id="reports" aria-labelledby="reports-heading">
         <div class="section-head">
-          <h2 id="reports-heading">Monthly Report</h2>
+          <h2 id="reports-heading" class="has-tip" tabindex="0" data-tip="This month's ready Leanbots, and a CSV download.">Monthly Report</h2>
         </div>
         <p class="insight" id="report-insight"></p>
         <div class="stats" id="report-stats"></div>
@@ -210,7 +216,7 @@
 
       <section id="transactions" aria-labelledby="transactions-heading">
         <div class="section-head">
-          <h2 id="transactions-heading">Post Leanbot Transaction</h2>
+          <h2 id="transactions-heading" class="has-tip" tabindex="0" data-tip="Write a registration, a move, or a check and repair to the sheet.">Post Leanbot Transaction</h2>
         </div>
         <p class="insight">Posts go directly to the Google Sheet through your Apps Script web app URL. Nothing is stored in GitHub Pages.</p>
 
@@ -231,11 +237,19 @@
         <div class="tx-tabs" role="tablist" aria-label="Transaction forms">
           <button type="button" class="tx-tab active" role="tab" aria-selected="true" data-tx-tab="register">Register</button>
           <button type="button" class="tx-tab" role="tab" aria-selected="false" data-tx-tab="move">Movement</button>
-          <button type="button" class="tx-tab" role="tab" aria-selected="false" data-tx-tab="inspect">Inspection</button>
-          <button type="button" class="tx-tab" role="tab" aria-selected="false" data-tx-tab="repair">Repair</button>
+          <button type="button" class="tx-tab" role="tab" aria-selected="false" data-tx-tab="repair">Inspection and repair</button>
         </div>
 
         <form class="tx-form" id="tx-form-register" data-tx-panel="register">
+          <p class="tx-lead">Add one new Leanbot here, or download the Excel file and upload many rows. Use the dropdowns in the file.</p>
+          <div class="bulk-actions repair-template-actions">
+            <button type="button" class="tx-btn tx-btn-secondary" id="register-template-btn">Download register template</button>
+            <label class="tx-btn tx-btn-secondary file-btn">
+              Upload filled register file
+              <input id="register-upload" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+            </label>
+          </div>
+          <p id="register-bulk-notice" class="notice" role="status" hidden></p>
           <div class="tx-grid">
             <label class="tx-field"><span>Serial Number *</span><input name="serialNumber" type="text" required placeholder="Text serial"></label>
             <label class="tx-field">
@@ -286,6 +300,15 @@
         </form>
 
         <form class="tx-form" id="tx-form-move" data-tx-panel="move" hidden>
+          <p class="tx-lead">Record where Leanbots went. One form is enough for a few serials. For many rows, download the Excel file, use the dropdowns, and upload it.</p>
+          <div class="bulk-actions repair-template-actions">
+            <button type="button" class="tx-btn tx-btn-secondary" id="move-template-btn">Download movement template</button>
+            <label class="tx-btn tx-btn-secondary file-btn">
+              Upload filled movement file
+              <input id="move-upload" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+            </label>
+          </div>
+          <p id="move-bulk-notice" class="notice" role="status" hidden></p>
           <div class="tx-grid">
             <label class="tx-field">
               <span>Movement Type *</span>
@@ -328,17 +351,8 @@
           <button type="submit" class="tx-btn">Submit movement</button>
         </form>
 
-        <form class="tx-form" id="tx-form-inspect" data-tx-panel="inspect" hidden>
-          <div class="tx-grid">
-            <label class="tx-field"><span>Serial Number *</span><input name="serialNumber" type="text" required placeholder="Text serial"></label>
-            <label class="tx-field"><span>Inspection Date</span><input name="inspectionDate" type="date"></label>
-            <label class="tx-field"><span>Remarks</span><input name="remarks" type="text" placeholder="Optional"></label>
-            <label class="tx-check"><input name="isDraft" type="checkbox"><span>Save as incomplete draft (does not overwrite completed result)</span></label>
-          </div>
-          <button type="submit" class="tx-btn">Submit inspection</button>
-        </form>
-
         <form class="tx-form" id="tx-form-repair" data-tx-panel="repair" hidden>
+          <p class="tx-lead">A check and a repair are saved together. One submit writes both. For many Leanbots, download the checking file, fill one row each, and upload it.</p>
           <div class="bulk-actions repair-template-actions">
             <button type="button" class="tx-btn tx-btn-secondary" id="repair-template-btn">Download checking template</button>
             <label class="tx-btn tx-btn-secondary file-btn">
@@ -347,8 +361,15 @@
             </label>
           </div>
           <p id="repair-bulk-notice" class="notice" role="status" hidden></p>
+          <h3 class="subhead">Inspection</h3>
           <div class="tx-grid">
             <label class="tx-field"><span>Serial Number *</span><input name="serialNumber" type="text" required placeholder="Text serial"></label>
+            <label class="tx-field"><span>Inspection Date</span><input name="inspectionDate" type="date"></label>
+            <label class="tx-field"><span>Inspection remarks</span><input name="inspectionRemarks" type="text" placeholder="Optional"></label>
+            <label class="tx-check"><input name="isDraft" type="checkbox"><span>Save the inspection as an incomplete draft (does not overwrite a completed result)</span></label>
+          </div>
+          <h3 class="subhead">Repair</h3>
+          <div class="tx-grid">
             <label class="tx-field">
               <span>Outcome *</span>
               <select name="outcome" required>
@@ -371,15 +392,34 @@
               </select>
             </label>
             <label class="tx-field"><span>Reference Document</span><input name="referenceDocument" type="text" placeholder="Optional"></label>
-            <label class="tx-field"><span>Remarks</span><input name="remarks" type="text" placeholder="Optional"></label>
+            <label class="tx-field"><span>Repair remarks</span><input name="repairRemarks" type="text" placeholder="Optional"></label>
           </div>
-          <button type="submit" class="tx-btn">Submit repair</button>
+          <button type="submit" class="tx-btn">Submit inspection and repair</button>
         </form>
 
         <div class="tx-result" id="tx-result" role="status" aria-live="polite" hidden></div>
       </section>
 
-      <p class="foot">Overview, Inventory, Repairs, and Leanbot History read sample data from <code>js/data.js</code>. The monthly report CSV counts those sample figures and does not write the sheet. The checking template is an Excel file on the repair form. Uploading it updates this page immediately. It posts to the Apps Script web app only when a URL is entered, and that script is not deployed from this repo.</p>
+      <section id="guide" aria-labelledby="guide-heading">
+        <div class="section-head">
+          <h2 id="guide-heading" class="has-tip" tabindex="0" data-tip="Short steps for each part of this page.">How to use</h2>
+        </div>
+        <p class="insight">The lists on Overview, Inventory, Repairs, and History are the sample in this page. They are not the live inventory. Posts go to the test copy through the test web app link, which is already filled in.</p>
+        <ol class="steps">
+          <li><strong>1. Overview</strong> See how many Leanbots are ready to go out, already out, or cannot go out. Green means ready. Blue means already out. Red means cannot go out.</li>
+          <li><strong>2. Inventory</strong> Look up a Leanbot by the year it arrived, the kit, or the version. Parts and office supplies are listed under the Leanbots.</li>
+          <li><strong>3. Leanbot Repairs</strong> See which units are waiting, being fixed, already fixed, or cannot be fixed.</li>
+          <li><strong>4. Leanbot History</strong> Choose a kit, type a serial, and choose a version. The notes for that one Leanbot show in date order.</li>
+          <li><strong>5. Monthly Report</strong> See how many Leanbots are ready this month, then download the CSV. The download does not change the sheet.</li>
+          <li><strong>6. Post Transaction</strong> This is the only place that writes to the sheet. The test web app link is already in the box. Type your name and press Test connection. Your name must match a name on the user list.</li>
+          <li><strong>Register</strong> Adds a new Leanbot. Fill the form for one unit. For many units, download the Excel template, pick from the dropdowns, and upload the file.</li>
+          <li><strong>Movement</strong> Records where a Leanbot went. Fill the form, or use the Excel template the same way. Type the date as yyyy-mm-dd.</li>
+          <li><strong>Inspection and repair</strong> These go together. Fill the check and the repair, then press submit once. For a whole batch, download the checking Excel file, fill one row per Leanbot, and upload it.</li>
+          <li><strong>Hover a name</strong> Rest the pointer on a name in the left menu, or on a heading, to read what that part is for.</li>
+        </ol>
+      </section>
+
+      <p class="foot">Overview, Inventory, Repairs, and Leanbot History read sample data from <code>js/data.js</code>. The monthly report CSV counts those sample figures and does not write the sheet. Register, Movement, and the checking form can download an Excel file with dropdowns. Uploading the checking file updates this page immediately. A file posts to the test web app when that URL is in the box. The box starts with the test link.</p>
     </main>
   </div>
   <noscript><p class="notice">Turn on JavaScript to calculate the sample figures.</p></noscript>
@@ -388,6 +428,7 @@
   <script src="js/data.js"></script>
   <script src="js/charts.js"></script>
   <script src="js/repair-bulk.js"></script>
+  <script src="js/sheet-template.js"></script>
   <script src="js/monthly-report.js"></script>
   <script src="js/app.js"></script>
   <script src="js/submit.js"></script>

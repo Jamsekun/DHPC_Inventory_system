@@ -394,6 +394,7 @@ function writeLeanbotBundle_(store, begun, request, plans, extraAudits) {
         'Previous Assigned Business Partner': plan.logPreviousPartner,
         'New Assigned Business Partner': plan.logNewPartner,
         'Reference Document': plan.referenceDocument || request.referenceDocument || '',
+        'Expected Return Date': plan.expectedReturnDate || '',
         'Processed By': begun.user.displayName,
         'Remarks': plan.remarks || '',
         'System Timestamp': begun.now

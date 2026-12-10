@@ -88,6 +88,63 @@ var DHPC_FIXED_VALUES = {
   uom: ['Boxes', 'pieces', 'sets', 'packs', 'rolls', 'meters', 'liters']
 };
 
+/**
+ * Locked component and office material seed lists (DEC-2026-12-10-001).
+ * Components are Leanbot parts in checking-column order with no UOM.
+ * Office materials are consumed items on MATERIALS_MASTER with one UOM each.
+ */
+var DHPC_SEED_COMPONENTS = [
+  'Arduino Nano',
+  'Left Servo',
+  'Right Servo',
+  'RGB LEDs',
+  'Ultrasonic Sensor HC-SR04',
+  'Stepper Motor Left',
+  'Stepper Motor Right',
+  'IR Sensors (8x) ITR20001/T',
+  'Bluetooth Module HC-05',
+  'Color & Gesture Sensor APDS-9960',
+  'Sound Sensor MAX4466',
+  'Gyro Sensor MPU6050',
+  'WiFi Module ESP-01S',
+  'Soil Moisture Sensor HW-390',
+  'Temperature & Humidity Sensor BME/BMP280 (0x76, A4/A5)',
+  'Pulse Oximeter MAX30102',
+  'OLED Display SSD1306 128×64 I2C',
+  'Motion Detector HC-SR501',
+  'IOT Extension',
+  'Type C Converter',
+  'Download Cable',
+  'Red Remover',
+  'Power Bank',
+  'Main Board',
+  'Power Meter',
+  'Lithium Battery 3.2V',
+  'Power Button'
+];
+
+var DHPC_SEED_OFFICE_MATERIALS = [
+  'Masking Tape',
+  'Packaging Tape',
+  'Double Sided Tape',
+  'Ballpen',
+  'AIROC 2025 Field Model Kits',
+  'AIROC 2026 Field Model Kits',
+  'Green Jenga Block',
+  'Blue Jenga Block',
+  'Dgital Nexus Tarp 4x4 (FT 2024)',
+  'Number Grid 2x4',
+  'Line Follower 2x4',
+  'Mars Line Follower 2x4',
+  'Terra Protocol Tarp 4x4 (FT 2025)',
+  'Smart AgricultureTarp 2x4',
+  'ACSI + DHPC Banner',
+  'Line follow AgricultureTarp 2x4',
+  'DHPC Banner',
+  'Smart Parking Tarp 2x4',
+  'Brochure DHPC 2025 version'
+];
+
 var DHPC_PROTECTION = {
   master: {
     intent: 'Registered users may edit. No permanent deletion (sections 10.2 and 10.3). The sheet is not locked, because registered edits are allowed. Deletion control is later application logic.',
@@ -390,6 +447,7 @@ var DHPC_SHEET_STRUCTURE = [
       column_('Previous Assigned Business Partner', '6.2', 'stored'),
       column_('New Assigned Business Partner', '6.2', 'stored'),
       column_('Reference Document', '6.2', 'stored', { optional: true }),
+      column_('Expected Return Date', '6.4', 'stored', { optional: true, note: 'Optional for Borrowing movements (DEC-2026-12-10-003). Blank for other movement types.' }),
       column_('Processed By', '6.2', 'stored'),
       column_('Remarks', '6.2', 'stored'),
       column_('System Timestamp', '6.2', 'stored')

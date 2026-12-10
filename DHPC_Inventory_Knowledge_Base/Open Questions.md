@@ -50,4 +50,8 @@ Section 6.4 says an expected return date is optional, and that a supplied date w
 - **plan section:** 9
 - **decision:** none yet
 
-[[Plan 02 Leanbot operations]] maps to section 9 on the Leanbot side. The posting source has no correction and no cancellation. Section 9 lets the same person correct or cancel within 24 hours of the system timestamp, and after that only an administrator. Section 8 still does not say how an administrator is proven. Do not post a correction or a cancellation until that is locked.
+Section 9 lets the same person correct or cancel within 24 hours of the system timestamp, and after that only an administrator. Section 8 still does not say how an administrator is proven.
+
+The 24-hour path is source in `apps-script/Hardening.gs`. The original log line stays. After 24 hours, and when a later transaction makes reversal unsafe, the source refuses and writes nothing. A selected name cannot change Access Level / Role.
+
+The administrator path stays open. Do not treat a USER_MASTER role as proof of an administrator.

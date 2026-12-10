@@ -24,7 +24,7 @@
 */
 window.DHPC_DATA = {
   sample: true,
-  notice: "Sample data. The spreadsheet is not connected. These figures are not the inventory record.",
+  notice: "Sample lists on this page. Posts use the test web app and the test copy. These figures are not the live inventory record.",
   inventory: [
     { id: "SAMPLE-CMP-01", name: "Arduino Nano", category: "Components", qty: 12, reorder: 4, priorQty: 10, uom: "" },
     { id: "SAMPLE-CMP-02", name: "Left Servo", category: "Components", qty: 8, reorder: 4, priorQty: 8, uom: "" },

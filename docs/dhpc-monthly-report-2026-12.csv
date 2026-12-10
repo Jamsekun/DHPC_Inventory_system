@@ -1,0 +1,18 @@
+Month,Report Kind,Generated At,Section,Label,Detail,Value,Unit
+2026-12,Sample,2026-12-07T16:00:00.000Z,Note,Source,Labeled sample on the page. This file does not write MONTHLY_REPORT.,,
+2026-12,Sample,2026-12-07T16:00:00.000Z,Leanbots,Total by kit type and version,Advanced kit V2,1,Leanbots
+2026-12,Sample,2026-12-07T16:00:00.000Z,Leanbots,Total by kit type and version,IoT kit V3,1,Leanbots
+2026-12,Sample,2026-12-07T16:00:00.000Z,Leanbots,Total by kit type and version,Standard Kit V1,1,Leanbots
+2026-12,Sample,2026-12-07T16:00:00.000Z,Leanbots,Total by kit type and version,Standard Kit V2,1,Leanbots
+2026-12,Sample,2026-12-07T16:00:00.000Z,Repairs,Still under maintenance,Pending or in progress,3,repairs
+2026-12,Sample,2026-12-07T16:00:00.000Z,Repairs,Repaired,Fixed in the sample,11,repairs
+2026-12,Sample,2026-12-07T16:00:00.000Z,Repairs,Unrepairable,Marked unrepairable in the sample,2,repairs
+2026-12,Sample,2026-12-07T16:00:00.000Z,Materials,Quantity on hand,Controllers,20,units
+2026-12,Sample,2026-12-07T16:00:00.000Z,Materials,Low stock,Controllers,1,items
+2026-12,Sample,2026-12-07T16:00:00.000Z,Materials,Out of stock,Controllers,1,items
+2026-12,Sample,2026-12-07T16:00:00.000Z,Materials,Quantity on hand,Motors,29,units
+2026-12,Sample,2026-12-07T16:00:00.000Z,Materials,Low stock,Motors,1,items
+2026-12,Sample,2026-12-07T16:00:00.000Z,Materials,Out of stock,Motors,1,items
+2026-12,Sample,2026-12-07T16:00:00.000Z,Materials,Quantity on hand,Sensors,58,units
+2026-12,Sample,2026-12-07T16:00:00.000Z,Materials,Low stock,Sensors,1,items
+2026-12,Sample,2026-12-07T16:00:00.000Z,Materials,Out of stock,Sensors,0,items

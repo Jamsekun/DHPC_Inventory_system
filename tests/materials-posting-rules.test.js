@@ -348,6 +348,13 @@ function post(store, lines, extra) {
   assert(viewIds(store, 'LOW_STOCK_VIEW').indexOf('MAT-1') === -1, 'zero usable is not also Low Stock');
 })();
 
+(function lockedSeedCatalogs() {
+  assert(Array.isArray(context.DHPC_SEED_COMPONENTS) && context.DHPC_SEED_COMPONENTS.length === 27, '27 locked components in DEC-2026-12-10-001');
+  assert(context.DHPC_SEED_COMPONENTS[0] === 'Arduino Nano' && context.DHPC_SEED_COMPONENTS[26] === 'Power Button', 'components preserve checking-column order');
+  assert(Array.isArray(context.DHPC_SEED_OFFICE_MATERIALS) && context.DHPC_SEED_OFFICE_MATERIALS.length === 19, '19 locked office materials in DEC-2026-12-10-001');
+  assert(context.DHPC_SEED_OFFICE_MATERIALS[0] === 'Masking Tape' && context.DHPC_SEED_OFFICE_MATERIALS[18] === 'Brochure DHPC 2025 version', 'office materials match DEC-2026-12-10-001');
+})();
+
 function freshRow(store, id) {
   return store.listRows('MATERIALS_MASTER').filter(function (row) {
     return row.values['Material ID'] === id;

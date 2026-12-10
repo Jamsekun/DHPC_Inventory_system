@@ -8,6 +8,7 @@ var path = require('path');
 var vm = require('vm');
 var bulk = require('../site/js/repair-bulk.js');
 var monthly = require('../site/js/monthly-report.js');
+var sheets = require('../site/js/sheet-template.js');
 
 var failed = 0;
 var passed = 0;
@@ -148,6 +149,34 @@ function assert(condition, message) {
 
 bulk.parseRepairCheckingFile(bulk.templateXlsx()).then(function (parsed) {
   assert(!parsed.ok && /no Leanbot rows/.test(parsed.errors[0]), 'an empty workbook has headers and no serials ' + JSON.stringify(parsed.errors || parsed));
+  var registerBytes = sheets.workbook({
+    sheetName: 'Register',
+    columns: [
+      { header: 'Serial Number' },
+      { header: 'Kit Type', list: ['Standard Kit', 'IoT kit'] },
+      { header: 'Version', list: ['V1', 'V2', 'V3'] }
+    ],
+    notes: ['One row is one new Leanbot.'],
+    rows: [['SAMPLE-NEW', 'IoT kit', 'V3']]
+  });
+  var xml = Buffer.from(registerBytes).toString('latin1');
+  assert(registerBytes[0] === 0x50 && registerBytes[1] === 0x4b, 'the register template is an xlsx zip');
+  assert(xml.indexOf('dataValidation') !== -1, 'the register template has dropdowns');
+  assert(xml.indexOf('Lists!$B$1:$B$3') !== -1, 'version dropdown points at the hidden list');
+  assert(xml.indexOf('state="hidden"') !== -1, 'the choice list sheet is hidden');
+  assert(xml.indexOf('SAMPLE-NEW') !== -1, 'a filled row is stored as text');
+  return sheets.parse(registerBytes);
+}).then(function (parsed) {
+  assert(parsed.ok && parsed.rows.length === 1, 'a filled template parses one row ' + JSON.stringify(parsed));
+  assert(parsed.rows[0]['Serial Number'] === 'SAMPLE-NEW', 'the serial round-trips');
+  assert(parsed.rows[0]['Kit Type'] === 'IoT kit' && parsed.rows[0]['Version'] === 'V3', 'dropdown values round-trip');
+  return sheets.parse(sheets.workbook({
+    sheetName: 'Movement',
+    columns: [{ header: 'Serial Number' }, { header: 'Movement Type', list: ['Pull-out'] }],
+    notes: ['One row is one Leanbot.']
+  }));
+}).then(function (parsed) {
+  assert(!parsed.ok && /no rows/.test(parsed.errors[0]), 'an empty movement template has no rows ' + JSON.stringify(parsed.errors || parsed));
   if (failed) {
     console.error(failed + ' failed, ' + passed + ' passed');
     process.exit(1);

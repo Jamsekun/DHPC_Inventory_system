@@ -3,10 +3,17 @@
   var charts = [];
   var FONT = "Inter, Segoe UI, sans-serif";
 
+  function deployabilityColor(label, theme) {
+    var dark = theme === "dark";
+    if (label === "Deployable") return dark ? "#4ade80" : "#16a34a";
+    if (label === "Already Deployed") return dark ? "#60a5fa" : "#2563eb";
+    if (label === "Not Deployable") return dark ? "#f87171" : "#dc2626";
+    return dark ? "#94a3b8" : "#64748b";
+  }
+
   function palette(theme) {
     var dark = theme === "dark";
     return {
-      slices: dark ? ["#93c5fd", "#60a5fa", "#3b82f6"] : ["#1d4ed8", "#3b82f6", "#93c5fd"],
       bar: dark ? "#60a5fa" : "#2563eb",
       ink: dark ? "#e2e8f0" : "#334155",
       muted: dark ? "#94a3b8" : "#64748b",
@@ -88,8 +95,8 @@
           datasets: [{
             label: "Leanbots",
             data: payload.categories.values,
-            backgroundColor: payload.categories.values.map(function (_, index) {
-              return colors.slices[index % colors.slices.length];
+            backgroundColor: payload.categories.labels.map(function (label) {
+              return deployabilityColor(label, theme);
             }),
             borderColor: colors.card,
             borderWidth: 2,

@@ -86,7 +86,8 @@
 
   if (!urlInput || !userInput || !resultBox) return;
 
-  urlInput.value = localStorage.getItem(URL_KEY) || '';
+  var TEST_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxboKbDq07NMvgMrvUbQ6DQGgA88X1PRIKVC5N1RDtRI8D1nyE7ua8Z9CVs_IILhb9o7w/exec';
+  urlInput.value = localStorage.getItem(URL_KEY) || TEST_WEB_APP_URL;
   userInput.value = localStorage.getItem(USER_KEY) || '';
 
   urlInput.addEventListener('change', function () {
@@ -118,24 +119,30 @@
     resultBox.textContent = title + (detail ? '\n' + detail : '');
   }
 
-  function postAction(action, data, submitBtn) {
+  function errorText(json) {
+    var errors = ((json && json.errors) || []).map(function (error) { return error.message || String(error); });
+    return errors.join('\n') || JSON.stringify(json, null, 2);
+  }
+
+  function postAction(action, data, submitBtn, options) {
+    options = options || {};
     var url = urlInput.value.trim();
     if (!url) {
-      showResult(false, 'Missing Apps Script Web App URL.', 'Paste your /exec URL above before submitting.');
-      return;
+      if (!options.silent) showResult(false, 'Missing Apps Script Web App URL.', 'Paste your /exec URL above before submitting.');
+      return Promise.resolve({ ok: false, json: { errors: [{ message: 'Missing Apps Script Web App URL.' }] } });
     }
     var processedBy = userInput.value.trim();
     if (action !== 'ping' && !processedBy) {
-      showResult(false, 'Missing Processed By.', 'Enter a USER_MASTER display name before submitting.');
-      return;
+      if (!options.silent) showResult(false, 'Missing Processed By.', 'Enter a USER_MASTER display name before submitting.');
+      return Promise.resolve({ ok: false, json: { errors: [{ message: 'Missing Processed By.' }] } });
     }
     localStorage.setItem(URL_KEY, url);
     if (processedBy) localStorage.setItem(USER_KEY, processedBy);
 
     if (submitBtn) submitBtn.disabled = true;
-    showResult(true, 'Sending ' + action + '...', '');
+    if (!options.silent) showResult(true, 'Sending ' + action + '...', '');
 
-    fetch(url, {
+    return fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: action, data: data })
@@ -150,18 +157,24 @@
         });
       })
       .then(function (json) {
-        if (json && json.ok) {
-          var ref = json.transactionReference || json.inspectionId || '';
-          showResult(true, 'Success' + (ref ? ' (' + ref + ')' : ''), JSON.stringify(json, null, 2));
-        } else {
-          showResult(false, 'Rejected by sheet validation', JSON.stringify(json, null, 2));
+        var ok = !!(json && json.ok);
+        if (!options.silent) {
+          if (ok) {
+            var ref = json.transactionReference || json.inspectionId || '';
+            showResult(true, 'Success' + (ref ? ' (' + ref + ')' : ''), JSON.stringify(json, null, 2));
+          } else {
+            showResult(false, 'Rejected by sheet validation', JSON.stringify(json, null, 2));
+          }
         }
+        return { ok: ok, json: json };
       })
       .catch(function (err) {
-        showResult(false, 'Request failed', String(err && err.message ? err.message : err));
+        var message = String(err && err.message ? err.message : err);
+        if (!options.silent) showResult(false, 'Request failed', message);
+        return { ok: false, json: { errors: [{ message: message }] } };
       })
       .finally(function () {
-        if (submitBtn) submitBtn.disabled = false;
+        if (submitBtn && !options.hold) submitBtn.disabled = false;
       });
   }
 
@@ -218,28 +231,20 @@
     });
   }
 
-  var inspectForm = document.getElementById('tx-form-inspect');
-  if (inspectForm) {
-    inspectForm.addEventListener('submit', function (e) {
-      e.preventDefault();
-      var v = formDataObj(inspectForm);
-      var payload = {
-        processedBy: userInput.value.trim(),
-        serialNumber: v.serialNumber,
-        inspectionDate: v.inspectionDate || '',
-        isDraft: !!inspectForm.querySelector('[name="isDraft"]').checked,
-        remarks: v.remarks || '',
-        components: []
-      };
-      postAction('inspect', payload, inspectForm.querySelector('button[type="submit"]'));
-    });
-  }
-
   if (repairForm) {
     repairForm.addEventListener('submit', function (e) {
       e.preventDefault();
       var v = formDataObj(repairForm);
-      var payload = {
+      var button = repairForm.querySelector('button[type="submit"]');
+      var inspectPayload = {
+        processedBy: userInput.value.trim(),
+        serialNumber: v.serialNumber,
+        inspectionDate: v.inspectionDate || '',
+        isDraft: !!repairForm.querySelector('[name="isDraft"]').checked,
+        remarks: v.inspectionRemarks || '',
+        components: []
+      };
+      var repairPayload = {
         processedBy: userInput.value.trim(),
         lines: [{
           serialNumber: v.serialNumber,
@@ -247,10 +252,299 @@
           visitLocation: v.visitLocation || '',
           storageLocation: v.storageLocation || '',
           referenceDocument: v.referenceDocument || '',
-          remarks: v.remarks || ''
+          remarks: v.repairRemarks || ''
         }]
       };
-      postAction('repair', payload, repairForm.querySelector('button[type="submit"]'));
+      if (button) button.disabled = true;
+      postAction('inspect', inspectPayload, null, { silent: true, hold: true }).then(function (inspected) {
+        if (!inspected.ok) {
+          if (button) button.disabled = false;
+          showResult(false, 'The inspection was not saved, so the repair was not sent.', errorText(inspected.json));
+          return;
+        }
+        var inspectionRef = (inspected.json && (inspected.json.transactionReference || inspected.json.inspectionId)) || '';
+        postAction('repair', repairPayload, null, { silent: true, hold: true }).then(function (repaired) {
+          if (button) button.disabled = false;
+          if (!repaired.ok) {
+            showResult(false, 'The inspection was saved' + (inspectionRef ? ' (' + inspectionRef + ')' : '') + '. The repair was not.', errorText(repaired.json));
+            return;
+          }
+          var repairRef = (repaired.json && repaired.json.transactionReference) || '';
+          showResult(true, 'Inspection and repair saved.', [inspectionRef, repairRef].filter(Boolean).join('\n'));
+        });
+      });
     });
   }
+
+  function selectValues(form, name) {
+    var select = form && form.querySelector('[name="' + name + '"]');
+    if (!select) return [];
+    var values = [];
+    var i;
+    for (i = 0; i < select.options.length; i++) {
+      if (select.options[i].value) values.push(select.options[i].value);
+    }
+    return values;
+  }
+
+  function showBulk(id, ok, message) {
+    var notice = document.getElementById(id);
+    if (!notice) return;
+    notice.hidden = false;
+    notice.className = 'notice' + (ok ? '' : ' tx-result-err');
+    notice.textContent = message;
+  }
+
+  function downloadBytes(bytes, filename) {
+    var blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function readFile(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(new Uint8Array(reader.result)); };
+      reader.onerror = function () { reject(reader.error || new Error('The file could not be read.')); };
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  function asDate(value) {
+    var text = String(value || '').trim();
+    if (!text) return '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+    var slash = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
+    if (slash) {
+      var day = ('0' + slash[1]).slice(-2);
+      var month = ('0' + slash[2]).slice(-2);
+      return slash[3] + '-' + month + '-' + day;
+    }
+    if (/^\d+(\.\d+)?$/.test(text)) {
+      var serial = Number(text);
+      if (serial > 20000 && serial < 80000) {
+        var utc = new Date(Date.UTC(1899, 11, 30) + Math.round(serial) * 86400000);
+        return utc.toISOString().slice(0, 10);
+      }
+    }
+    return text;
+  }
+
+  function inList(value, list) {
+    return !value || list.indexOf(value) !== -1;
+  }
+
+  function postQueue(items, button, label) {
+    var index = 0;
+    var saved = [];
+    if (button) button.disabled = true;
+    function next() {
+      if (index >= items.length) {
+        if (button) button.disabled = false;
+        showResult(true, 'Uploaded ' + items.length + ' ' + label + '.', saved.join('\n'));
+        return;
+      }
+      var current = index + 1;
+      showResult(true, 'Sending ' + label + ' ' + current + ' of ' + items.length + '...', '');
+      postAction(items[index].action, items[index].data, null, { silent: true, hold: true }).then(function (result) {
+        if (!result.ok) {
+          if (button) button.disabled = false;
+          showResult(false, 'Stopped at ' + label + ' ' + current + '. Earlier rows were already sent.', errorText(result.json));
+          return;
+        }
+        var ref = result.json && (result.json.transactionReference || result.json.inspectionId);
+        saved.push(label + ' ' + current + (ref ? ': ' + ref : ': saved'));
+        index += 1;
+        next();
+      });
+    }
+    next();
+  }
+
+  function bindUpload(buttonId, inputId, noticeId, filename, spec, toItems) {
+    var button = document.getElementById(buttonId);
+    var input = document.getElementById(inputId);
+    if (button) {
+      button.addEventListener('click', function () {
+        if (!window.DHPC_SHEETS) return;
+        downloadBytes(window.DHPC_SHEETS.workbook(spec()), filename);
+        showBulk(noticeId, true, 'Downloaded ' + filename + '. Fill one row per Leanbot. Use the dropdowns. Leave unused rows blank. Then upload the file.');
+      });
+    }
+    if (!input) return;
+    input.addEventListener('change', function (event) {
+      var file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file || !window.DHPC_SHEETS) return;
+      readFile(file).then(function (bytes) {
+        return window.DHPC_SHEETS.parse(bytes);
+      }).then(function (parsed) {
+        if (!parsed.ok) {
+          showBulk(noticeId, false, 'Nothing was sent.\n' + (parsed.errors || []).join('\n'));
+          return;
+        }
+        var built = toItems(parsed.rows);
+        if (!built.ok) {
+          showBulk(noticeId, false, 'Nothing was sent.\n' + built.errors.join('\n'));
+          return;
+        }
+        var count = built.count || built.items.length;
+        if (!urlInput.value.trim()) {
+          showBulk(noticeId, false, 'Read ' + count + ' ' + (count === 1 ? 'row' : 'rows') + '. The Google Sheet was not written. Paste the web app URL first.');
+          return;
+        }
+        if (!userInput.value.trim()) {
+          showBulk(noticeId, false, 'Read the file. Enter your name in Processed By before uploading.');
+          return;
+        }
+        showBulk(noticeId, true, 'Sending ' + count + ' ' + (count === 1 ? 'row' : 'rows') + '.');
+        postQueue(built.items, input, built.label);
+      }).catch(function (err) {
+        showBulk(noticeId, false, 'Nothing was sent.\n' + String(err && err.message ? err.message : err));
+      });
+    });
+  }
+
+  bindUpload('register-template-btn', 'register-upload', 'register-bulk-notice', 'leanbot-register-template.xlsx', function () {
+    return {
+      sheetName: 'Register',
+      columns: [
+        { header: 'Serial Number' },
+        { header: 'Kit Type', list: selectValues(regForm, 'kitType') },
+        { header: 'Version', list: selectValues(regForm, 'version') },
+        { header: 'Sold or Leased', list: selectValues(regForm, 'soldOrLeased') },
+        { header: 'Physical Location', list: selectValues(regForm, 'physicalLocation') },
+        { header: 'Assigned School', list: selectValues(regForm, 'assignedSchool') },
+        { header: 'Assigned Business Partner', list: selectValues(regForm, 'assignedBusinessPartner') },
+        { header: 'Remarks' }
+      ],
+      notes: [
+        'One row is one new Leanbot. Leave unused rows blank.',
+        'Kit Type, Version, Sold or Leased, location, school, and partner use the dropdowns.',
+        'Version must be V1, V2, or V3.',
+        'Sold or Leased must be Sold, Leased, or N/A.',
+        'Do not add a column.'
+      ]
+    };
+  }, function (rows) {
+    var kits = selectValues(regForm, 'kitType');
+    var versions = selectValues(regForm, 'version');
+    var sales = selectValues(regForm, 'soldOrLeased');
+    var places = selectValues(regForm, 'physicalLocation');
+    var schools = selectValues(regForm, 'assignedSchool');
+    var partners = selectValues(regForm, 'assignedBusinessPartner');
+    var errors = [];
+    var items = [];
+    rows.forEach(function (row, index) {
+      var line = index + 2;
+      var serial = row['Serial Number'] || '';
+      var kit = row['Kit Type'] || '';
+      var version = row['Version'] || '';
+      var sale = row['Sold or Leased'] || '';
+      if (!serial) errors.push('Row ' + line + ': Serial Number is required.');
+      if (!kit) errors.push('Row ' + line + ': Kit Type is required.');
+      else if (!inList(kit, kits)) errors.push('Row ' + line + ': Kit Type must be a dropdown value.');
+      if (!version) errors.push('Row ' + line + ': Version is required.');
+      else if (!inList(version, versions)) errors.push('Row ' + line + ': Version must be V1, V2, or V3.');
+      if (!sale) errors.push('Row ' + line + ': Sold or Leased is required.');
+      else if (!inList(sale, sales)) errors.push('Row ' + line + ': Sold or Leased must be Sold, Leased, or N/A.');
+      if (!inList(row['Physical Location'], places)) errors.push('Row ' + line + ': Physical Location must be a dropdown value.');
+      if (!inList(row['Assigned School'], schools)) errors.push('Row ' + line + ': Assigned School must be a dropdown value.');
+      if (!inList(row['Assigned Business Partner'], partners)) errors.push('Row ' + line + ': Assigned Business Partner must be a dropdown value.');
+      items.push({
+        action: 'register',
+        data: {
+          processedBy: userInput.value.trim(),
+          serialNumber: serial,
+          kitType: kit,
+          version: version,
+          soldOrLeased: sale,
+          physicalLocation: row['Physical Location'] || '',
+          assignedSchool: row['Assigned School'] || '',
+          assignedBusinessPartner: row['Assigned Business Partner'] || '',
+          remarks: row['Remarks'] || ''
+        }
+      });
+    });
+    if (errors.length) return { ok: false, errors: errors };
+    return { ok: true, items: items, label: 'registration', count: items.length };
+  });
+
+  bindUpload('move-template-btn', 'move-upload', 'move-bulk-notice', 'leanbot-movement-template.xlsx', function () {
+    return {
+      sheetName: 'Movement',
+      columns: [
+        { header: 'Movement Type', list: selectValues(moveForm, 'movementType') },
+        { header: 'Serial Number' },
+        { header: 'Transaction Date' },
+        { header: 'New Physical Location', list: selectValues(moveForm, 'newPhysicalLocation') },
+        { header: 'New Assigned School', list: selectValues(moveForm, 'newAssignedSchool') },
+        { header: 'New Assigned Business Partner', list: selectValues(moveForm, 'newAssignedBusinessPartner') },
+        { header: 'End business partner', list: ['Yes', 'No'] },
+        { header: 'Reference Document' },
+        { header: 'Remarks' }
+      ],
+      notes: [
+        'One row is one Leanbot. Leave unused rows blank.',
+        'Movement type, location, school, partner, and End business partner use the dropdowns.',
+        'Type the date as yyyy-mm-dd. A blank date is allowed.',
+        'End business partner Yes clears the school and the partner and moves the Leanbot to DHPC storage.',
+        'Rows with the same movement type and the same date are sent together.',
+        'Do not add a column.'
+      ]
+    };
+  }, function (rows) {
+    var types = selectValues(moveForm, 'movementType');
+    var places = selectValues(moveForm, 'newPhysicalLocation');
+    var schools = selectValues(moveForm, 'newAssignedSchool');
+    var partners = selectValues(moveForm, 'newAssignedBusinessPartner');
+    var errors = [];
+    var groups = [];
+    var indexOf = {};
+    rows.forEach(function (row, index) {
+      var line = index + 2;
+      var type = row['Movement Type'] || '';
+      var serial = row['Serial Number'] || '';
+      var date = asDate(row['Transaction Date'] || '');
+      var end = row['End business partner'] || '';
+      if (!type) errors.push('Row ' + line + ': Movement Type is required.');
+      else if (!inList(type, types)) errors.push('Row ' + line + ': Movement Type must be a dropdown value.');
+      if (!serial) errors.push('Row ' + line + ': Serial Number is required.');
+      if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) errors.push('Row ' + line + ': Transaction Date must be yyyy-mm-dd.');
+      if (end && end !== 'Yes' && end !== 'No') errors.push('Row ' + line + ': End business partner must be Yes or No.');
+      if (!inList(row['New Physical Location'], places)) errors.push('Row ' + line + ': New Physical Location must be a dropdown value.');
+      if (!inList(row['New Assigned School'], schools)) errors.push('Row ' + line + ': New Assigned School must be a dropdown value.');
+      if (!inList(row['New Assigned Business Partner'], partners)) errors.push('Row ' + line + ': New Assigned Business Partner must be a dropdown value.');
+      var key = type + '\n' + date;
+      if (indexOf[key] == null) {
+        indexOf[key] = groups.length;
+        groups.push({
+          action: 'move',
+          data: {
+            processedBy: userInput.value.trim(),
+            movementType: type,
+            transactionDate: date,
+            lines: []
+          }
+        });
+      }
+      groups[indexOf[key]].data.lines.push({
+        serialNumber: serial,
+        newPhysicalLocation: row['New Physical Location'] || '',
+        newAssignedSchool: row['New Assigned School'] || '',
+        newAssignedBusinessPartner: row['New Assigned Business Partner'] || '',
+        endBusinessPartner: end === 'Yes',
+        referenceDocument: row['Reference Document'] || '',
+        remarks: row['Remarks'] || ''
+      });
+    });
+    if (errors.length) return { ok: false, errors: errors };
+    return { ok: true, items: groups, label: 'movement', count: rows.length };
+  });
 })();

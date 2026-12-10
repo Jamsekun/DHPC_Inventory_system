@@ -6,8 +6,9 @@
  * Action is "Cancel transaction" and whose New Value is "Cancelled".
  * After 24 hours the same-user path stops. An administrator is not inferred
  * from USER_MASTER, because section 8 does not prove one.
- * mapHistoricalWords_ only classifies old words. It does not read a workbook
- * and it does not post stock.
+ * mapHistoricalWords_ and flagHistoricalConflicts_ only classify old words.
+ * They do not read a workbook and they do not post stock. STATUS Complete
+ * becomes Functional only when the condition is Functional.
  */
 
 var CORRECTION_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -55,7 +56,16 @@ function rowTimeMs_(value) {
   return isNaN(parsed.getTime()) ? NaN : parsed.getTime();
 }
 
-function correctionAccess_(lines, userName, now) {
+function isAuthenticatedAdmin_(callerEmail, adminEmails) {
+  var email = String(callerEmail || '').trim().toLowerCase();
+  if (!email) return false;
+  var list = Array.isArray(adminEmails) ? adminEmails : [];
+  return list.some(function (entry) {
+    return String(entry || '').trim().toLowerCase() === email;
+  });
+}
+
+function correctionAccess_(lines, userName, now, adminContext) {
   if (!lines.length) {
     return { ok: false, errors: [leanbotError_('', 'NOT_FOUND', 'That transaction reference is not on a movement, inspection, repair, or materials log.')] };
   }
@@ -71,20 +81,24 @@ function correctionAccess_(lines, userName, now) {
   if (names.length !== 1 || earliest === null) {
     return { ok: false, errors: [leanbotError_('', 'VALIDATION', 'The transaction needs one Processed By and one system timestamp before it can be corrected or cancelled.')] };
   }
+  var isAdmin = !!(adminContext && isAuthenticatedAdmin_(adminContext.callerEmail, adminContext.adminEmails));
   var elapsed = now.getTime() - earliest;
   if (elapsed > CORRECTION_WINDOW_MS) {
+    if (isAdmin) {
+      return { ok: true, submittedAt: earliest, actor: names[0], isAdmin: true };
+    }
     return {
       ok: false,
-      errors: [leanbotError_('', 'ADMIN_UNPROVEN', 'This transaction is older than 24 hours. Only an administrator may correct or cancel it, and section 8 does not prove an administrator. Nothing was posted.')]
+      errors: [leanbotError_('', 'ADMIN_UNPROVEN', 'This transaction is older than 24 hours. Only an authenticated administrator (Google account in SYSTEM_CONFIG ADMIN_EMAILS, DEC-2026-12-10-002) may correct or cancel it. Nothing was posted.')]
     };
   }
-  if (names[0] !== userName) {
+  if (names[0] !== userName && !isAdmin) {
     return {
       ok: false,
       errors: [leanbotError_('', 'NOT_ACTOR', 'Only the person who posted this transaction may correct or cancel it within 24 hours (section 9).')]
     };
   }
-  return { ok: true, submittedAt: earliest, actor: names[0] };
+  return { ok: true, submittedAt: earliest, actor: names[0], isAdmin: isAdmin };
 }
 
 function laterActivity_(rows, keyColumn, key, afterMs, reference, cancelled) {
@@ -152,7 +166,10 @@ function mapHistoricalWords_(source) {
     deployability = 'Already Deployed';
     currentStatus = 'Under Repair';
   }
-  if (status === 'Complete') overall = 'Functional';
+  if (status === 'Complete') {
+    if (/^functional$/i.test(condition)) overall = 'Functional';
+    else flags.push('STATUS Complete without a functional condition was not mapped to Functional.');
+  }
   if (status === 'Incomplete') {
     overall = 'Defective';
     flags.push('Incomplete means missing parts and lands as Defective.');
@@ -160,6 +177,8 @@ function mapHistoricalWords_(source) {
   if (!overall && (/unrecorded|not tested/i.test(status) || /unrecorded|not tested/i.test(condition) || !status)) {
     overall = 'Incomplete';
   }
+  var knownStatus = !status || status === 'Complete' || status === 'Incomplete' || /unrecorded|not tested/i.test(status);
+  if (status && !knownStatus) flags.push('Status "' + status + '" is unmappable.');
   if (note && !/for demo/i.test(note)) remarks.push(note);
   var sold = String(input.soldOrLeased || '').trim();
   var knownSold = sold === 'Sold' || sold === 'Leased' || sold === 'N/A';
@@ -177,4 +196,27 @@ function mapHistoricalWords_(source) {
     soldOrLeased: knownSold ? sold : '',
     flags: flags
   };
+}
+
+function flagHistoricalConflicts_(rows) {
+  var list = Array.isArray(rows) ? rows : [];
+  var seen = {};
+  var flags = [];
+  list.forEach(function (row, index) {
+    var source = row || {};
+    var serial = String(source.serial || source.serialNumber || '').trim();
+    var label = serial || ('row ' + (index + 1));
+    if (!serial) flags.push(label + ': missing serial number.');
+    else if (seen[serial]) flags.push(serial + ': duplicate serial. Rows were not merged.');
+    else seen[serial] = true;
+    if (Object.prototype.hasOwnProperty.call(source, 'date') || Object.prototype.hasOwnProperty.call(source, 'inspectionDate')) {
+      var rawDate = source.date || source.inspectionDate;
+      var parsed = rawDate instanceof Date ? rawDate : new Date(rawDate);
+      if (!rawDate || isNaN(parsed.getTime())) flags.push(label + ': unclear date.');
+    }
+    mapHistoricalWords_(source).flags.forEach(function (flag) {
+      flags.push(label + ': ' + flag);
+    });
+  });
+  return { ok: true, writesStock: false, merged: false, flags: flags };
 }
