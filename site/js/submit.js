@@ -1,5 +1,6 @@
 (function () {
-  var URL_KEY = 'dhpc-webapp-url';
+  var cfg = window.DHPC_CONFIG || {};
+  var URL_KEY = 'dhpc-webapp-url-' + (cfg.env || 'live');
   var USER_KEY = 'dhpc-processed-by';
 
   // Seeded masters from Plan 01 Phase C. These are the dropdown choices.
@@ -87,8 +88,8 @@
 
   if (!urlInput || !userInput || !resultBox) return;
 
-  var TEST_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxboKbDq07NMvgMrvUbQ6DQGgA88X1PRIKVC5N1RDtRI8D1nyE7ua8Z9CVs_IILhb9o7w/exec';
-  urlInput.value = localStorage.getItem(URL_KEY) || TEST_WEB_APP_URL;
+  var DEFAULT_WEB_APP_URL = cfg.webAppUrl || 'https://script.google.com/macros/s/AKfycbx-bYbLaUXbrlsI8MSbRfnMh1T1hq711BnJIZKm6lwA4UFxiWLWzZs2fvZe8uEPyGDPVQ/exec';
+  urlInput.value = localStorage.getItem(URL_KEY) || DEFAULT_WEB_APP_URL;
   fillSelect(userInput, USERS);
   var savedUser = localStorage.getItem(USER_KEY) || '';
   if (USERS.indexOf(savedUser) !== -1) userInput.value = savedUser;

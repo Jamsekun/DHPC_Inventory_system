@@ -2,13 +2,15 @@
    Serial Number there is text, so 000000 stays 000000. The inventory
    view on that copy still shows 0 and 1 and omits those serials. */
 (function () {
-  var SHEET_ID = "1_WitmGJesheXZXfiRg-BCgirHBBoi-n6B0FJ-j-mxHU";
+  var cfg = window.DHPC_CONFIG || {};
+  var SHEET_ID = cfg.spreadsheetId || "1mebwpx8IJ7H_Fmd746NmN_waftwQDGIlMp4DvNzO6Ro";
+  var ENV_LABEL = cfg.envLabel || "connected spreadsheet";
   var TABS = [
     { sheet: "LEANBOT_MASTER", name: "view" },
-    { gid: 1002, name: "materials" },
-    { gid: 1003, name: "components" },
-    { gid: 1012, name: "movements" },
-    { gid: 1015, name: "repairs" }
+    { sheet: "MATERIALS_MASTER", name: "materials" },
+    { sheet: "COMPONENT_MASTER", name: "components" },
+    { sheet: "LEANBOT_MOVEMENT_LOG", name: "movements" },
+    { sheet: "LEANBOT_REPAIR_LOG", name: "repairs" }
   ];
 
   function cellText(value) {
@@ -114,7 +116,7 @@
     }).filter(function (row) { return row.unitId; });
     return {
       sample: false,
-      notice: "Read from LEANBOT_MASTER on the test copy. Serial numbers stay text.",
+      notice: "Read from LEANBOT_MASTER on the " + ENV_LABEL + ". Serial numbers stay text.",
       leanbots: leanbots,
       inventory: inventory,
       repairs: repairs
@@ -164,10 +166,10 @@
 
   window.DHPC_LOAD_SHEET = function () {
     var notice = document.getElementById("notice");
-    if (notice) notice.textContent = "Reading LEANBOT_MASTER on the test copy.";
+    if (notice) notice.textContent = "Reading LEANBOT_MASTER on the " + ENV_LABEL + ".";
     return loadFromSheet().then(apply).catch(function (error) {
       if (notice) {
-        notice.textContent = "The page could not read the test copy. " + (error && error.message ? error.message : "");
+        notice.textContent = "The page could not read the " + ENV_LABEL + ". " + (error && error.message ? error.message : "");
       }
     });
   };
