@@ -121,15 +121,20 @@
     header += "</row>";
     var body = "";
     var line;
-    for (line = 0; line < rows.length; line++) {
+    for (line = 0; line < entryRows; line++) {
       var rowNumber = line + 2;
       var cells = '<row r="' + rowNumber + '">';
+      var any = false;
       for (c = 0; c < columns.length; c++) {
-        var value = rows[line][c] == null ? "" : String(rows[line][c]);
-        if (value) cells += inlineCell(columnLetter(c + 1) + rowNumber, value, "2");
+        var value = rows[line] && rows[line][c] != null ? String(rows[line][c]) : "";
+        var textSerial = columns[c].header === "Serial Number";
+        if (value || textSerial) {
+          cells += inlineCell(columnLetter(c + 1) + rowNumber, value, "2");
+          any = true;
+        }
       }
       cells += "</row>";
-      body += cells;
+      if (any) body += cells;
     }
     var validations = "";
     var count = 0;
@@ -214,27 +219,68 @@
     try { return decodeURIComponent(escape(binary)); } catch (err) { return binary; }
   }
 
+  function u16(bytes, offset) {
+    return bytes[offset] | (bytes[offset + 1] << 8);
+  }
+
+  function u32(bytes, offset) {
+    return (bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16) | (bytes[offset + 3] << 24)) >>> 0;
+  }
+
+  function zipName(bytes, start, length) {
+    var name = "";
+    var n;
+    for (n = 0; n < length; n++) name += String.fromCharCode(bytes[start + n]);
+    return name;
+  }
+
   function findZipEntries(bytes) {
-    var entries = [];
-    var i = 0;
-    while (i + 30 < bytes.length) {
-      if (bytes[i] !== 0x50 || bytes[i + 1] !== 0x4b || bytes[i + 2] !== 0x03 || bytes[i + 3] !== 0x04) {
-        i += 1;
-        continue;
+    var eocd = -1;
+    var i;
+    for (i = bytes.length - 22; i >= 0 && bytes.length - i < 65557; i--) {
+      if (bytes[i] === 0x50 && bytes[i + 1] === 0x4b && bytes[i + 2] === 0x05 && bytes[i + 3] === 0x06) {
+        eocd = i;
+        break;
       }
-      var method = bytes[i + 8] | (bytes[i + 9] << 8);
-      var compSize = bytes[i + 18] | (bytes[i + 19] << 8) | (bytes[i + 20] << 16) | (bytes[i + 21] << 24);
-      var nameLen = bytes[i + 26] | (bytes[i + 27] << 8);
-      var extraLen = bytes[i + 28] | (bytes[i + 29] << 8);
-      var nameStart = i + 30;
-      var name = "";
-      var n;
-      for (n = 0; n < nameLen; n++) name += String.fromCharCode(bytes[nameStart + n]);
-      var dataStart = nameStart + nameLen + extraLen;
-      entries.push({ name: name, method: method, start: dataStart, length: compSize });
-      i = dataStart + compSize;
+    }
+    if (eocd < 0) return [];
+    var count = u16(bytes, eocd + 10);
+    var pos = u32(bytes, eocd + 16);
+    var entries = [];
+    var n;
+    for (n = 0; n < count && pos + 46 <= bytes.length; n++) {
+      if (u32(bytes, pos) !== 0x02014b50) break;
+      var method = u16(bytes, pos + 10);
+      var compSize = u32(bytes, pos + 20);
+      var nameLen = u16(bytes, pos + 28);
+      var extraLen = u16(bytes, pos + 30);
+      var commentLen = u16(bytes, pos + 32);
+      var localOffset = u32(bytes, pos + 42);
+      var name = zipName(bytes, pos + 46, nameLen);
+      var localNameLen = u16(bytes, localOffset + 26);
+      var localExtraLen = u16(bytes, localOffset + 28);
+      entries.push({
+        name: name,
+        method: method,
+        start: localOffset + 30 + localNameLen + localExtraLen,
+        length: compSize
+      });
+      pos += 46 + nameLen + extraLen + commentLen;
     }
     return entries;
+  }
+
+  function concatChunks(chunks) {
+    var total = 0;
+    var i;
+    for (i = 0; i < chunks.length; i++) total += chunks[i].length;
+    var out = new Uint8Array(total);
+    var pos = 0;
+    for (i = 0; i < chunks.length; i++) {
+      out.set(chunks[i], pos);
+      pos += chunks[i].length;
+    }
+    return out;
   }
 
   function inflateRaw(bytes) {
@@ -245,7 +291,16 @@
     }
     if (typeof DecompressionStream === "function") {
       var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
-      return new Response(stream).arrayBuffer().then(function (buffer) { return new Uint8Array(buffer); });
+      var reader = stream.getReader();
+      var chunks = [];
+      function readAll() {
+        return reader.read().then(function (step) {
+          if (step.done) return concatChunks(chunks);
+          chunks.push(step.value);
+          return readAll();
+        });
+      }
+      return readAll();
     }
     return Promise.reject(new Error("This Excel file is compressed and this browser cannot open it."));
   }

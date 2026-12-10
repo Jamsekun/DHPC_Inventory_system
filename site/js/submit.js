@@ -438,6 +438,7 @@
       ],
       notes: [
         'One row is one new Leanbot. Leave unused rows blank.',
+        'Serial Number cells are text. Type 000000 with the zeros. Do not let Excel turn it into 0.',
         'Kit Type, Version, Sold or Leased, location, school, and partner use the dropdowns.',
         'Version must be V1, V2, or V3.',
         'Sold or Leased must be Sold, Leased, or N/A.',

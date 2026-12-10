@@ -1,10 +1,10 @@
-/* Reads LEANBOT_INVENTORY_VIEW (gid 1023) on the test copy.
-   Tries the web app action "sheet" first. If that deployment does not
-   have the action yet, reads the same spreadsheet with a script tag. */
+/* Reads LEANBOT_MASTER on the test copy for the Leanbot list.
+   Serial Number there is text, so 000000 stays 000000. The inventory
+   view on that copy still shows 0 and 1 and omits those serials. */
 (function () {
   var SHEET_ID = "1_WitmGJesheXZXfiRg-BCgirHBBoi-n6B0FJ-j-mxHU";
   var TABS = [
-    { gid: 1023, name: "view" },
+    { sheet: "LEANBOT_MASTER", name: "view" },
     { gid: 1002, name: "materials" },
     { gid: 1003, name: "components" },
     { gid: 1012, name: "movements" },
@@ -52,7 +52,8 @@
       });
     });
     var leanbots = view.map(function (row) {
-      var serial = String(row["Serial Number"] || "").trim();
+      var serialValue = row["Serial Number"];
+      var serial = serialValue === null || serialValue === undefined ? "" : String(serialValue).trim();
       var remarks = String(row.Remarks || "").trim();
       var events = (eventsBySerial[serial] || []).slice();
       if (remarks && !events.some(function (event) { return event.note === remarks; })) {
@@ -113,14 +114,14 @@
     }).filter(function (row) { return row.unitId; });
     return {
       sample: false,
-      notice: "Read from LEANBOT_INVENTORY_VIEW on the test copy.",
+      notice: "Read from LEANBOT_MASTER on the test copy. Serial numbers stay text.",
       leanbots: leanbots,
       inventory: inventory,
       repairs: repairs
     };
   }
 
-  function loadGviz(gid) {
+  function loadGviz(tab) {
     return new Promise(function (resolve, reject) {
       window.google = window.google || {};
       window.google.visualization = window.google.visualization || {};
@@ -129,15 +130,16 @@
           if (!response || response.status !== "ok" || !response.table) {
             var message = response && response.errors && response.errors[0]
               ? response.errors[0].detailed_message || response.errors[0].message
-              : "The spreadsheet did not return LEANBOT_INVENTORY_VIEW.";
+              : "The spreadsheet did not return LEANBOT_MASTER.";
             reject(new Error(message));
             return;
           }
           resolve(objectsFromTable(response.table));
         }
       };
+      var query = tab.sheet ? "sheet=" + encodeURIComponent(tab.sheet) : "gid=" + tab.gid;
       var script = document.createElement("script");
-      script.src = "https://docs.google.com/spreadsheets/d/" + SHEET_ID + "/gviz/tq?tqx=out:json&gid=" + gid + "&headers=1";
+      script.src = "https://docs.google.com/spreadsheets/d/" + SHEET_ID + "/gviz/tq?tqx=out:json&" + query + "&headers=1";
       script.onerror = function () {
         reject(new Error("The browser could not load the test copy."));
       };
@@ -150,7 +152,7 @@
     var chain = Promise.resolve();
     TABS.forEach(function (tab) {
       chain = chain.then(function () {
-        return loadGviz(tab.gid).then(function (rows) { tables[tab.name] = rows; });
+        return loadGviz(tab).then(function (rows) { tables[tab.name] = rows; });
       });
     });
     return chain.then(function () { return pageShape(tables); });
@@ -160,27 +162,13 @@
     if (window.DHPC_APPLY_SHEET) window.DHPC_APPLY_SHEET(payload);
   }
 
-  window.DHPC_LOAD_SHEET = function (webAppUrl) {
+  window.DHPC_LOAD_SHEET = function () {
     var notice = document.getElementById("notice");
-    if (notice) notice.textContent = "Reading LEANBOT_INVENTORY_VIEW on the test copy.";
-    function fromSheet() {
-      return loadFromSheet().then(apply).catch(function (error) {
-        if (notice) {
-          notice.textContent = "The page could not read the test copy. " + (error && error.message ? error.message : "");
-        }
-      });
-    }
-    if (!webAppUrl) return fromSheet();
-    return fetch(webAppUrl, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action: "sheet", data: {} })
-    }).then(function (res) { return res.json(); }).then(function (json) {
-      if (json && json.ok && Array.isArray(json.leanbots)) {
-        apply(json);
-        return;
+    if (notice) notice.textContent = "Reading LEANBOT_MASTER on the test copy.";
+    return loadFromSheet().then(apply).catch(function (error) {
+      if (notice) {
+        notice.textContent = "The page could not read the test copy. " + (error && error.message ? error.message : "");
       }
-      return fromSheet();
-    }).catch(fromSheet);
+    });
   };
 })();

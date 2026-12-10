@@ -6,6 +6,7 @@
 var fs = require('fs');
 var path = require('path');
 var vm = require('vm');
+var zlib = require('zlib');
 var bulk = require('../site/js/repair-bulk.js');
 var monthly = require('../site/js/monthly-report.js');
 var sheets = require('../site/js/sheet-template.js');
@@ -147,6 +148,58 @@ function assert(condition, message) {
   assert(context.WEB_APP_ACTIONS_.repairBulk === 'postLeanbotRepairBulk', 'the action name is postLeanbotRepairBulk');
 })();
 
+function deflatedSheet(rows) {
+  function utf8(text) { return Buffer.from(text, 'utf8'); }
+  function xmlEscape(value) {
+    return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  var body = rows.map(function (row, index) {
+    var line = index + 2;
+    return '<row r="' + line + '"><c r="A' + line + '" t="inlineStr"><is><t>' + xmlEscape(row[0]) + '</t></is></c><c r="B' + line + '" t="inlineStr"><is><t>' + xmlEscape(row[1]) + '</t></is></c></row>';
+  }).join('');
+  var sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Serial Number</t></is></c><c r="B1" t="inlineStr"><is><t>Kit Type</t></is></c></row>' + body + '</sheetData></worksheet>';
+  var files = [
+    { name: 'xl/worksheets/sheet1.xml', data: zlib.deflateRawSync(utf8(sheet)) }
+  ];
+  var locals = [];
+  var central = [];
+  var offset = 0;
+  files.forEach(function (file) {
+    var name = utf8(file.name);
+    var data = file.data;
+    var local = Buffer.concat([
+      Buffer.from([0x50, 0x4b, 0x03, 0x04, 20, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+      Buffer.alloc(8),
+      Buffer.from([name.length, 0, 0, 0]),
+      name,
+      data
+    ]);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    locals.push(local);
+    var centralRow = Buffer.concat([
+      Buffer.from([0x50, 0x4b, 0x01, 0x02, 20, 0, 20, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+      Buffer.alloc(8),
+      Buffer.from([name.length, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+      Buffer.alloc(4),
+      name
+    ]);
+    centralRow.writeUInt32LE(data.length, 20);
+    centralRow.writeUInt32LE(data.length, 24);
+    centralRow.writeUInt32LE(offset, 42);
+    central.push(centralRow);
+    offset += local.length;
+  });
+  var centralBytes = Buffer.concat(central);
+  var end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(files.length, 8);
+  end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(centralBytes.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat(locals.concat([centralBytes, end]));
+}
+
 bulk.parseRepairCheckingFile(bulk.templateXlsx()).then(function (parsed) {
   assert(!parsed.ok && /no Leanbot rows/.test(parsed.errors[0]), 'an empty workbook has headers and no serials ' + JSON.stringify(parsed.errors || parsed));
   var registerBytes = sheets.workbook({
@@ -170,6 +223,17 @@ bulk.parseRepairCheckingFile(bulk.templateXlsx()).then(function (parsed) {
   assert(parsed.ok && parsed.rows.length === 1, 'a filled template parses one row ' + JSON.stringify(parsed));
   assert(parsed.rows[0]['Serial Number'] === 'SAMPLE-NEW', 'the serial round-trips');
   assert(parsed.rows[0]['Kit Type'] === 'IoT kit' && parsed.rows[0]['Version'] === 'V3', 'dropdown values round-trip');
+  return sheets.parse(sheets.workbook({
+    sheetName: 'Register',
+    columns: [{ header: 'Serial Number' }, { header: 'Kit Type', list: ['IoT kit'] }],
+    rows: [['000000', 'IoT kit'], ['000001', 'IoT kit']]
+  }));
+}).then(function (parsed) {
+  assert(parsed.ok && parsed.rows.length === 2, 'leading-zero serials parse ' + JSON.stringify(parsed));
+  assert(parsed.rows[0]['Serial Number'] === '000000' && parsed.rows[1]['Serial Number'] === '000001', 'zeros stay on the serial');
+  return sheets.parse(deflatedSheet([['000000', 'IoT kit']]));
+}).then(function (parsed) {
+  assert(parsed.ok && parsed.rows[0]['Serial Number'] === '000000', 'a compressed Excel file still returns the text serial ' + JSON.stringify(parsed));
   return sheets.parse(sheets.workbook({
     sheetName: 'Movement',
     columns: [{ header: 'Serial Number' }, { header: 'Movement Type', list: ['Pull-out'] }],
