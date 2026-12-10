@@ -153,6 +153,7 @@
 
     return fetch(url, {
       method: 'POST',
+      redirect: 'follow',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: action, data: data })
     })
@@ -352,6 +353,70 @@
     return !value || list.indexOf(value) !== -1;
   }
 
+  function formatDuration(ms) {
+    var seconds = Math.max(0, Math.round(ms / 1000));
+    var minutes = Math.floor(seconds / 60);
+    seconds = seconds % 60;
+    if (minutes) return minutes + 'm ' + seconds + 's';
+    return seconds + 's';
+  }
+
+  function batchSummary(json) {
+    var added = (json && json.added) || [];
+    var skipped = (json && json.skipped) || [];
+    var lines = ['Added ' + added.length + (added.length ? ': ' + added.join(', ') : '.')];
+    skipped.forEach(function (row) {
+      lines.push('Skipped ' + (row.serial || '(blank)') + ': ' + (row.reason || 'Rejected.'));
+    });
+    return lines.join('\n');
+  }
+
+  function postRegisterBatch(rows, button, noticeId) {
+    var size = 200;
+    var chunks = [];
+    var index;
+    for (index = 0; index < rows.length; index += size) chunks.push(rows.slice(index, index + size));
+    var added = [];
+    var skipped = [];
+    var chunkIndex = 0;
+    var started = Date.now();
+    var timer = setInterval(function () {
+      var sent = Math.min(rows.length, chunkIndex * size);
+      showBulk(noticeId, true, 'Sending ' + rows.length + ' rows' + (chunks.length > 1 ? ' (' + sent + ' sent)' : '') + '. ' + formatDuration(Date.now() - started));
+      showResult(true, 'Sending registration batch', formatDuration(Date.now() - started));
+    }, 1000);
+    if (button) button.disabled = true;
+    function finish(ok, title, detail) {
+      clearInterval(timer);
+      if (button) button.disabled = false;
+      showBulk(noticeId, ok, title + '\n' + detail);
+      showResult(ok, title, detail);
+    }
+    function next() {
+      if (chunkIndex >= chunks.length) {
+        finish(true, 'Registration batch finished in ' + formatDuration(Date.now() - started), batchSummary({ added: added, skipped: skipped }));
+        return;
+      }
+      var startRow = chunkIndex * size + 1;
+      var endRow = startRow + chunks[chunkIndex].length - 1;
+      showResult(true, 'Sending rows ' + startRow + '–' + endRow + ' of ' + rows.length, formatDuration(Date.now() - started));
+      postAction('registerBatch', {
+        processedBy: userInput.value.trim(),
+        rows: chunks[chunkIndex]
+      }, null, { silent: true, hold: true }).then(function (result) {
+        if (!result.ok) {
+          finish(false, 'Stopped after ' + formatDuration(Date.now() - started) + '. Earlier batches were already sent.', errorText(result.json));
+          return;
+        }
+        added = added.concat((result.json && result.json.added) || []);
+        skipped = skipped.concat((result.json && result.json.skipped) || []);
+        chunkIndex += 1;
+        next();
+      });
+    }
+    next();
+  }
+
   function postQueue(items, button, label) {
     var index = 0;
     var saved = [];
@@ -415,8 +480,9 @@
           showBulk(noticeId, false, 'Read the file. Select a USER_MASTER display name before uploading.');
           return;
         }
-        showBulk(noticeId, true, 'Sending ' + count + ' ' + (count === 1 ? 'row' : 'rows') + '.');
-        postQueue(built.items, input, built.label);
+        showBulk(noticeId, true, 'Sending ' + count + ' ' + (count === 1 ? 'row' : 'rows') + '. 0s');
+        if (built.batch) postRegisterBatch(built.rows, input, noticeId);
+        else postQueue(built.items, input, built.label);
       }).catch(function (err) {
         showBulk(noticeId, false, 'Nothing was sent.\n' + String(err && err.message ? err.message : err));
       });
@@ -471,22 +537,18 @@
       if (!inList(row['Assigned School'], schools)) errors.push('Row ' + line + ': Assigned School must be a dropdown value.');
       if (!inList(row['Assigned Business Partner'], partners)) errors.push('Row ' + line + ': Assigned Business Partner must be a dropdown value.');
       items.push({
-        action: 'register',
-        data: {
-          processedBy: userInput.value.trim(),
-          serialNumber: serial,
-          kitType: kit,
-          version: version,
-          soldOrLeased: sale,
-          physicalLocation: row['Physical Location'] || '',
-          assignedSchool: row['Assigned School'] || '',
-          assignedBusinessPartner: row['Assigned Business Partner'] || '',
-          remarks: row['Remarks'] || ''
-        }
+        serialNumber: serial,
+        kitType: kit,
+        version: version,
+        soldOrLeased: sale,
+        physicalLocation: row['Physical Location'] || '',
+        assignedSchool: row['Assigned School'] || '',
+        assignedBusinessPartner: row['Assigned Business Partner'] || '',
+        remarks: row['Remarks'] || ''
       });
     });
     if (errors.length) return { ok: false, errors: errors };
-    return { ok: true, items: items, label: 'registration', count: items.length };
+    return { ok: true, batch: true, rows: items, label: 'registration', count: items.length };
   });
 
   bindUpload('move-template-btn', 'move-upload', 'move-bulk-notice', 'leanbot-movement-template.xlsx', function () {

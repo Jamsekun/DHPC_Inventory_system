@@ -39,3 +39,4 @@ Sessions are history. They stay out of the graph on purpose.
 - [[Session 2026-12-10 test copy seed]] — Sample Leanbots were registered on the test copy through the test web app. The page post box starts with that URL. The live spreadsheet was not opened.
 - [[Session 2026-12-10 sheet read]] — The page reads LEANBOT_INVENTORY_VIEW on the test copy. The sheet action is in the repo and is not on the deployed web app yet.
 - [[Session 2026-12-10 serial text and register upload]] — Inventory reads LEANBOT_MASTER so 000000 and 000001 stay visible. A compressed register workbook no longer fails with Failed to fetch. Not a new lock.
+- [[Session 2026-12-10 register batch]] — A filled register file posts as one batch instead of one request per row. Not deployed. Not a new lock.

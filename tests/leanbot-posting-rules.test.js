@@ -691,6 +691,40 @@ assert(
   assert(logRow && logRow['Expected Return Date'] === '2026-12-20', 'Expected Return Date is stored on LEANBOT_MOVEMENT_LOG');
 })();
 
+(function registrationBatchWritesOnce() {
+  var store = fixture();
+  var masterReads = 0;
+  var masterWrites = 0;
+  var originalList = store.listRows;
+  var originalAppend = store.appendObjects;
+  store.listRows = function (name) {
+    if (name === 'LEANBOT_MASTER') masterReads += 1;
+    return originalList(name);
+  };
+  store.appendObjects = function (name, objects) {
+    if (name === 'LEANBOT_MASTER') masterWrites += 1;
+    return originalAppend(name, objects);
+  };
+  var result = context.commitLeanbotRegistrationBatch_(store, {
+    processedBy: 'James Balolong',
+    rows: [
+      { serialNumber: '000010', kitType: 'Standard Kit', version: 'V1', soldOrLeased: 'Sold', physicalLocation: 'Black Box A' },
+      { serialNumber: '000011', kitType: 'Standard Kit', version: 'V1', soldOrLeased: 'Leased', physicalLocation: 'Black Box A' },
+      { serialNumber: '000012', kitType: 'Standard Kit', version: 'V1', soldOrLeased: 'N/A', physicalLocation: 'Black Box A' },
+      { serialNumber: '000010', kitType: 'Standard Kit', version: 'V1', soldOrLeased: 'Sold', physicalLocation: 'Black Box A' },
+      { serialNumber: '000013', kitType: 'Missing Kit', version: 'V1', soldOrLeased: 'Sold', physicalLocation: 'Black Box A' }
+    ]
+  });
+  assert(result.ok, 'five-row batch returns ' + JSON.stringify(result.errors || result));
+  assert(result.added.join(',') === '000010,000011,000012', 'three new serials are added ' + JSON.stringify(result.added));
+  assert(result.skipped.length === 2, 'duplicate and unknown kit are skipped ' + JSON.stringify(result.skipped));
+  assert(masterReads === 1, 'the serial list is read once, not once per row (' + masterReads + ')');
+  assert(masterWrites === 1, 'new rows are written in one append (' + masterWrites + ')');
+  var saved = master(store, '000010');
+  assert(saved && saved['Serial Number'] === '000010', 'leading zeros stay on the master row');
+  assert(rows(store, 'AUDIT_LOG').length > 0, 'the batch still writes the audit log');
+})();
+
 if (failed) {
   console.error(failed + ' failed, ' + passed + ' passed');
   process.exit(1);

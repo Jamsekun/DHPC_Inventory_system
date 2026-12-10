@@ -32,6 +32,12 @@ function postLeanbotRegistration(request) {
   });
 }
 
+function postLeanbotRegistrationBatch(request) {
+  return runUnderLeanbotLock_(function (store) {
+    return commitLeanbotRegistrationBatch_(store, request || {});
+  });
+}
+
 function postLeanbotMovements(request) {
   return runUnderLeanbotLock_(function (store) {
     return commitLeanbotMovements_(store, request || {});
@@ -106,6 +112,82 @@ function commitLeanbotRegistration_(store, request) {
   wrote = store.appendObjects('AUDIT_LOG', audits);
   if (!wrote.ok) return missingColumnResult_(wrote.missing);
   return finishLeanbotCommit_(store, begun, request, txn, [planned.serial]);
+}
+
+function commitLeanbotRegistrationBatch_(store, request) {
+  var rows = request.rows || request.lines || [];
+  if (!rows.length) {
+    return {
+      ok: false,
+      added: [],
+      skipped: [],
+      errors: [leanbotError_('', 'VALIDATION', 'A registration batch needs at least one row.')]
+    };
+  }
+  var begun = beginLeanbotCommit_(store, request);
+  if (begun.replay) return begun.replay;
+  if (begun.ok === false) return begun;
+  var known = existingSerialSet_(store);
+  var seen = {};
+  var accepted = [];
+  var skipped = [];
+  rows.forEach(function (row) {
+    var planned = planRegistration_(row, begun.context);
+    if (!planned.ok) {
+      var error = planned.errors && planned.errors[0];
+      skipped.push({
+        serial: (error && error.serialNumber) || String(row.serialNumber || ''),
+        reason: (error && error.message) || 'Rejected.'
+      });
+      return;
+    }
+    if (seen[planned.serial] || known[planned.serial]) {
+      skipped.push({
+        serial: planned.serial,
+        reason: 'That serial number is already on LEANBOT_MASTER (section 3.1).'
+      });
+      return;
+    }
+    seen[planned.serial] = true;
+    accepted.push(planned);
+  });
+  if (!accepted.length) return { ok: true, added: [], skipped: skipped };
+  var txnIds = nextSequenceIds_(usedIds_(store, 'TXN'), 'TXN', accepted.length);
+  var masters = [];
+  var audits = [];
+  var added = [];
+  accepted.forEach(function (planned, index) {
+    var committed = commitMasterFields_(blankMaster_(), planned.patch, begun.context.dhpcPlaces, {
+      now: begun.now,
+      user: begun.user.displayName,
+      isNew: true
+    });
+    masters.push(committed.values);
+    auditRows_(begun.user, begun.now, 'Register Leanbot', planned.serial, txnIds[index], committed.diffs, request.reason).forEach(function (audit) {
+      audits.push(audit);
+    });
+    added.push(planned.serial);
+  });
+  var wrote = store.appendObjects('LEANBOT_MASTER', masters);
+  if (!wrote.ok) return missingColumnResult_(wrote.missing);
+  wrote = store.appendObjects('AUDIT_LOG', audits);
+  if (!wrote.ok) return missingColumnResult_(wrote.missing);
+  var finished = finishLeanbotCommit_(store, begun, request, txnIds[0], added);
+  if (!finished.ok) return finished;
+  finished.added = added;
+  finished.skipped = skipped;
+  return finished;
+}
+
+function existingSerialSet_(store) {
+  var set = {};
+  var serials = typeof store.serialKeys === 'function'
+    ? store.serialKeys('LEANBOT_MASTER')
+    : store.listRows('LEANBOT_MASTER').map(function (row) { return serialKey_(row.values['Serial Number']); });
+  serials.forEach(function (serial) {
+    if (serial) set[serial] = true;
+  });
+  return set;
 }
 
 function commitLeanbotMovements_(store, request) {
@@ -895,6 +977,19 @@ function leanbotSheetStore_() {
       if (!sheet || sheet.getLastRow() < 1) return [];
       return sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(function (value) {
         return String(value || '');
+      });
+    },
+    serialKeys: function (name) {
+      var sheet = ss.getSheetByName(name);
+      if (!sheet || sheet.getLastRow() < 2 || sheet.getLastColumn() < 1) return [];
+      var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+      var column = -1;
+      headers.forEach(function (header, index) {
+        if (String(header || '').trim() === 'Serial Number') column = index + 1;
+      });
+      if (column < 1) return [];
+      return sheet.getRange(2, column, sheet.getLastRow() - 1, 1).getValues().map(function (row) {
+        return serialKey_(row[0]);
       });
     },
     listRows: function (name) {
