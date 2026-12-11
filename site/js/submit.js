@@ -415,7 +415,8 @@
         rows: chunks[chunkIndex]
       }, null, { silent: true, hold: true }).then(function (result) {
         if (!result.ok) {
-          finish(false, 'Stopped after ' + formatDuration(Date.now() - started) + '. Earlier batches were already sent.', errorText(result.json));
+          var earlier = chunkIndex > 0 ? 'Earlier batches were already sent.' : 'Nothing was sent.';
+          finish(false, 'Stopped after ' + formatDuration(Date.now() - started) + '. ' + earlier, errorText(result.json));
           return;
         }
         added = added.concat((result.json && result.json.added) || []);
