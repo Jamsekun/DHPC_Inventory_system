@@ -10,3 +10,5 @@
 - Advanced view displays all 21 `LEANBOT_MASTER` columns in the requested order with horizontal scrolling via `.table-scroll`.
 - Updated `readBoundSheet_()` in `apps-script/WebApp.gs` so each Leanbot payload includes all 21 `LEANBOT_MASTER` fields when reading from the connected spreadsheet.
 - Pushed and deployed the updated Apps Script to the test project (`DHPC_System_Test`), and published the changes to GitHub.
+- The page reads Leanbot rows through `site/js/sheet-read.js`, so that file maps the same 21 fields.
+- Advanced view keeps the Serial Number column pinned. Its background is the page color so columns scrolling underneath do not show through.

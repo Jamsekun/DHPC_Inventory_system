@@ -509,19 +509,21 @@ select {
   padding-left: var(--space);
   padding-right: var(--space);
   border-right: 1px solid var(--line);
+  background: var(--bg);
+  box-shadow: 8px 0 8px -8px rgba(15, 23, 42, 0.45);
 }
 
 .leanbot-table.leanbot-table-advanced .data-head > :first-child {
-  background: var(--bg);
   z-index: 3;
-}
-
-.leanbot-table.leanbot-table-advanced .data-row > :first-child {
-  background: var(--row);
 }
 
 .leanbot-table.leanbot-table-advanced .data-row:hover > :first-child {
   background: var(--row-hover);
+}
+
+.leanbot-table.leanbot-table-advanced .cell {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .subhead-row {
@@ -820,6 +822,16 @@ select {
 
   main {
     padding: calc(var(--space) * 2) calc(var(--space) * 2 + var(--sar)) calc(var(--space) * 4 + var(--sab)) calc(var(--space) * 2 + var(--sal));
+  }
+
+  .leanbot-table.leanbot-table-advanced .data-head > :first-child,
+  .leanbot-table.leanbot-table-advanced .data-row > :first-child {
+    position: static;
+    background: transparent;
+    border-right: 0;
+    box-shadow: none;
+    padding-left: 0;
+    padding-right: 0;
   }
 
   .data-head { display: none; }
