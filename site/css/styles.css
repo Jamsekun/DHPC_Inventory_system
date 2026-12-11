@@ -501,20 +501,6 @@ select {
 
 .pager select { min-height: 36px; }
 
-.pager-step {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  line-height: 1;
-}
-
-.pager-step svg { width: 18px; height: 18px; }
-
-.pager-step:disabled { cursor: not-allowed; }
-
 .repair-template-actions { margin: 0 0 calc(var(--space) * 2); }
 
 .repairs-table {
@@ -904,6 +890,26 @@ select {
   background: var(--accent-soft);
   color: var(--accent-ink);
 }
+
+.tx-btn.pager-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  line-height: 0;
+}
+
+.tx-btn.pager-step svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+.tx-btn.pager-step:disabled { cursor: not-allowed; }
 
 .tx-result {
   padding: 12px 14px;
