@@ -1,17 +1,17 @@
 # Graph Report - DHPC_Inventory_System  (2026-12-11)
 
 ## Corpus Check
-- 57 files · ~89,261 words
+- 57 files · ~89,432 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 8 file(s) not represented in the graph (top: (none) 3, .mdc 2, .csv 2)
 
 ## Summary
-- 807 nodes · 1486 edges · 51 communities (42 shown, 9 thin omitted)
+- 809 nodes · 1491 edges · 51 communities (42 shown, 9 thin omitted)
 - Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 33 edges (avg confidence: 0.89)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `30988d1d`
+- Built from commit: `722d6d8b`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -62,14 +62,15 @@
 - views-reports.test.js
 - leanbot-posting-rules.test.js
 - materials-posting-rules.test.js
+- deflatedSheet
 
 ## God Nodes (most connected - your core abstractions)
 1. `DHPC Inventory System --- Complete Planning Blueprint` - 22 edges
 2. `renderRepairs()` - 19 edges
 3. `failPlan_()` - 18 edges
 4. `Decision Log` - 18 edges
-5. `bind()` - 17 edges
-6. `el()` - 16 edges
+5. `el()` - 17 edges
+6. `bind()` - 17 edges
 7. `renderInventory()` - 16 edges
 8. `renderLeanbots()` - 15 edges
 9. `movementRecord_()` - 13 edges
@@ -138,7 +139,7 @@ Nodes (10): Done when, Goal, Out of scope, Phase A — Corrections and cancellat
 
 ### Community 11 - "app.js"
 Cohesion: 0.09
-Nodes (59): applyCheckingUpdates(), bind(), cell(), chartPayload(), countPhrase(), describeCharts(), downloadText(), el() (+51 more)
+Nodes (60): applyCheckingUpdates(), bind(), cell(), chartPayload(), countPhrase(), describeCharts(), downloadText(), el() (+52 more)
 
 ### Community 12 - "LeanbotPostingRules.gs"
 Cohesion: 0.08
@@ -253,11 +254,11 @@ Cohesion: 0.24
 Nodes (4): metric(), one(), rows(), where()
 
 ### Community 47 - "leanbot-posting-rules.test.js"
-Cohesion: 0.28
+Cohesion: 0.32
 Nodes (3): assert(), putMaster(), register()
 
 ### Community 49 - "materials-posting-rules.test.js"
-Cohesion: 0.32
+Cohesion: 0.28
 Nodes (3): material(), rows(), viewIds()
 
 ## Knowledge Gaps
@@ -268,8 +269,6 @@ _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Current build` connect `LeanbotPosting.gs` to `WebApp.gs`?**
   _High betweenness centrality (0.080) - this node is a cross-community bridge._
-- **Are the 3 inferred relationships involving `bind()` (e.g. with `hideTip()` and `show()`) actually correct?**
-  _`bind()` has 3 INFERRED edges - model-reasoned connections that need verification._
 - **Should `Decision Log.md` be split into smaller, more focused modules?**
   _Cohesion score 0.06938775510204082 - nodes in this community are weakly interconnected._
 - **Why does `Hub` connect `LeanbotPosting.gs` to `Decision Log.md`?**
@@ -280,3 +279,5 @@ _Questions this graph is uniquely positioned to answer:_
   _High betweenness centrality (0.068) - this node is a cross-community bridge._
 - **Should `ViewsRules.gs` be split into smaller, more focused modules?**
   _Cohesion score 0.1026827012025902 - nodes in this community are weakly interconnected._
+- **Should `grill-me` be split into smaller, more focused modules?**
+  _Cohesion score 0.08695652173913043 - nodes in this community are weakly interconnected._

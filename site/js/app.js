@@ -296,20 +296,28 @@
     });
     select.addEventListener("change", function () { onSize(Number(select.value)); });
     sizeLabel.appendChild(select);
-    var back = el("button", "tx-btn tx-btn-secondary", "Back");
-    back.type = "button";
-    back.disabled = slice.page <= 1;
-    back.addEventListener("click", function () { onMove(slice.page - 1); });
-    var next = el("button", "tx-btn tx-btn-secondary", "Next");
-    next.type = "button";
-    next.disabled = slice.page >= slice.pages;
-    next.addEventListener("click", function () { onMove(slice.page + 1); });
+    var back = pagerStep("Back", "chevron-left", slice.page <= 1, function () { onMove(slice.page - 1); });
+    var next = pagerStep("Next", "chevron-right", slice.page >= slice.pages, function () { onMove(slice.page + 1); });
     var from = slice.total === 0 ? 0 : slice.start + 1;
     var to = slice.total === 0 ? 0 : slice.start + slice.rows.length;
     host.appendChild(sizeLabel);
     host.appendChild(back);
     host.appendChild(el("span", "result-count", from + "\u2013" + to + " of " + slice.total));
     host.appendChild(next);
+    refreshIcons();
+  }
+
+  function pagerStep(label, icon, disabled, onClick) {
+    var button = el("button", "tx-btn tx-btn-secondary pager-step");
+    button.type = "button";
+    button.setAttribute("aria-label", label);
+    button.disabled = disabled;
+    var glyph = el("i");
+    glyph.setAttribute("data-lucide", icon);
+    glyph.setAttribute("aria-hidden", "true");
+    button.appendChild(glyph);
+    button.addEventListener("click", onClick);
+    return button;
   }
 
   function leanbotRows() {
@@ -775,7 +783,7 @@
 
   function refreshIcons() {
     if (window.lucide && typeof lucide.createIcons === "function") lucide.createIcons();
-    document.querySelectorAll(".search svg, .section-nav svg, .stat-icon svg, .icon-btn svg").forEach(function (svg) {
+    document.querySelectorAll(".search svg, .section-nav svg, .stat-icon svg, .icon-btn svg, .pager-step svg").forEach(function (svg) {
       svg.setAttribute("aria-hidden", "true");
     });
   }

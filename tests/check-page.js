@@ -96,6 +96,20 @@ var stock = ids["inventory-table"].children.filter(function (node) { return node
 if (stock.length !== 10) throw new Error("expected first page of 10 stock rows, got " + stock.length);
 var pager = textOf(ids["leanbot-pager"]);
 if (pager.indexOf("1\u201310 of 16") === -1 && pager.indexOf("1-10 of 16") === -1) throw new Error("pager text: " + pager);
+function pagerIcon(host, label) {
+  var match = (host.children || []).filter(function (node) {
+    return node.tag === "button" && node.getAttribute("aria-label") === label;
+  })[0];
+  if (!match) throw new Error("pager missing " + label);
+  if (match._text) throw new Error(label + " still shows text");
+  var glyph = (match.children || [])[0];
+  return glyph && glyph.getAttribute("data-lucide");
+}
+["leanbot-pager", "stock-pager", "repairs-pager", "history-pager"].forEach(function (id) {
+  var left = pagerIcon(ids[id], "Back");
+  var right = pagerIcon(ids[id], "Next");
+  if (left !== "chevron-left" || right !== "chevron-right") throw new Error(id + " icons: " + left + " " + right);
+});
 var historyPager = textOf(ids["history-pager"]);
 if (historyPager.indexOf("1\u201310 of 16") === -1 && historyPager.indexOf("1-10 of 16") === -1) throw new Error("history pager: " + historyPager);
 var reportInsight = textOf(ids["report-insight"]);

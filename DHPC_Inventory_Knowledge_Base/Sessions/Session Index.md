@@ -50,3 +50,4 @@ Sessions are history. They stay out of the graph on purpose.
 - [[Session 2026-12-10 wide repair rows]] — One repair is one wide component row. The repairs page scrolls the parts and opens the 27-part detail. Not deployed.
 - [[Session 2026-12-10 wide rows push to test]] — Wide repair rows were pushed to DHPC_System_Test. The test web app is version 12. The live project was not pushed.
 - [[Session 2026-12-11 inventory fixes]] — Checking uploads stamp the three master columns. Registration takes Acquisition Date. Kit parts drive the check. Spreadsheet edits are an Omni prompt (DEC-2026-12-11-001).
+- [[Session 2026-12-11 pager icons]] — Back and Next on the four list pagers are chevron icons. The test web app is version 16. The live project was not pushed.
