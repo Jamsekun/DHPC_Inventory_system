@@ -268,6 +268,20 @@
         remarks: v.inspectionRemarks || '',
         components: []
       };
+      if (v.outcome === 'inspected') {
+        inspectPayload.outcome = 'inspected';
+        inspectPayload.recordOnly = true;
+        postAction('inspect', inspectPayload, button).then(function (inspected) {
+          if (button) button.disabled = false;
+          if (!inspected.ok) {
+            showResult(false, 'The inspection was not saved.', errorText(inspected.json));
+            return;
+          }
+          var inspectionRef = (inspected.json && (inspected.json.transactionReference || inspected.json.inspectionId)) || '';
+          showResult(true, 'Inspection saved.', inspectionRef);
+        });
+        return;
+      }
       var repairPayload = {
         processedBy: userInput.value.trim(),
         lines: [{

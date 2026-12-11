@@ -470,7 +470,7 @@ select {
   width: max-content;
   min-width: 100%;
   --cols:
-    minmax(8.5rem, 1fr)
+    6.25rem
     minmax(7.5rem, 0.9fr)
     minmax(5rem, 0.6fr)
     minmax(8rem, 0.9fr)
@@ -486,7 +486,7 @@ select {
     minmax(11.5rem, 1.1fr)
     minmax(9.5rem, 1fr)
     minmax(8rem, 0.9fr)
-    minmax(14rem, 1.5fr)
+    22rem
     minmax(8.5rem, 0.9fr)
     minmax(9rem, 1fr)
     minmax(8.5rem, 0.9fr)
@@ -515,6 +515,16 @@ select {
 
 .leanbot-table.leanbot-table-advanced .data-head > :first-child {
   z-index: 3;
+}
+
+.leanbot-table.leanbot-table-advanced .data-head > :first-child {
+  white-space: normal;
+  line-height: 1.2;
+}
+
+.leanbot-table.leanbot-table-advanced .data-row > :first-child .primary {
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 
 .leanbot-table.leanbot-table-advanced .data-row:hover > :first-child {
@@ -1267,6 +1277,41 @@ select {
 }
 
 .fact-edit:hover { background: var(--accent-soft); }
+
+.remark-fact {
+  align-items: flex-start;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.remark-body {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  max-height: 1.45em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  transition: max-height 0.22s ease;
+}
+
+.remark-body.is-open {
+  white-space: pre-wrap;
+  text-overflow: unset;
+  overflow-wrap: anywhere;
+}
+
+.remark-expand,
+.remark-fact .fact-edit {
+  flex: 0 0 auto;
+}
+
+.remark-expand {
+  width: 28px;
+  height: 28px;
+  margin-top: 1px;
+}
+
+.remark-expand svg { width: 16px; height: 16px; }
 
 .edit-modal {
   position: fixed;

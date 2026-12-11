@@ -760,6 +760,109 @@ assert(
   assert(rows(store, 'LEANBOT_REPAIR_LOG').length === afterSuccess, 'an unknown serial writes no repair log');
 })();
 
+(function inspectedCheckingLeavesRepairAlone() {
+  function sameDay(value, year, month, day) {
+    return value instanceof Date && value.getFullYear() === year && value.getMonth() === month - 1 && value.getDate() === day;
+  }
+  var store = fixture();
+  putMaster(store, {
+    serialNumber: 'LB-LOOK',
+    physicalLocation: 'ICA',
+    assignedSchool: 'ICA',
+    soldOrLeased: 'Leased',
+    remarks: 'Kept'
+  });
+  setMaster(store, 'LB-LOOK', { 'Repair Status': 'Under Repair', 'Sold or Leased': 'Leased' });
+  var cells = context.DHPC_KIT_PARTS['Standard Kit'].map(function (name) {
+    return { component: name, word: 'Working' };
+  });
+  var repairsBefore = rows(store, 'LEANBOT_REPAIR_LOG').length;
+  var movesBefore = rows(store, 'LEANBOT_MOVEMENT_LOG').length;
+  var posted = context.commitRepairCheckingBulk_(store, {
+    processedBy: 'James Balolong',
+    lines: [{
+      serialNumber: 'LB-LOOK',
+      version: 'V1',
+      outcome: 'inspected',
+      visitLocation: 'ICA',
+      inspectionDate: '2026-03-15',
+      remarks: 'Checked in class',
+      cells: cells
+    }]
+  });
+  assert(posted.ok, 'an Inspected check posts ' + JSON.stringify(posted.errors || posted));
+  var row = master(store, 'LB-LOOK');
+  assert(row['Current Physical Location ID'] === 'ICA', 'Inspected leaves the location');
+  assert(row['Sold or Leased'] === 'Leased', 'Inspected leaves Sold or Leased');
+  assert(row['Repair Status'] === 'Under Repair', 'Inspected leaves Repair Status');
+  assert(row['Overall Condition'] === 'Functional', 'a complete Inspected check stores the condition');
+  assert(sameDay(row['Latest Completed Inspection Date'], 2026, 3, 15), 'the file date is the latest inspection date');
+  assert(/Kept/.test(row.Remarks) && /Checked in class/.test(row.Remarks), 'the earlier remark stays and the new note is appended');
+  assert(rows(store, 'LEANBOT_REPAIR_LOG').length === repairsBefore, 'Inspected writes no repair log');
+  assert(rows(store, 'LEANBOT_MOVEMENT_LOG').length === movesBefore, 'Inspected writes no movement');
+  var finished = rows(store, 'LEANBOT_INSPECTION_LOG').filter(function (item) {
+    return item['Serial Number'] === 'LB-LOOK' && item.Completion === 'Complete';
+  })[0];
+  assert(finished && sameDay(finished['Inspection Date'], 2026, 3, 15), 'the inspection log stores 2026-03-15');
+  assert(row['Latest Inspection ID'] === finished['Inspection ID'], 'the latest inspection id is that check');
+
+  var logs = rows(store, 'LEANBOT_INSPECTION_LOG').length;
+  var blank = context.commitRepairCheckingBulk_(store, {
+    processedBy: 'James Balolong',
+    lines: [{
+      serialNumber: 'LB-LOOK',
+      version: 'V1',
+      outcome: 'inspected',
+      visitLocation: 'ICA',
+      inspectionDate: '',
+      cells: [{ component: 'Arduino Nano', word: 'Working' }]
+    }]
+  });
+  assert(blank.ok, 'a blank Inspection Date still posts ' + JSON.stringify(blank.errors || blank));
+  var draft = rows(store, 'LEANBOT_INSPECTION_LOG').filter(function (item) {
+    return item['Serial Number'] === 'LB-LOOK' && item.Completion === 'Draft';
+  }).pop();
+  assert(draft && draft['Inspection Date'].getTime() === new Date('2026-12-09T08:00:00.000Z').getTime(), 'a blank date uses the day the file is posted');
+  assert(sameDay(master(store, 'LB-LOOK')['Latest Completed Inspection Date'], 2026, 3, 15), 'an incomplete Inspected check does not overwrite the latest date');
+  assert(rows(store, 'LEANBOT_REPAIR_LOG').length === repairsBefore, 'the blank-date check still writes no repair log');
+
+  var bad = context.commitRepairCheckingBulk_(store, {
+    processedBy: 'James Balolong',
+    lines: [{
+      serialNumber: 'LB-LOOK',
+      version: 'V1',
+      outcome: 'inspected',
+      visitLocation: 'ICA',
+      inspectionDate: '15/03/2026',
+      cells: [{ component: 'Arduino Nano', word: 'Working' }]
+    }]
+  });
+  assert(!bad.ok && /Inspection Date/.test(bad.errors[0].message), 'a bad Inspection Date holds the file');
+  assert(rows(store, 'LEANBOT_INSPECTION_LOG').length === logs + 1, 'a bad date writes no inspection log');
+
+  putMaster(store, { serialNumber: 'LB-FORM', physicalLocation: 'Black Box A', soldOrLeased: 'Sold', remarks: 'Form kept' });
+  setMaster(store, 'LB-FORM', { 'Repair Status': 'In progress' });
+  var form = context.commitLeanbotInspection_(store, {
+    processedBy: 'James Balolong',
+    outcome: 'inspected',
+    recordOnly: true,
+    serialNumber: 'LB-FORM',
+    inspectionDate: '2026-04-02',
+    remarks: 'Looked over the kit',
+    components: []
+  });
+  assert(form.ok, 'the form Inspected post saves ' + JSON.stringify(form.errors || form));
+  var formRow = master(store, 'LB-FORM');
+  assert(formRow['Current Physical Location ID'] === 'Black Box A', 'the form check leaves the location');
+  assert(formRow['Sold or Leased'] === 'Sold', 'the form check leaves Sold or Leased');
+  assert(formRow['Repair Status'] === 'In progress', 'the form check leaves Repair Status');
+  assert(!formRow['Latest Inspection ID'], 'a form check with no parts does not overwrite the latest inspection');
+  assert(/Form kept/.test(formRow.Remarks) && /Looked over the kit/.test(formRow.Remarks), 'the form remark is appended');
+  var formLog = rows(store, 'LEANBOT_INSPECTION_LOG').filter(function (item) { return item['Serial Number'] === 'LB-FORM'; })[0];
+  assert(formLog && formLog.Completion === 'Draft' && sameDay(formLog['Inspection Date'], 2026, 4, 2), 'the form inspection is a draft on 2026-04-02');
+  assert(rows(store, 'LEANBOT_REPAIR_LOG').length === repairsBefore, 'the form check writes no repair log');
+})();
+
 (function borrowExpectedReturnDate() {
   var store = fixture();
   putMaster(store, { serialNumber: 'LB-BRW-1', physicalLocation: 'Black Box A' });

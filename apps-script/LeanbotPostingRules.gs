@@ -1273,9 +1273,34 @@ function repairOutcomeCode_(value) {
     'repaired (functional)': 'succeeded',
     'failed visit (stays under repair / defective)': 'failed',
     'repair will not be attempted again (sold only)': 'stopTrying',
-    'take defective serial out (leased only)': 'leasedTakeOut'
+    'take defective serial out (leased only)': 'leasedTakeOut',
+    'inspected': 'inspected'
   };
   return map[key] || '';
+}
+
+function checkingInspectionDate_(value, fallback) {
+  var text = String(value == null ? '' : value).trim();
+  if (!text) return { ok: true, date: fallback || null, iso: '' };
+  if (/^\d+(\.\d+)?$/.test(text)) {
+    var serial = Number(text);
+    if (serial > 20000 && serial < 80000) {
+      var utc = new Date(Date.UTC(1899, 11, 30) + Math.round(serial) * 86400000);
+      var month = utc.getUTCMonth() + 1;
+      var day = utc.getUTCDate();
+      text = utc.getUTCFullYear() + '-' + (month < 10 ? '0' : '') + month + '-' + (day < 10 ? '0' : '') + day;
+    }
+  }
+  var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!match) return { ok: false, message: 'Inspection Date must be yyyy-mm-dd.' };
+  var year = Number(match[1]);
+  var monthNum = Number(match[2]);
+  var dayNum = Number(match[3]);
+  var date = new Date(year, monthNum - 1, dayNum, 12, 0, 0);
+  if (date.getFullYear() !== year || date.getMonth() !== monthNum - 1 || date.getDate() !== dayNum) {
+    return { ok: false, message: 'Inspection Date is not a real date. Use yyyy-mm-dd.' };
+  }
+  return { ok: true, date: date, iso: match[1] + '-' + match[2] + '-' + match[3] };
 }
 
 function parseAcquisitionDate_(value) {
@@ -1462,6 +1487,11 @@ function planRepairCheckingBulk_(lines) {
       errors.push(leanbotError_(serial.serial, 'VALIDATION', where + ': Visit Location is required.'));
       return;
     }
+    var dated = checkingInspectionDate_(line.inspectionDate, null);
+    if (!dated.ok) {
+      errors.push(leanbotError_(serial.serial, 'VALIDATION', where + ': ' + dated.message));
+      return;
+    }
     var summary = repairCheckingSummary_(cells, line.actionRequired, line.remarks);
     if (!summary) {
       errors.push(leanbotError_(serial.serial, 'VALIDATION', where + ': the row has no part result and no remark, so there is nothing to update.'));
@@ -1476,6 +1506,7 @@ function planRepairCheckingBulk_(lines) {
       sourceRow: line.sourceRow || '',
       outcome: outcome,
       visitLocation: visit,
+      inspectionDate: dated.iso,
       cells: cells,
       summary: summary,
       status: repairStatusFromOutcome_(outcome)

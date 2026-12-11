@@ -179,6 +179,7 @@ async function main() {
     if (header === "Version") return { header: header, list: repair.versions };
     if (header === "Outcome *") return { header: header, list: repair.outcomes };
     if (header === "Visit Location *") return { header: header, list: LOCATIONS };
+    if (header === "Inspection Date") return { header: header, text: true };
     if (repair.parts.indexOf(header) !== -1) return { header: header, list: repair.partChoices };
     if (header === "Leanbot Serial No.") return { header: header, text: true };
     return { header: header };
@@ -186,7 +187,9 @@ async function main() {
     "One row is one repair. Leave unused rows blank.",
     "Leanbot Serial No. stays text. Type 000000 with the zeros.",
     "Version must be V1, V2, or V3.",
+    "Inspection Date is optional. Type yyyy-mm-dd. A blank date uses the day the file is posted.",
     "Outcome and Visit Location are required. Use the dropdowns.",
+    "Inspected records the check only. Location, Sold or Leased, and Repair Status stay as they are.",
     "Each part column uses the dropdown.",
     "Do not add a column."
   ]);

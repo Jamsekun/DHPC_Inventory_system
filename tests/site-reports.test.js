@@ -35,13 +35,21 @@ function assert(condition, message) {
   assert(xml.indexOf('Leanbot Serial No.') !== -1, 'the workbook has the serial header');
   assert(xml.indexOf('dataValidation') !== -1, 'the workbook has dropdowns');
   assert(xml.indexOf('V1,V2,V3') !== -1, 'version dropdown is V1, V2, or V3');
+  assert(xml.indexOf('Inspection Date') !== -1, 'the workbook has Inspection Date');
+  assert(xml.indexOf('Inspected') !== -1, 'the outcome list includes Inspected');
+  var dated = bulk.parseRepairCheckingCsv('Leanbot Serial No.,Version,Inspection Date,Outcome *,Visit Location *,Remarks\n000001,V1,2026-03-15,Inspected,Black Box A,Looked over\n');
+  assert(dated.ok && dated.updates[0].outcome === 'inspected' && dated.updates[0].inspectionDate === '2026-03-15', 'Inspected and Inspection Date parse ' + JSON.stringify(dated.errors || dated));
+  var badDate = bulk.parseRepairCheckingCsv('Leanbot Serial No.,Version,Inspection Date,Outcome *,Visit Location *\n000001,V1,15/03/2026,Inspected,Black Box A\n');
+  assert(!badDate.ok && /Inspection Date/.test(badDate.errors[0]), 'a bad Inspection Date holds the file');
+  var oldFile = bulk.parseRepairCheckingCsv('Leanbot Serial No.,Version,Outcome *,Visit Location *,Remarks\n000001,V1,Repaired (Functional),Black Box A,Cable\n');
+  assert(oldFile.ok && oldFile.updates[0].inspectionDate === '' && oldFile.updates[0].outcome === 'succeeded', 'a file without Inspection Date still parses');
   assert(xml.indexOf('351023') === -1, 'the workbook does not copy a serial from the checking file');
   var oldHeader = bulk.columns.map(function (column) {
     if (column === 'Sound Sensor MAX4466') return 'Sound Sensor MAX4466 (A6)';
     if (column === 'Lithium Battery 3.2V') return 'Battery';
     return column;
   });
-  var aliased = bulk.parseRepairCheckingCsv(csvLine(oldHeader) + '\n1,SAMPLE-LB-100,V2,Repaired (Functional),Black Box A,Sample Tech,Working\n');
+  var aliased = bulk.parseRepairCheckingCsv(csvLine(oldHeader) + '\n1,SAMPLE-LB-100,V2,,Repaired (Functional),Black Box A,Sample Tech,Working\n');
   assert(aliased.ok && aliased.updates[0].cells[0].component === 'Arduino Nano', 'older ICA headers still parse ' + JSON.stringify(aliased.errors || aliased));
   bulk.columns.forEach(function (column) {
     assert(template.indexOf(column) !== -1, 'template includes ' + column);
@@ -64,10 +72,11 @@ function assert(condition, message) {
     cells[0] = String(i);
     cells[1] = 'SAMPLE-LB-' + (100 + i);
     cells[2] = version;
-    cells[3] = 'Failed visit (stays Under Repair / Defective)';
-    cells[4] = 'Black Box A';
-    cells[5] = 'Sample Tech A';
-    cells[6] = i % 2 === 0 ? 'Added' : 'Working';
+    cells[3] = '2026-03-15';
+    cells[4] = 'Failed visit (stays Under Repair / Defective)';
+    cells[5] = 'Black Box A';
+    cells[6] = 'Sample Tech A';
+    cells[7] = i % 2 === 0 ? 'Added' : 'Working';
     cells[bulk.columns.length - 1] = 'Sample note ' + i;
     rows.push(csvLine(cells));
   }
@@ -76,16 +85,16 @@ function assert(condition, message) {
   assert(parsed.updates[0].version === 'V1' && parsed.updates[1].version === 'V2', 'version comes from the cell');
   assert(parsed.updates[0].summary.indexOf('Arduino Nano: Working') !== -1, 'the notice names the part and the word');
 
-  var ambiguous = bulk.parseRepairCheckingCsv(header + '\n1,SAMPLE-LB-100,V1,Repaired (Functional),Black Box A,Sample Tech,Fixed/Replaced\n');
+  var ambiguous = bulk.parseRepairCheckingCsv(header + '\n1,SAMPLE-LB-100,V1,,Repaired (Functional),Black Box A,Sample Tech,Fixed/Replaced\n');
   assert(!ambiguous.ok && /Fixed\/Replaced/.test(ambiguous.errors[0]), 'Fixed/Replaced holds the file');
 
-  var detected = bulk.parseRepairCheckingCsv(header + '\n1,SAMPLE-LB-100,,Repaired (Functional),Black Box A,Sample Tech,Working\n');
+  var detected = bulk.parseRepairCheckingCsv(header + '\n1,SAMPLE-LB-100,,,Repaired (Functional),Black Box A,Sample Tech,Working\n');
   assert(!detected.ok && /not detected/.test(detected.errors[0]), 'a blank version is not detected');
 
-  var missingOutcome = bulk.parseRepairCheckingCsv(header + '\n1,SAMPLE-LB-100,V1,,Black Box A,Sample Tech,Working\n');
+  var missingOutcome = bulk.parseRepairCheckingCsv(header + '\n1,SAMPLE-LB-100,V1,,,Black Box A,Sample Tech,Working\n');
   assert(!missingOutcome.ok && /Outcome/.test(missingOutcome.errors[0]), 'a row missing Outcome is rejected');
 
-  var wide = header + ',Extra Column\n1,SAMPLE-LB-100,V1,Repaired (Functional),Black Box A,Sample Tech,Working,\n';
+  var wide = header + ',Extra Column\n1,SAMPLE-LB-100,V1,,Repaired (Functional),Black Box A,Sample Tech,Working,\n';
   var extra = bulk.parseRepairCheckingCsv(wide);
   assert(!extra.ok && /not on the checking template/.test(extra.errors[0]), 'an unknown column is rejected');
 })();

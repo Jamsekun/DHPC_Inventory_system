@@ -255,16 +255,49 @@ function commitLeanbotInspection_(store, request) {
     return { ok: false, errors: [leanbotError_('', 'VALIDATION', 'An inspection needs at least one serial number.')] };
   }
   var reviewed = reviewSerialLines_(store, begun, request, lines, function (current, line) {
+    var recordOnly = !!(request.recordOnly || request.outcome === 'inspected' || line.outcome === 'inspected');
+    var dated = checkingInspectionDate_(line.inspectionDate || request.inspectionDate, begun.transactionDate);
+    if (!dated.ok) return failPlan_(current.serialNumber, 'VALIDATION', dated.message);
+    var when = dated.date || begun.transactionDate;
     var components = planComponentSet_(current, componentInput_(request, line), begun.context);
     if (!components.ok) return components;
-    if (components.skipped) {
+    if (components.skipped && !recordOnly) {
       return failPlan_(current.serialNumber, 'VALIDATION', 'An inspection needs its component lines.');
     }
+    if (recordOnly && components.skipped) {
+      var human = String(line.remarks != null ? line.remarks : (request.remarks || '')).trim();
+      var patch = {};
+      if (human) {
+        var note = historyDate_(when) + ': ' + human;
+        patch.remarks = current.remarks ? current.remarks + '\n' + note : note;
+      }
+      return {
+        ok: true,
+        patch: patch,
+        components: {
+          skipped: false,
+          draft: true,
+          condition: 'Incomplete',
+          components: [],
+          stockLines: [],
+          inspectionDate: when
+        },
+        movementType: '',
+        writeRepairLog: false,
+        logPreviousLocation: current.physicalLocation,
+        logNewLocation: current.physicalLocation,
+        logPreviousSchool: current.assignedSchool,
+        logNewSchool: current.assignedSchool,
+        logPreviousPartner: current.assignedBusinessPartner,
+        logNewPartner: current.assignedBusinessPartner
+      };
+    }
+    components.inspectionDate = when;
     return {
       ok: true,
       patch: components.draft ? {} : {
         overallCondition: components.condition,
-        latestInspectionDate: transactionDate_(request.transactionDate, begun.now),
+        latestInspectionDate: when,
         latestInspectionId: ''
       },
       components: components,
@@ -455,13 +488,15 @@ function writeLeanbotBundle_(store, begun, request, plans, extraAudits) {
         'Inspection ID': inspectionId,
         'Transaction ID / Transaction Reference': txn,
         'Serial Number': item.serial,
-        'Inspection Date': begun.transactionDate,
+        'Inspection Date': (components && components.inspectionDate) || begun.transactionDate,
         'Completion': components.draft ? 'Draft' : 'Complete',
         'Overall Condition': components.condition,
         'Processed By': begun.user.displayName,
         'System Timestamp': begun.now
       });
-      componentRows.push(wideComponentRow_(txn, item.serial, components.components));
+      if (components.components && components.components.length) {
+        componentRows.push(wideComponentRow_(txn, item.serial, components.components));
+      }
       if (!components.draft) {
         patch.latestInspectionId = inspectionId;
         if (!Object.prototype.hasOwnProperty.call(patch, 'latestInspectionDate')) {
@@ -488,7 +523,7 @@ function writeLeanbotBundle_(store, begun, request, plans, extraAudits) {
       }
     }
     var committed = null;
-    if (plan.movementType || (components && !components.draft)) {
+    if (plan.movementType || (components && !components.draft) || Object.keys(patch).length) {
       committed = commitMasterFields_(item.master.values, patch, begun.context.dhpcPlaces, {
         now: begun.now,
         user: begun.user.displayName,
@@ -596,7 +631,6 @@ function commitRepairCheckingBulk_(store, request) {
       errors: [leanbotError_(pending.join(', '), 'UNKNOWN_SERIAL', 'These serials are not on LEANBOT_MASTER, so the whole checking file was held and nothing was written: ' + pending.join(', ') + '.')]
     };
   }
-  var dated = historyDate_(begun.now);
   var ready = [];
   var planErrors = [];
   planned.updates.forEach(function (update) {
@@ -604,6 +638,24 @@ function commitRepairCheckingBulk_(store, request) {
     var current = masterStateFromRow_(master.values);
     var requiredNames = requiredCheckingParts_(begun.context, current.kitType, current.version);
     var condition = checkingCondition_(update.cells, requiredNames);
+    var dated = checkingInspectionDate_(update.inspectionDate, begun.transactionDate);
+    if (!dated.ok) {
+      planErrors.push(leanbotError_(update.serialNumber, 'VALIDATION', dated.message));
+      return;
+    }
+    var inspectionDate = dated.date || begun.transactionDate;
+    if (update.outcome === 'inspected') {
+      ready.push({
+        update: update,
+        master: master,
+        current: current,
+        plan: null,
+        condition: condition,
+        inspected: true,
+        inspectionDate: inspectionDate
+      });
+      return;
+    }
     var disagreement = repairAgreesWithInspection_(update.outcome, condition);
     if (disagreement) {
       planErrors.push(leanbotError_(update.serialNumber, 'VALIDATION', disagreement));
@@ -619,7 +671,15 @@ function commitRepairCheckingBulk_(store, request) {
       planErrors = planErrors.concat(repairPlan.errors);
       return;
     }
-    ready.push({ update: update, master: master, current: current, plan: repairPlan, condition: condition });
+    ready.push({
+      update: update,
+      master: master,
+      current: current,
+      plan: repairPlan,
+      condition: condition,
+      inspected: false,
+      inspectionDate: inspectionDate
+    });
   });
   if (planErrors.length) return { ok: false, errors: planErrors };
   var txn = nextSequenceIds_(usedIds_(store, 'TXN'), 'TXN', 1)[0];
@@ -634,26 +694,28 @@ function commitRepairCheckingBulk_(store, request) {
   ready.forEach(function (item, index) {
     var update = item.update;
     var human = String(update.remarks || '').trim();
-    var patch = copyPatch_(item.plan.patch);
+    var patch = item.inspected ? {} : copyPatch_(item.plan.patch);
     var inspectionId = inspectionIds[index];
     var complete = item.condition === 'Functional' || item.condition === 'Defective';
-    patch.repairStatus = repairMasterStatus_(update.outcome, item.current);
+    if (!item.inspected) patch.repairStatus = repairMasterStatus_(update.outcome, item.current);
+    else if (complete) patch.overallCondition = item.condition;
     if (complete) {
       patch.latestInspectionId = inspectionId;
-      patch.latestInspectionDate = begun.transactionDate;
+      patch.latestInspectionDate = item.inspectionDate;
     }
     inspections.push({
       'Inspection ID': inspectionId,
       'Transaction ID / Transaction Reference': txn,
       'Serial Number': update.serialNumber,
-      'Inspection Date': begun.transactionDate,
+      'Inspection Date': item.inspectionDate,
       'Completion': complete ? 'Complete' : 'Draft',
       'Overall Condition': item.condition,
       'Processed By': begun.user.displayName,
       'System Timestamp': begun.now
     });
+    var remarkDate = historyDate_(item.inspectionDate);
     if (human) {
-      var line = dated + ': ' + human;
+      var line = remarkDate + ': ' + human;
       patch.remarks = item.current.remarks ? item.current.remarks + '\n' + line : line;
     }
     var committed = commitMasterFields_(item.master.values, patch, begun.context.dhpcPlaces, {
@@ -662,8 +724,8 @@ function commitRepairCheckingBulk_(store, request) {
       isNew: false
     });
     masterWrites.push({ rowNumber: item.master.rowNumber, values: committed.values });
-    var repairRemark = checkingRepairRemark_(dated, update);
-    if (item.plan.movementType) {
+    var repairRemark = checkingRepairRemark_(remarkDate, update);
+    if (!item.inspected && item.plan.movementType) {
       movements.push({
         'Transaction ID / Transaction Reference': txn,
         'Serial Number': update.serialNumber,
@@ -681,16 +743,18 @@ function commitRepairCheckingBulk_(store, request) {
         'System Timestamp': begun.now
       });
     }
-    repairRows.push({
-      'Transaction ID / Transaction Reference': txn,
-      'Serial Number': update.serialNumber,
-      'Transaction Type': item.plan.movementType || 'Repair/maintenance',
-      'Visit Location': update.visitLocation,
-      'Outcome': update.outcome,
-      'Processed By': begun.user.displayName,
-      'Remarks': repairRemark,
-      'System Timestamp': begun.now
-    });
+    if (!item.inspected) {
+      repairRows.push({
+        'Transaction ID / Transaction Reference': txn,
+        'Serial Number': update.serialNumber,
+        'Transaction Type': item.plan.movementType || 'Repair/maintenance',
+        'Visit Location': update.visitLocation,
+        'Outcome': update.outcome,
+        'Processed By': begun.user.displayName,
+        'Remarks': repairRemark,
+        'System Timestamp': begun.now
+      });
+    }
     if ((update.cells || []).length) componentRows.push(wideComponentRow_(txn, update.serialNumber, update.cells));
     audits = audits.concat(auditRows_(begun.user, begun.now, 'Leanbot checking upload', update.serialNumber, txn, committed.diffs, request.reason));
     updated.push({
@@ -704,15 +768,17 @@ function commitRepairCheckingBulk_(store, request) {
       cells: (update.cells || []).map(function (cell) {
         return { component: cell.component, word: cell.word, presence: cell.presence, functionality: cell.functionality, action: cell.action };
       }),
-      status: repairStatusFromOutcome_(update.outcome)
+      status: update.outcome === 'inspected' ? '' : repairStatusFromOutcome_(update.outcome),
+      condition: item.condition,
+      inspectionDate: isoDay_(item.inspectionDate)
     });
   });
   var headerChecks = [
-    { sheet: 'LEANBOT_REPAIR_LOG', keys: Object.keys(repairRows[0]) },
     { sheet: 'LEANBOT_INSPECTION_LOG', keys: Object.keys(inspections[0]) },
     { sheet: 'AUDIT_LOG', keys: Object.keys(audits[0]) },
     { sheet: 'LEANBOT_MASTER', keys: Object.keys(masterWrites[0].values) }
   ];
+  if (repairRows.length) headerChecks.push({ sheet: 'LEANBOT_REPAIR_LOG', keys: Object.keys(repairRows[0]) });
   if (movements.length) headerChecks.push({ sheet: 'LEANBOT_MOVEMENT_LOG', keys: Object.keys(movements[0]) });
   if (componentRows.length) headerChecks.push({ sheet: 'INSPECTION_COMPONENT_DETAILS', keys: Object.keys(componentRows[0]) });
   var missing = missingSheetHeaders_(store, headerChecks);
@@ -722,8 +788,10 @@ function commitRepairCheckingBulk_(store, request) {
     wrote = store.appendObjects('LEANBOT_MOVEMENT_LOG', movements);
     if (!wrote.ok) return missingColumnResult_(wrote.missing);
   }
-  wrote = store.appendObjects('LEANBOT_REPAIR_LOG', repairRows);
-  if (!wrote.ok) return missingColumnResult_(wrote.missing);
+  if (repairRows.length) {
+    wrote = store.appendObjects('LEANBOT_REPAIR_LOG', repairRows);
+    if (!wrote.ok) return missingColumnResult_(wrote.missing);
+  }
   wrote = store.appendObjects('LEANBOT_INSPECTION_LOG', inspections);
   if (!wrote.ok) return missingColumnResult_(wrote.missing);
   if (componentRows.length) {
@@ -740,6 +808,13 @@ function commitRepairCheckingBulk_(store, request) {
   return finishLeanbotCommit_(store, begun, request, txn, updated.map(function (item) { return item.serialNumber; }), {
     updated: updated
   });
+}
+
+function isoDay_(date) {
+  var year = date.getFullYear();
+  var month = date.getMonth() + 1;
+  var day = date.getDate();
+  return year + '-' + (month < 10 ? '0' : '') + month + '-' + (day < 10 ? '0' : '') + day;
 }
 
 function historyDate_(date) {

@@ -7,7 +7,8 @@
     succeeded: "Repaired (Functional)",
     failed: "Failed visit (stays Under Repair / Defective)",
     stopTrying: "Repair will not be attempted again (Sold only)",
-    leasedTakeOut: "Take defective serial out (Leased only)"
+    leasedTakeOut: "Take defective serial out (Leased only)",
+    inspected: "Inspected"
   };
   var PILL = {
     "In stock": "pill-ok",
@@ -43,6 +44,7 @@
     version: "",
     leanbotSerial: "",
     leanbotView: "simple",
+    remarkOpen: {},
     inventorySort: { key: "name", dir: 1 },
     leanbotSort: { key: "serialNumber", dir: 1 },
     repairSort: { key: "dateIn", dir: -1 },
@@ -412,6 +414,51 @@
     return /^https?:\/\/\S+$/i.test(String(value || "").trim());
   }
 
+  var REMARK_LIMIT = 80;
+  var REMARK_BUTTON = 48;
+
+  function remarkFact(unit, key, label) {
+    var wrap = el("span", "editable-fact remark-fact");
+    var value = String(unit[key] || "");
+    var long = value.length > REMARK_BUTTON;
+    var open = !!(state.remarkOpen && state.remarkOpen[unit.serialNumber]);
+    var preview = long ? value.slice(0, REMARK_LIMIT) + "\u2026" : (value || "\u2014");
+    var body = el("span", "remark-body" + (open ? " is-open" : ""));
+    body.textContent = open ? value : preview;
+    wrap.appendChild(body);
+    if (long) {
+      var toggle = el("button", "remark-expand icon-btn");
+      toggle.type = "button";
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      toggle.setAttribute("aria-label", (open ? "Hide" : "Show") + " the full remarks for " + unit.serialNumber);
+      var glyph = el("i");
+      glyph.setAttribute("data-lucide", open ? "chevron-up" : "chevron-down");
+      glyph.setAttribute("aria-hidden", "true");
+      toggle.appendChild(glyph);
+      toggle.addEventListener("click", function () {
+        var next = !body.classList.contains("is-open");
+        if (next) body.textContent = value;
+        body.classList.toggle("is-open", next);
+        body.style.maxHeight = next ? body.scrollHeight + "px" : "1.45em";
+        if (!next) {
+          window.setTimeout(function () {
+            if (!body.classList.contains("is-open")) body.textContent = preview;
+          }, 220);
+        }
+        toggle.setAttribute("aria-expanded", next ? "true" : "false");
+        toggle.setAttribute("aria-label", (next ? "Hide" : "Show") + " the full remarks for " + unit.serialNumber);
+        glyph.setAttribute("data-lucide", next ? "chevron-up" : "chevron-down");
+        if (!state.remarkOpen) state.remarkOpen = {};
+        state.remarkOpen[unit.serialNumber] = next;
+        refreshIcons();
+      });
+      wrap.appendChild(toggle);
+    }
+    wrap.appendChild(editableFact(unit, key, label).querySelector(".fact-edit"));
+    if (open) body.style.maxHeight = "none";
+    return wrap;
+  }
+
   function editableFact(unit, key, label) {
     var wrap = el("span", "editable-fact");
     var value = unit[key] || "";
@@ -562,9 +609,11 @@
           var key = col[1];
           var kind = col[2];
           var val = unit[key];
-          var content = (key === "acquisitionReference" || key === "remarks")
-            ? editableFact(unit, key, label)
-            : (kind === "pill" ? pill(val) : el("span", kind, val || "\u2014"));
+          var content = key === "remarks"
+            ? remarkFact(unit, key, label)
+            : ((key === "acquisitionReference")
+              ? editableFact(unit, key, label)
+              : (kind === "pill" ? pill(val) : el("span", kind, val || "\u2014")));
           row.appendChild(cell(label, content));
         });
         table.appendChild(row);
@@ -940,7 +989,7 @@
 
   function refreshIcons() {
     if (window.lucide && typeof lucide.createIcons === "function") lucide.createIcons();
-    document.querySelectorAll(".search svg, .section-nav svg, .stat-icon svg, .icon-btn svg, .pager-step svg").forEach(function (svg) {
+    document.querySelectorAll(".search svg, .section-nav svg, .stat-icon svg, .icon-btn svg, .pager-step svg, .remark-expand svg").forEach(function (svg) {
       svg.setAttribute("aria-hidden", "true");
     });
   }
@@ -1163,24 +1212,33 @@
       if (!display.issue && update.summary && api.shapeCheckingDisplay) {
         display = api.shapeCheckingDisplay(update.summary, parts);
       }
-      data.repairs.push({
-        unitId: update.serialNumber,
-        issue: display.issue || update.summary || "",
-        dateIn: whenIso,
-        dateClosed: update.status === "Fixed" ? whenIso : "",
-        status: update.status,
-        technician: update.inspector || "Sample upload",
-        notes: display.note || "",
-        visitLocation: update.visitLocation || "",
-        outcome: update.outcome || "",
-        parts: update.cells || []
-      });
       var unit = data.leanbots.filter(function (item) {
         return item.serialNumber === update.serialNumber;
       })[0];
       if (!unit) {
         unit = { serialNumber: update.serialNumber, kitType: "", version: update.version, events: [] };
         data.leanbots.push(unit);
+      }
+      if (update.outcome !== "inspected") {
+        data.repairs.push({
+          unitId: update.serialNumber,
+          issue: display.issue || update.summary || "",
+          dateIn: whenIso,
+          dateClosed: update.status === "Fixed" ? whenIso : "",
+          status: update.status,
+          technician: update.inspector || "Sample upload",
+          notes: display.note || "",
+          visitLocation: update.visitLocation || "",
+          outcome: update.outcome || "",
+          parts: update.cells || []
+        });
+      } else if (update.condition === "Functional" || update.condition === "Defective") {
+        unit.overallCondition = update.condition;
+        if (update.inspectionDate) unit.latestCompletedInspectionDate = String(update.inspectionDate).slice(0, 10);
+      }
+      if (update.remarks) {
+        var noteLine = (update.inspectionDate || whenIso) + ": " + update.remarks;
+        unit.remarks = unit.remarks ? unit.remarks + "\n" + noteLine : noteLine;
       }
       unit.events = unit.events || [];
       unit.events.push({
@@ -1225,6 +1283,9 @@
               remarks: update.remarks,
               actionRequired: update.actionRequired,
               sourceRow: update.sourceRow,
+              outcome: update.outcome,
+              visitLocation: update.visitLocation,
+              inspectionDate: update.inspectionDate || "",
               cells: (update.cells || []).map(function (cell) {
                 return { component: cell.component, word: cell.word };
               })
@@ -1300,10 +1361,13 @@
               serialNumber: item.serialNumber,
               version: item.version || local.version,
               summary: item.summary || local.summary,
-              status: item.status || local.status || "In progress",
+              status: (item.outcome || local.outcome) === "inspected" ? "" : (item.status || local.status || "In progress"),
               inspector: local.inspector || "",
               cells: item.cells || local.cells || [],
-              remarks: item.remarks != null ? item.remarks : (local.remarks || "")
+              remarks: item.remarks != null ? item.remarks : (local.remarks || ""),
+              outcome: item.outcome || local.outcome || "",
+              condition: item.condition || local.condition || "",
+              inspectionDate: item.inspectionDate || local.inspectionDate || ""
             };
           });
           applyCheckingUpdates(applied, when);

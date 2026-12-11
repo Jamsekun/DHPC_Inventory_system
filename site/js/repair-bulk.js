@@ -39,10 +39,11 @@
     "Repaired (Functional)",
     "Failed visit (stays Under Repair / Defective)",
     "Repair will not be attempted again (Sold only)",
-    "Take defective serial out (Leased only)"
+    "Take defective serial out (Leased only)",
+    "Inspected"
   ];
 
-  var COLUMNS = ["No.", "Leanbot Serial No.", "Version", "Outcome *", "Visit Location *", "Inspection by: [Name]"].concat(PARTS, ["Action Required (Auto)", "Remarks"]);
+  var COLUMNS = ["No.", "Leanbot Serial No.", "Version", "Inspection Date", "Outcome *", "Visit Location *", "Inspection by: [Name]"].concat(PARTS, ["Action Required (Auto)", "Remarks"]);
 
   var PART_CHOICES = ["Working", "Present", "Missing", "Not Present", "Defective", "Not Working", "Fixed", "Replaced", "Added", "N/A"];
 
@@ -51,6 +52,7 @@
     "leanbot serial no.": "serial",
     "version": "version",
     "inspection by: [name]": "inspector",
+    "inspection date": "inspectionDate",
     "outcome *": "outcome",
     "outcome": "outcome",
     "visit location *": "visit",
@@ -64,6 +66,7 @@
     "failed visit (stays under repair / defective)": "failed",
     "repair will not be attempted again (sold only)": "stopTrying",
     "take defective serial out (leased only)": "leasedTakeOut",
+    "inspected": "inspected",
     "succeeded": "succeeded",
     "failed": "failed",
     "stoptrying": "stopTrying",
@@ -150,6 +153,35 @@
     return COLUMNS.map(csvEscape).join(",") + "\n";
   }
 
+  function inspectionDateOf(value) {
+    var text = String(value || "").trim();
+    if (!text) return { ok: true, iso: "" };
+    var serial = Number(text);
+    if (/^\d+(\.\d+)?$/.test(text) && serial > 20000 && serial < 80000) {
+      var utc = new Date(Date.UTC(1899, 11, 30) + Math.round(serial) * 86400000);
+      var year = utc.getUTCFullYear();
+      var month = utc.getUTCMonth() + 1;
+      var day = utc.getUTCDate();
+      text = year + "-" + (month < 10 ? "0" : "") + month + "-" + (day < 10 ? "0" : "") + day;
+    }
+    var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+    if (!match) return { ok: false };
+    var y = Number(match[1]);
+    var m = Number(match[2]);
+    var d = Number(match[3]);
+    var date = new Date(Date.UTC(y, m - 1, d));
+    if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return { ok: false };
+    return { ok: true, iso: match[1] + "-" + match[2] + "-" + match[3] };
+  }
+
+  function outcomeStatus(outcome) {
+    if (outcome === "succeeded") return "Fixed";
+    if (outcome === "stopTrying") return "Unrepairable";
+    if (outcome === "leasedTakeOut") return "Taken out";
+    if (outcome === "inspected") return "";
+    return "In progress";
+  }
+
   function summaryOf(cells, actionRequired, remarks) {
     var parts = cells.map(function (cell) { return cell.component + ": " + cell.word; });
     var text = parts.join("; ");
@@ -209,12 +241,14 @@
       var visitLocation = at("visit");
       var actionRequired = at("action");
       var remarks = at("remarks");
+      var inspectionRaw = at("inspectionDate");
+      var inspectionDate = inspectionDateOf(inspectionRaw);
       var filledParts = [];
       parts.forEach(function (part) {
         var word = String(cells[part.column] == null ? "" : cells[part.column]).trim();
         if (word) filledParts.push({ component: part.name, word: word });
       });
-      if (!serial && !version && !inspector && !outcomeLabel && !visitLocation && !actionRequired && !remarks && !filledParts.length) return;
+      if (!serial && !version && !inspector && !outcomeLabel && !visitLocation && !actionRequired && !remarks && !inspectionRaw && !filledParts.length) return;
       if (!serial) {
         errors.push("Row " + sourceRow + ": Leanbot Serial No. is required.");
         return;
@@ -235,6 +269,10 @@
       }
       if (!visitLocation) {
         errors.push("Row " + sourceRow + ": Visit Location is required.");
+        return;
+      }
+      if (!inspectionDate.ok) {
+        errors.push("Row " + sourceRow + ": Inspection Date must be yyyy-mm-dd.");
         return;
       }
       var mapped = [];
@@ -271,12 +309,13 @@
         inspector: inspector,
         outcome: outcome,
         visitLocation: visitLocation,
+        inspectionDate: inspectionDate.iso,
         remarks: remarks,
         actionRequired: actionRequired,
         sourceRow: sourceRow,
         cells: mapped,
         summary: summary,
-        status: outcome === "succeeded" ? "Fixed" : outcome === "stopTrying" ? "Unrepairable" : outcome === "leasedTakeOut" ? "Taken out" : "In progress"
+        status: outcomeStatus(outcome)
       });
     });
     if (errors.length) return { ok: false, errors: errors };
@@ -393,13 +432,16 @@
     var r;
     for (r = 0; r < COLUMNS.length; r++) header += inlineCell(columnLetter(r + 1) + "1", COLUMNS[r], "1");
     header += "</row>";
+    var dateCol = columnLetter(COLUMNS.indexOf("Inspection Date") + 1);
     var blanks = "";
     var line;
     for (line = 2; line <= entryRows + 1; line++) {
-      blanks += '<row r="' + line + '">' + inlineCell("B" + line, "", "2") + "</row>";
+      blanks += '<row r="' + line + '">' + inlineCell("B" + line, "", "2") + inlineCell(dateCol + line, "", "2") + "</row>";
     }
-    var partStart = columnLetter(7);
-    var partEnd = columnLetter(6 + PARTS.length);
+    var versionCol = columnLetter(COLUMNS.indexOf("Version") + 1);
+    var outcomeCol = columnLetter(COLUMNS.indexOf("Outcome *") + 1);
+    var partStart = columnLetter(COLUMNS.indexOf(PARTS[0]) + 1);
+    var partEnd = columnLetter(COLUMNS.indexOf(PARTS[PARTS.length - 1]) + 1);
     var choices = PART_CHOICES.join(",");
     var outcomeChoices = OUTCOMES.join(",");
     return '' +
@@ -408,8 +450,8 @@
       '<sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
       "<sheetData>" + header + blanks + "</sheetData>" +
       '<dataValidations count="3">' +
-      '<dataValidation type="list" allowBlank="1" showDropDown="0" showErrorMessage="1" errorTitle="Version" error="Enter V1, V2, or V3." sqref="C2:C' + (entryRows + 1) + '"><formula1>"V1,V2,V3"</formula1></dataValidation>' +
-      '<dataValidation type="list" allowBlank="1" showDropDown="0" showErrorMessage="1" errorTitle="Outcome" error="Choose a value from the list." sqref="D2:D' + (entryRows + 1) + '"><formula1>"' + xmlEscape(outcomeChoices) + '"</formula1></dataValidation>' +
+      '<dataValidation type="list" allowBlank="1" showDropDown="0" showErrorMessage="1" errorTitle="Version" error="Enter V1, V2, or V3." sqref="' + versionCol + "2:" + versionCol + (entryRows + 1) + '"><formula1>"V1,V2,V3"</formula1></dataValidation>' +
+      '<dataValidation type="list" allowBlank="1" showDropDown="0" showErrorMessage="1" errorTitle="Outcome" error="Choose a value from the list." sqref="' + outcomeCol + "2:" + outcomeCol + (entryRows + 1) + '"><formula1>"' + xmlEscape(outcomeChoices) + '"</formula1></dataValidation>' +
       '<dataValidation type="list" allowBlank="1" showDropDown="0" showErrorMessage="1" errorTitle="Part result" error="Choose a value from the list." sqref="' + partStart + "2:" + partEnd + (entryRows + 1) + '"><formula1>"' + xmlEscape(choices) + '"</formula1></dataValidation>' +
       "</dataValidations>" +
       '<tableParts count="1"><tablePart r:id="rId1"/></tableParts>' +
@@ -436,7 +478,9 @@
     var lines = [
       "One row is one Leanbot. Leave unused rows blank.",
       "Version must be V1, V2, or V3. It is not detected from the serial or the kit.",
+      "Inspection Date is optional. Type yyyy-mm-dd. A blank date uses the day the file is posted.",
       "Outcome and Visit Location are required. Use the dropdowns.",
+      "Inspected records the check only. Location, Sold or Leased, and Repair Status stay as they are.",
       "Part cells use the dropdown. Fixed and Replaced are separate choices.",
       "Fixed/Replaced does not choose Fixed or Replaced, so that word is not in the list.",
       "These part columns are components. They have no unit of measurement.",
