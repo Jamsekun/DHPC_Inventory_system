@@ -41,6 +41,7 @@
     year: "",
     kit: "",
     version: "",
+    leanbotSerial: "",
     leanbotView: "simple",
     inventorySort: { key: "name", dir: 1 },
     leanbotSort: { key: "serialNumber", dir: 1 },
@@ -323,6 +324,7 @@
 
   function leanbotRows() {
     return (data.leanbots || []).filter(function (unit) {
+      if (state.leanbotSerial && String(unit.serialNumber).toLowerCase().indexOf(state.leanbotSerial.toLowerCase()) === -1) return false;
       if (state.year && String(unit.yearArrived) !== state.year) return false;
       if (state.kit && unit.kitType !== state.kit) return false;
       if (state.version && unit.version !== state.version) return false;
@@ -1220,6 +1222,11 @@
       renderInventory();
       renderRepairs();
       renderHistory();
+    });
+    document.getElementById("leanbot-serial").addEventListener("input", function (event) {
+      state.leanbotSerial = String(event.target.value || "").trim();
+      state.leanbotPage = 1;
+      renderLeanbots();
     });
     document.getElementById("year-filter").addEventListener("change", function (event) {
       state.year = event.target.value;

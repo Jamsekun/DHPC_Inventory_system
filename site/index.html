@@ -97,6 +97,10 @@
         </div>
         <div class="toolbar">
           <div class="field-inline">
+            <label for="leanbot-serial">Serial number</label>
+            <input id="leanbot-serial" type="search" placeholder="000001" autocomplete="off">
+          </div>
+          <div class="field-inline">
             <label for="year-filter">Year arrived</label>
             <select id="year-filter">
               <option value="">All years</option>
@@ -431,7 +435,7 @@
         <p class="insight">The lists on Overview, Inventory, Repairs, and History start as the sample in this page. They are replaced when the connected spreadsheet can be read. Posts go to the web app link in the box. That link comes from the page configuration, which is the only difference between the live page and the test page.</p>
         <ol class="steps">
           <li><strong>1. Overview</strong> See how many Leanbots are ready to go out, already out, or cannot go out. Green means ready. Blue means already out. Red means cannot go out.</li>
-          <li><strong>2. Inventory</strong> Look up a Leanbot by the year it arrived, the kit, or the version. Parts and office supplies are listed under the Leanbots.</li>
+          <li><strong>2. Inventory</strong> Look up a Leanbot by serial number, the year it arrived, the kit, or the version. Parts and office supplies are listed under the Leanbots.</li>
           <li><strong>3. Leanbot Repairs</strong> See which units are waiting, being fixed, already fixed, or cannot be fixed.</li>
           <li><strong>4. Leanbot History</strong> Choose a kit, type a serial, and choose a version. The notes for that one Leanbot show in date order.</li>
           <li><strong>5. Monthly Report</strong> See how many Leanbots are ready this month, then download the CSV. The download does not change the sheet.</li>

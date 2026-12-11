@@ -12,3 +12,4 @@
 - Pushed and deployed the updated Apps Script to the test project (`DHPC_System_Test`), and published the changes to GitHub.
 - The page reads Leanbot rows through `site/js/sheet-read.js`, so that file maps the same 21 fields.
 - Advanced view keeps the Serial Number column pinned. Its background is the page color so columns scrolling underneath do not show through.
+- The Leanbots toolbar has a serial-number search. It matches any part of the serial as text, including leading zeros.

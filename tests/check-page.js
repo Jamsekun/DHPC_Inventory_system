@@ -23,6 +23,12 @@ function el(tag) {
     setAttribute: function (name, value) { this.attributes[name] = value; },
     getAttribute: function (name) { return this.attributes[name]; },
     addEventListener: function () {},
+    classList: {
+      toggle: function () {},
+      add: function () {},
+      remove: function () {},
+      contains: function () { return false; }
+    },
     getBoundingClientRect: function () { return { top: 0, left: 0, width: 0, height: 0 }; },
     removeAttribute: function (name) { delete this.attributes[name]; }
   };
@@ -44,7 +50,7 @@ var document = {
   documentElement: { setAttribute: function () {}, getAttribute: function () { return "light"; } },
   body: el("body")
 };
-["notice", "overview-insight", "inventory-insight", "repairs-insight", "stats", "leanbot-table", "inventory-table", "repairs-table", "leanbot-pager", "stock-pager", "repairs-pager", "inventory-count", "repairs-count", "year-filter", "kit-filter", "version-filter", "category-filter", "status-filter", "visit-filter", "repair-from", "repair-to", "history-kit", "history-version", "history-serial", "history-results", "history-timeline", "history-pager", "search", "theme-btn", "menu-btn", "backdrop", "repair-template-btn", "repair-upload", "monthly-download-btn", "monthly-notice", "chart-category", "chart-months", "chart-faults"].forEach(function (id) {
+["notice", "overview-insight", "inventory-insight", "repairs-insight", "stats", "leanbot-table", "inventory-table", "repairs-table", "leanbot-pager", "stock-pager", "repairs-pager", "inventory-count", "repairs-count", "year-filter", "kit-filter", "version-filter", "leanbot-serial", "category-filter", "status-filter", "visit-filter", "repair-from", "repair-to", "history-kit", "history-version", "history-serial", "history-results", "history-timeline", "history-pager", "search", "theme-btn", "menu-btn", "backdrop", "repair-template-btn", "repair-upload", "monthly-download-btn", "monthly-notice", "chart-category", "chart-months", "chart-faults"].forEach(function (id) {
   var node = el("div");
   node.id = id;
   node.appendChild = function (child) { this.children.push(child); return child; };
