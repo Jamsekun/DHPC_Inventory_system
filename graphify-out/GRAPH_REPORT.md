@@ -1,17 +1,17 @@
-# Graph Report - DHPC_Inventory_System  (2026-12-10)
+# Graph Report - DHPC_Inventory_System  (2026-12-11)
 
 ## Corpus Check
-- 57 files · ~87,373 words
+- 57 files · ~88,846 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 8 file(s) not represented in the graph (top: (none) 3, .mdc 2, .csv 2)
+- Unclassified: 9 file(s) not represented in the graph (top: (none) 3, .mdc 2, .csv 2)
 
 ## Summary
-- 800 nodes · 1475 edges · 50 communities (41 shown, 9 thin omitted)
+- 807 nodes · 1486 edges · 51 communities (42 shown, 9 thin omitted)
 - Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 33 edges (avg confidence: 0.89)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `3ed92b44`
+- Built from commit: `a1169bf2`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -32,6 +32,7 @@
 - pages-transactions/SKILL.md
 - repo-safety/SKILL.md
 - site/README.md
+- Phases
 - appsscript.json
 - charts.js
 - LeanbotPosting.gs
@@ -61,14 +62,13 @@
 - views-reports.test.js
 - leanbot-posting-rules.test.js
 - materials-posting-rules.test.js
-- deflatedSheet
 
 ## God Nodes (most connected - your core abstractions)
 1. `DHPC Inventory System --- Complete Planning Blueprint` - 22 edges
 2. `renderRepairs()` - 19 edges
 3. `failPlan_()` - 18 edges
-4. `bind()` - 17 edges
-5. `Decision Log` - 17 edges
+4. `Decision Log` - 18 edges
+5. `bind()` - 17 edges
 6. `el()` - 16 edges
 7. `renderInventory()` - 16 edges
 8. `renderLeanbots()` - 15 edges
@@ -90,22 +90,22 @@
 ## Import Cycles
 - None detected.
 
-## Communities (50 total, 9 thin omitted)
+## Communities (51 total, 9 thin omitted)
 
 ### Community 0 - "DHPC Inventory System --- Complete Planning Blueprint"
 Cohesion: 0.18
 Nodes (11): 11. Input interfaces and menus, 12. Automated views, 13. Dashboard, 16. Backup and recovery, 17. Availability and concurrency, 18. System audit and configuration sheets, 1. Project goals, 20. Development principles and acceptance requirements (+3 more)
 
 ### Community 1 - "Decision Log.md"
-Cohesion: 0.05
-Nodes (39): Backlog, Done when, Goal, Out of scope, Phase A — Master and reference, Phase B — Transactions, Phase C — Stock status and views, Phases (+31 more)
+Cohesion: 0.07
+Nodes (30): Backlog, Done when, Goal, Out of scope, Phase A — Master and reference, Phase B — Transactions, Phase C — Stock status and views, Phases (+22 more)
 
 ### Community 2 - "graphify-recall.py"
 Cohesion: 0.17
 Nodes (12): emit(), finish(), first_seed(), log(), main(), parse_graph(), pick_note(), rel_source() (+4 more)
 
 ### Community 3 - "SheetStructure.gs"
-Cohesion: 0.10
+Cohesion: 0.09
 Nodes (17): Later, when you ask, Sheet structure, applyFixedTextFormats_(), ensureSheetStructure(), writeHeaderRow_(), sheet-structure, Done when, Goal (+9 more)
 
 ### Community 4 - "Phases"
@@ -130,7 +130,7 @@ Nodes (22): 1. Establish the Objective, 1. Verdict, 2. Challenge Assumptions, 2.
 
 ### Community 9 - "Decision Log"
 Cohesion: 0.12
-Nodes (16): DEC-2026-12-09-001 Workflow and Graphify, DEC-2026-12-09-002 Approved blueprint and the Leanbot serial number, DEC-2026-12-09-003 Static site and the sheet, DEC-2026-12-09-004 Graphify query only, DEC-2026-12-09-005 Five delivery plans, DEC-2026-12-09-006 Named live spreadsheet, DEC-2026-12-09-007 Named Apps Script project, DEC-2026-12-09-008 Office repair returns to the school (+8 more)
+Nodes (17): DEC-2026-12-09-001 Workflow and Graphify, DEC-2026-12-09-002 Approved blueprint and the Leanbot serial number, DEC-2026-12-09-003 Static site and the sheet, DEC-2026-12-09-004 Graphify query only, DEC-2026-12-09-005 Five delivery plans, DEC-2026-12-09-006 Named live spreadsheet, DEC-2026-12-09-007 Named Apps Script project, DEC-2026-12-09-008 Office repair returns to the school (+9 more)
 
 ### Community 10 - "Phases"
 Cohesion: 0.20
@@ -138,11 +138,15 @@ Nodes (10): Done when, Goal, Out of scope, Phase A — Corrections and cancellat
 
 ### Community 11 - "app.js"
 Cohesion: 0.09
-Nodes (58): applyCheckingUpdates(), bind(), cell(), chartPayload(), countPhrase(), describeCharts(), downloadText(), el() (+50 more)
+Nodes (59): applyCheckingUpdates(), bind(), cell(), chartPayload(), countPhrase(), describeCharts(), downloadText(), el() (+51 more)
 
 ### Community 12 - "LeanbotPostingRules.gs"
-Cohesion: 0.09
-Nodes (57): applyStoredMaterialTx_(), assignmentError_(), auditText_(), checkingCondition_(), checklistForKit_(), checklistLine_(), checklistView_(), commitMasterFields_() (+49 more)
+Cohesion: 0.08
+Nodes (58): applyStoredMaterialTx_(), assignmentError_(), auditText_(), checkingCondition_(), checklistForKit_(), checklistLine_(), checklistView_(), commitMasterFields_() (+50 more)
+
+### Community 16 - "Phases"
+Cohesion: 0.22
+Nodes (9): Done when, Goal, Out of scope, Phase A — Automated views, Phase B — Dashboard, Phase C — Monthly reports, Phase D — Search and export, Phases (+1 more)
 
 ### Community 18 - "appsscript.json"
 Cohesion: 0.25
@@ -205,7 +209,7 @@ Cohesion: 0.20
 Nodes (8): doGet(), doPost(), handleWebAppPostRaw_(), jsonOutput_(), readBoundSheet_(), cellText_(), table_(), routeWebAppPost_()
 
 ### Community 35 - "submit.js"
-Cohesion: 0.21
+Cohesion: 0.20
 Nodes (17): batchSummary(), bindUpload(), errorText(), fillNamed(), fillSelect(), formatDuration(), hideBulk(), postAction() (+9 more)
 
 ### Community 36 - "Views.gs"
@@ -241,15 +245,15 @@ Cohesion: 0.23
 Nodes (11): cellText(), dateFromLine(), detailForWord(), loadFromSheet(), loadGviz(), notesOverlap(), objectsFromTable(), pageShape() (+3 more)
 
 ### Community 44 - "write-templates.js"
-Cohesion: 0.13
-Nodes (15): columnLetter(), ExcelJS, fs, KITS, LOCATIONS, main(), MOVEMENTS, OUT (+7 more)
+Cohesion: 0.15
+Nodes (15): columnLetter(), fs, KITS, LOCATIONS, main(), MOVEMENTS, OUT, PARTNERS (+7 more)
 
 ### Community 45 - "views-reports.test.js"
 Cohesion: 0.24
 Nodes (4): metric(), one(), rows(), where()
 
 ### Community 47 - "leanbot-posting-rules.test.js"
-Cohesion: 0.32
+Cohesion: 0.28
 Nodes (3): assert(), putMaster(), register()
 
 ### Community 49 - "materials-posting-rules.test.js"
@@ -267,12 +271,12 @@ _Questions this graph is uniquely positioned to answer:_
 - **Are the 3 inferred relationships involving `bind()` (e.g. with `hideTip()` and `show()`) actually correct?**
   _`bind()` has 3 INFERRED edges - model-reasoned connections that need verification._
 - **Should `Decision Log.md` be split into smaller, more focused modules?**
-  _Cohesion score 0.05493863237872589 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.06938775510204082 - nodes in this community are weakly interconnected._
 - **Why does `Hub` connect `LeanbotPosting.gs` to `Decision Log.md`?**
   _High betweenness centrality (0.073) - this node is a cross-community bridge._
 - **Should `SheetStructure.gs` be split into smaller, more focused modules?**
-  _Cohesion score 0.09782608695652174 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.09333333333333334 - nodes in this community are weakly interconnected._
 - **Why does `Decision Log` connect `Decision Log` to `Decision Log.md`, `LeanbotPostingRules.gs`?**
-  _High betweenness centrality (0.065) - this node is a cross-community bridge._
+  _High betweenness centrality (0.068) - this node is a cross-community bridge._
 - **Should `ViewsRules.gs` be split into smaller, more focused modules?**
   _Cohesion score 0.1026827012025902 - nodes in this community are weakly interconnected._

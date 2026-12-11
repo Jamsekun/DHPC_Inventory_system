@@ -2,8 +2,14 @@
    ExcelJS produces a workbook Excel will open. The page does not build these files. */
 const fs = require("fs");
 const path = require("path");
-const ExcelJS = require("exceljs");
 const repair = require("../site/js/repair-bulk.js");
+
+let ExcelJS = null;
+try {
+  ExcelJS = require("exceljs");
+} catch (err) {
+  ExcelJS = null;
+}
 
 const OUT = path.join(__dirname, "..", "site", "templates");
 const ROWS = 40;
@@ -111,27 +117,44 @@ async function writeTemplate(fileName, sheetName, columns, notes) {
   console.log(fileName);
 }
 
+function registerSpec() {
+  return {
+    sheetName: "Register",
+    columns: [
+      { header: "Serial Number", text: true },
+      { header: "Kit Type", list: KITS },
+      { header: "Version", list: VERSIONS },
+      { header: "Acquisition Date", text: true },
+      { header: "Sold or Leased", list: SALES },
+      { header: "Physical Location", list: LOCATIONS },
+      { header: "Assigned School", list: SCHOOLS },
+      { header: "Assigned Business Partner", list: PARTNERS },
+      { header: "Remarks" }
+    ],
+    notes: [
+      "One row is one new Leanbot. Leave unused rows blank.",
+      "Serial Number cells are text. Type 000000 with the zeros.",
+      "Kit Type, Version, Sold or Leased, location, school, and partner use the dropdowns.",
+      "Acquisition Date is required. Type yyyy-mm-dd, such as 2026-03-15. Year Arrived on the sheet is that year.",
+      "Version must be V1, V2, or V3.",
+      "Sold or Leased must be Sold, Leased, or N/A.",
+      "Do not add a column."
+    ]
+  };
+}
+
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
-  await writeTemplate("leanbot-register-template.xlsx", "Register", [
-    { header: "Serial Number", text: true },
-    { header: "Kit Type", list: KITS },
-    { header: "Version", list: VERSIONS },
-    { header: "Year Arrived" },
-    { header: "Sold or Leased", list: SALES },
-    { header: "Physical Location", list: LOCATIONS },
-    { header: "Assigned School", list: SCHOOLS },
-    { header: "Assigned Business Partner", list: PARTNERS },
-    { header: "Remarks" }
-  ], [
-    "One row is one new Leanbot. Leave unused rows blank.",
-    "Serial Number cells are text. Type 000000 with the zeros.",
-    "Kit Type, Version, Sold or Leased, location, school, and partner use the dropdowns.",
-    "Year Arrived is required. Type four digits, such as 2026.",
-    "Version must be V1, V2, or V3.",
-    "Sold or Leased must be Sold, Leased, or N/A.",
-    "Do not add a column."
-  ]);
+  if (!ExcelJS) {
+    const sheets = require("../site/js/sheet-template.js");
+    const spec = registerSpec();
+    fs.writeFileSync(path.join(OUT, "leanbot-register-template.xlsx"), Buffer.from(sheets.workbook(spec)));
+    console.log("leanbot-register-template.xlsx");
+    console.log("exceljs is not installed, so the movement and checking templates were left as they are.");
+    return;
+  }
+  const register = registerSpec();
+  await writeTemplate("leanbot-register-template.xlsx", register.sheetName, register.columns, register.notes);
   await writeTemplate("leanbot-movement-template.xlsx", "Movement", [
     { header: "Movement Type", list: MOVEMENTS },
     { header: "Serial Number", text: true },

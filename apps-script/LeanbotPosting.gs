@@ -560,7 +560,9 @@ function commitRepairCheckingBulk_(store, request) {
   planned.updates.forEach(function (update) {
     var master = findLeanbot_(store, update.serialNumber);
     var current = masterStateFromRow_(master.values);
-    var disagreement = repairAgreesWithInspection_(update.outcome, checkingCondition_(update.cells));
+    var requiredNames = requiredCheckingParts_(begun.context, current.kitType, current.version);
+    var condition = checkingCondition_(update.cells, requiredNames);
+    var disagreement = repairAgreesWithInspection_(update.outcome, condition);
     if (disagreement) {
       planErrors.push(leanbotError_(update.serialNumber, 'VALIDATION', disagreement));
       return;
@@ -575,20 +577,39 @@ function commitRepairCheckingBulk_(store, request) {
       planErrors = planErrors.concat(repairPlan.errors);
       return;
     }
-    ready.push({ update: update, master: master, current: current, plan: repairPlan });
+    ready.push({ update: update, master: master, current: current, plan: repairPlan, condition: condition });
   });
   if (planErrors.length) return { ok: false, errors: planErrors };
   var txn = nextSequenceIds_(usedIds_(store, 'TXN'), 'TXN', 1)[0];
+  var inspectionIds = nextSequenceIds_(usedIds_(store, 'INS'), 'INS', ready.length);
   var repairRows = [];
+  var inspections = [];
   var componentRows = [];
   var movements = [];
   var audits = [];
   var masterWrites = [];
   var updated = [];
-  ready.forEach(function (item) {
+  ready.forEach(function (item, index) {
     var update = item.update;
     var human = String(update.remarks || '').trim();
     var patch = copyPatch_(item.plan.patch);
+    var inspectionId = inspectionIds[index];
+    var complete = item.condition === 'Functional' || item.condition === 'Defective';
+    patch.repairStatus = repairMasterStatus_(update.outcome, item.current);
+    if (complete) {
+      patch.latestInspectionId = inspectionId;
+      patch.latestInspectionDate = begun.transactionDate;
+    }
+    inspections.push({
+      'Inspection ID': inspectionId,
+      'Transaction ID / Transaction Reference': txn,
+      'Serial Number': update.serialNumber,
+      'Inspection Date': begun.transactionDate,
+      'Completion': complete ? 'Complete' : 'Draft',
+      'Overall Condition': item.condition,
+      'Processed By': begun.user.displayName,
+      'System Timestamp': begun.now
+    });
     if (human) {
       var line = dated + ': ' + human;
       patch.remarks = item.current.remarks ? item.current.remarks + '\n' + line : line;
@@ -646,6 +667,7 @@ function commitRepairCheckingBulk_(store, request) {
   });
   var headerChecks = [
     { sheet: 'LEANBOT_REPAIR_LOG', keys: Object.keys(repairRows[0]) },
+    { sheet: 'LEANBOT_INSPECTION_LOG', keys: Object.keys(inspections[0]) },
     { sheet: 'AUDIT_LOG', keys: Object.keys(audits[0]) },
     { sheet: 'LEANBOT_MASTER', keys: Object.keys(masterWrites[0].values) }
   ];
@@ -659,6 +681,8 @@ function commitRepairCheckingBulk_(store, request) {
     if (!wrote.ok) return missingColumnResult_(wrote.missing);
   }
   wrote = store.appendObjects('LEANBOT_REPAIR_LOG', repairRows);
+  if (!wrote.ok) return missingColumnResult_(wrote.missing);
+  wrote = store.appendObjects('LEANBOT_INSPECTION_LOG', inspections);
   if (!wrote.ok) return missingColumnResult_(wrote.missing);
   if (componentRows.length) {
     wrote = store.appendObjects('INSPECTION_COMPONENT_DETAILS', componentRows);
@@ -845,9 +869,10 @@ function buildLeanbotContext_(store) {
       kitType: String(row.values['Kit Type'] || '').trim(),
       version: String(row.values['Version'] || '').trim(),
       materialId: String(row.values['Material ID'] || '').trim(),
+      componentName: String(row.values['Component Name'] || '').trim(),
       required: isRequiredMark_(row.values['Required'])
     };
-  }).filter(function (row) { return row.materialId; });
+  }).filter(function (row) { return row.materialId || row.componentName; });
   var materialRows = store.listRows('MATERIALS_MASTER').map(function (row) { return row.values; });
   var materialIds = {};
   materialRows.forEach(function (row) {

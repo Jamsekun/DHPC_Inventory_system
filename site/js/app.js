@@ -343,6 +343,12 @@
     return (window.DHPC_REPAIR_BULK && window.DHPC_REPAIR_BULK.parts) || [];
   }
 
+  function repairPartsFor(kitType) {
+    var lists = window.DHPC_REPAIR_BULK && window.DHPC_REPAIR_BULK.kitParts;
+    if (lists && lists[kitType] && lists[kitType].length) return lists[kitType];
+    return repairParts();
+  }
+
   function repairCountText(parts) {
     var missing = 0;
     var defective = 0;
@@ -477,7 +483,6 @@
       if (key === "visitLocation") return row.visitLocation || "";
       return repairCountText(row.parts);
     });
-    var names = repairParts();
     var table = document.getElementById("repairs-table");
     table.textContent = "";
     var head = el("div", "data-head");
@@ -507,6 +512,12 @@
       var index = slice.start + offset;
       var key = [row.unitId, row.dateIn, row.visitLocation, row.outcome, index].join("|");
       var open = state.repairOpen === key;
+      var kitType = row.kitType;
+      if (!kitType) {
+        var unit = (data.leanbots || []).filter(function (item) { return item.serialNumber === row.unitId; })[0];
+        kitType = unit ? unit.kitType : "";
+      }
+      var names = repairPartsFor(kitType);
       var byName = {};
       (row.parts || []).forEach(function (part) { byName[part.component] = part; });
       var line = el("div", "data-row");
@@ -540,9 +551,9 @@
       names.forEach(function (name) {
         var part = byName[name] || {};
         grid.appendChild(el("span", "repair-part-name", name));
-        grid.appendChild(el("span", "", part.presence || "\u2014"));
-        grid.appendChild(el("span", "", part.functionality || "\u2014"));
-        grid.appendChild(el("span", "", part.action || "\u2014"));
+        grid.appendChild(el("span", "repair-part-value", part.presence || "\u2014"));
+        grid.appendChild(el("span", "repair-part-value", part.functionality || "\u2014"));
+        grid.appendChild(el("span", "repair-part-value", part.action || "\u2014"));
       });
       panel.appendChild(grid);
       table.appendChild(panel);
@@ -934,8 +945,11 @@
       item.appendChild(mark);
       var label = historyDateLabel(event.date);
       var copy = label && event.note ? label + ": " + event.note : (event.note || label);
-      item.appendChild(el("p", "timeline-copy", copy));
-      if (event.partsLine) item.appendChild(el("p", "timeline-parts", event.partsLine));
+      var body = document.createElement("div");
+      body.className = "timeline-body";
+      body.appendChild(el("p", "timeline-copy", copy));
+      if (event.partsLine) body.appendChild(el("p", "timeline-parts", event.partsLine));
+      item.appendChild(body);
       list.appendChild(item);
     });
     timeline.appendChild(list);

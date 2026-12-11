@@ -105,6 +105,7 @@ function register(store, serial) {
     version: 'V1',
     soldOrLeased: 'N/A',
     physicalLocation: 'Black Box A',
+    acquisitionDate: '2026-01-15',
     processedBy: 'James Balolong'
   });
 }

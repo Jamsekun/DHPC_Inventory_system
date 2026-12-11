@@ -108,6 +108,7 @@ function register(store, overrides) {
     version: 'V1',
     soldOrLeased: 'Sold',
     physicalLocation: 'Black Box A',
+    acquisitionDate: '2026-01-15',
     processedBy: 'James Balolong'
   };
   Object.keys(overrides || {}).forEach(function (key) { request[key] = overrides[key]; });
@@ -561,6 +562,7 @@ assert(
       version: 'V1',
       soldOrLeased: 'Leased',
       physicalLocation: 'Black Box A',
+      acquisitionDate: '2026-01-15',
       processedBy: 'James Balolong'
     });
   }, {
@@ -649,6 +651,12 @@ assert(
   assert(added && added['RGB LEDs'] === 'Added' && added['Left Servo'] === 'Missing', 'each part word is on the same row');
   assert(rows(store, 'MATERIALS_TRANSACTION_LOG').length === 0, 'a checking file has no Material ID, so stock is unchanged');
   assert(good.updated[1].status === 'In progress', 'a missing part stays in progress');
+  assert(master(store, 'LB-1')['Repair Status'] === 'In progress', 'a failed check with no school stores In progress');
+  assert(!master(store, 'LB-1')['Latest Inspection ID'], 'an incomplete check does not stamp the latest inspection id');
+  var draft = rows(store, 'LEANBOT_INSPECTION_LOG').filter(function (row) { return row['Serial Number'] === 'LB-1'; })[0];
+  assert(draft && draft.Completion === 'Draft', 'an incomplete check is a draft inspection');
+  assert(master(store, 'LB-2')['Repair Status'] === 'Under Repair', 'a failed check at a school stores Under Repair');
+  assert(master(store, 'LB-2')['Latest Inspection ID'], 'a defective check stamps the latest inspection id');
 
   var logCount = rows(store, 'LEANBOT_REPAIR_LOG').length;
   var held = context.commitRepairCheckingBulk_(store, {
@@ -693,6 +701,12 @@ assert(
   })[0];
   assert(schoolRow && schoolRow['Visit Location'] === 'ICA', 'the succeeded repair stores the visit');
   assert(rows(store, 'MATERIALS_TRANSACTION_LOG').length === 0, 'the checking file still posts no stock');
+  assert(master(store, 'LB-2')['Repair Status'] === 'Fixed', 'a succeeded check stores Fixed');
+  var finished = rows(store, 'LEANBOT_INSPECTION_LOG').filter(function (row) {
+    return row['Serial Number'] === 'LB-2' && row.Completion === 'Complete' && row['Overall Condition'] === 'Functional';
+  }).pop();
+  assert(finished && master(store, 'LB-2')['Latest Inspection ID'] === finished['Inspection ID'], 'the latest inspection id is the completed check');
+  assert(master(store, 'LB-2')['Latest Completed Inspection Date'], 'the completed check stores its date');
 
   var afterSuccess = rows(store, 'LEANBOT_REPAIR_LOG').length;
   var unknown = context.commitRepairCheckingBulk_(store, {
@@ -754,11 +768,11 @@ assert(
   var result = context.commitLeanbotRegistrationBatch_(store, {
     processedBy: 'James Balolong',
     rows: [
-      { serialNumber: '000010', kitType: 'Standard Kit', version: 'V1', soldOrLeased: 'Sold', physicalLocation: 'Black Box A' },
-      { serialNumber: '000011', kitType: 'Standard Kit', version: 'V1', soldOrLeased: 'Leased', physicalLocation: 'Black Box A' },
-      { serialNumber: '000012', kitType: 'Standard Kit', version: 'V1', soldOrLeased: 'N/A', physicalLocation: 'Black Box A' },
-      { serialNumber: '000010', kitType: 'Standard Kit', version: 'V1', soldOrLeased: 'Sold', physicalLocation: 'Black Box A' },
-      { serialNumber: '000013', kitType: 'Missing Kit', version: 'V1', soldOrLeased: 'Sold', physicalLocation: 'Black Box A' }
+      { serialNumber: '000010', kitType: 'Standard Kit', version: 'V1', soldOrLeased: 'Sold', physicalLocation: 'Black Box A', acquisitionDate: '2024-06-01' },
+      { serialNumber: '000011', kitType: 'Standard Kit', version: 'V1', soldOrLeased: 'Leased', physicalLocation: 'Black Box A', acquisitionDate: '2025-02-02' },
+      { serialNumber: '000012', kitType: 'Standard Kit', version: 'V1', soldOrLeased: 'N/A', physicalLocation: 'Black Box A', acquisitionDate: '2026-11-03' },
+      { serialNumber: '000010', kitType: 'Standard Kit', version: 'V1', soldOrLeased: 'Sold', physicalLocation: 'Black Box A', acquisitionDate: '2024-06-01' },
+      { serialNumber: '000013', kitType: 'Missing Kit', version: 'V1', soldOrLeased: 'Sold', physicalLocation: 'Black Box A', acquisitionDate: '2026-01-04' }
     ]
   });
   assert(result.ok, 'five-row batch returns ' + JSON.stringify(result.errors || result));
@@ -769,6 +783,42 @@ assert(
   var saved = master(store, '000010');
   assert(saved && saved['Serial Number'] === '000010', 'leading zeros stay on the master row');
   assert(rows(store, 'AUDIT_LOG').length > 0, 'the batch still writes the audit log');
+})();
+
+(function standardKitCheckIgnoresIotParts() {
+  assert(context.DHPC_KIT_PARTS['IoT kit'].length === 27, 'IoT kit has every checking part');
+  assert(context.DHPC_KIT_PARTS['Advanced kit'].length === 20, 'Advanced kit drops the seven IoT-only parts');
+  assert(context.DHPC_KIT_PARTS['Standard Kit'].length === 17, 'Standard Kit drops the three sensor parts');
+  assert(context.DHPC_KIT_PARTS['Advanced kit'].indexOf('WiFi Module ESP-01S') === -1, 'Advanced kit has no WiFi module');
+  assert(context.DHPC_KIT_PARTS['Standard Kit'].indexOf('Gyro Sensor MPU6050') === -1, 'Standard Kit has no gyro');
+  var config = context.DHPC_SHEET_STRUCTURE.filter(function (sheet) { return sheet.name === 'KIT_COMPONENT_CONFIG'; })[0];
+  assert(config.columns.some(function (column) { return column.name === 'Component Name'; }), 'KIT_COMPONENT_CONFIG has Component Name');
+  var store = fixture();
+  putMaster(store, { serialNumber: 'STD-1', physicalLocation: 'ICA', assignedSchool: 'ICA' });
+  var cells = context.DHPC_KIT_PARTS['Standard Kit'].map(function (name) {
+    return { component: name, word: 'Working' };
+  });
+  var posted = context.commitRepairCheckingBulk_(store, {
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'STD-1', version: 'V1', outcome: 'succeeded', visitLocation: 'ICA', cells: cells }]
+  });
+  assert(posted.ok, 'a Standard Kit check does not need IoT-only parts ' + JSON.stringify(posted.errors || posted));
+  assert(master(store, 'STD-1')['Overall Condition'] === 'Functional', 'the standard parts make the kit Functional');
+  assert(master(store, 'STD-1')['Repair Status'] === 'Fixed', 'the succeeded standard check stores Fixed');
+})();
+
+(function acquisitionDateSetsYear() {
+  var store = fixture();
+  var posted = register(store, { serialNumber: 'YR-1', acquisitionDate: '2024-08-19', yearArrived: '1999' });
+  assert(posted.ok, 'a dated registration is accepted ' + JSON.stringify(posted.errors || posted));
+  assert(master(store, 'YR-1')['Acquisition Date'] === '2024-08-19', 'the acquisition date is stored');
+  assert(master(store, 'YR-1')['Year Arrived'] === '2024', 'Year Arrived comes from the acquisition date');
+  var missing = register(store, { serialNumber: 'YR-2', acquisitionDate: '' });
+  assert(!missing.ok && /Acquisition Date/.test(missing.errors[0].message), 'a missing acquisition date is rejected');
+  assert(!master(store, 'YR-2'), 'a rejected date writes no master');
+  var fromSerial = register(store, { serialNumber: 'YR-3', acquisitionDate: '44927' });
+  assert(fromSerial.ok, 'an Excel date serial is accepted ' + JSON.stringify(fromSerial.errors || fromSerial));
+  assert(master(store, 'YR-3')['Year Arrived'] === '2023', 'an Excel date serial becomes the arrival year ' + master(store, 'YR-3')['Acquisition Date']);
 })();
 
 if (failed) {

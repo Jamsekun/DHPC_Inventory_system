@@ -239,8 +239,16 @@
       var parts = partsForRepair(serial, txn, details);
       var display = shape(raw, parts);
       var outcome = String(row.Outcome || "").trim();
+      var kitType = "";
+      view.some(function (master) {
+        var masterSerial = master["Serial Number"] === null || master["Serial Number"] === undefined ? "" : String(master["Serial Number"]).trim();
+        if (masterSerial !== serial) return false;
+        kitType = String(master["Kit Type"] || "");
+        return true;
+      });
       return {
         unitId: serial,
+        kitType: kitType,
         issue: display.issue || String(row["Transaction Type"] || ""),
         dateIn: String(row["System Timestamp"] || "").slice(0, 10),
         dateClosed: "",

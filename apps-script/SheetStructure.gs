@@ -123,6 +123,34 @@ var DHPC_SEED_COMPONENTS = [
   'Power Button'
 ];
 
+var DHPC_ADVANCED_EXCLUDED_PARTS = [
+  'WiFi Module ESP-01S',
+  'Soil Moisture Sensor HW-390',
+  'Temperature & Humidity Sensor BME/BMP280 (0x76, A4/A5)',
+  'Pulse Oximeter MAX30102',
+  'OLED Display SSD1306 128\u00d764 I2C',
+  'Motion Detector HC-SR501',
+  'IOT Extension'
+];
+
+var DHPC_STANDARD_EXCLUDED_PARTS = DHPC_ADVANCED_EXCLUDED_PARTS.concat([
+  'Color & Gesture Sensor APDS-9960',
+  'Sound Sensor MAX4466',
+  'Gyro Sensor MPU6050'
+]);
+
+function dhpcPartsExcept_(excluded) {
+  var skip = {};
+  (excluded || []).forEach(function (name) { skip[name] = true; });
+  return DHPC_SEED_COMPONENTS.filter(function (name) { return !skip[name]; });
+}
+
+var DHPC_KIT_PARTS = {
+  'IoT kit': DHPC_SEED_COMPONENTS.slice(),
+  'Advanced kit': dhpcPartsExcept_(DHPC_ADVANCED_EXCLUDED_PARTS),
+  'Standard Kit': dhpcPartsExcept_(DHPC_STANDARD_EXCLUDED_PARTS)
+};
+
 var DHPC_SEED_OFFICE_MATERIALS = [
   'Masking Tape',
   'Packaging Tape',
@@ -391,12 +419,13 @@ var DHPC_SHEET_STRUCTURE = [
     protection: DHPC_PROTECTION.master,
     primaryKey: [],
     headersAreComplete: false,
-    note: 'Section 5.1 checklist by Kit Type + Version. Material ID is the component link from section 5.2. Required marks the components that affect completion and overall condition. The plan does not list a component-name column, so none is added.',
+    note: 'Section 5.1 checklist by Kit Type + Version. Component Name is the checking-column part. The same parts apply to V1, V2, and V3. Material ID stays the optional stock link from section 5.2 and is blank until a part is linked. Required Yes means the part is on that kit and counts toward completion.',
     columns: [
       column_('Kit Type', '5.1', 'stored'),
       column_('Version', '5.1', 'stored'),
-      column_('Material ID', '5.2', 'stored'),
-      column_('Required', '5.1', 'stored', { note: 'Yes marks a required component. Only required components affect completion and overall condition.' })
+      column_('Material ID', '5.2', 'stored', { optional: true }),
+      column_('Component Name', '5.1', 'stored', { optional: true }),
+      column_('Required', '5.1', 'stored', { note: 'Yes marks a part the kit includes. Only those parts affect completion and overall condition. A blank cell on a part the kit does not include does not make the check Incomplete.' })
     ]
   }),
   fieldedSheet_({

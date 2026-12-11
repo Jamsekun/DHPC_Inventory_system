@@ -788,9 +788,35 @@
     return checklistView(used, human);
   }
 
+  var ADVANCED_EXCLUDED = [
+    "WiFi Module ESP-01S",
+    "Soil Moisture Sensor HW-390",
+    "Temperature & Humidity Sensor BME/BMP280 (0x76, A4/A5)",
+    "Pulse Oximeter MAX30102",
+    "OLED Display SSD1306 128\u00d764 I2C",
+    "Motion Detector HC-SR501",
+    "IOT Extension"
+  ];
+  var STANDARD_EXCLUDED = ADVANCED_EXCLUDED.concat([
+    "Color & Gesture Sensor APDS-9960",
+    "Sound Sensor MAX4466",
+    "Gyro Sensor MPU6050"
+  ]);
+  function partsExcept(excluded) {
+    var skip = {};
+    excluded.forEach(function (name) { skip[name] = true; });
+    return PARTS.filter(function (name) { return !skip[name]; });
+  }
+  var KIT_PARTS = {
+    "IoT kit": PARTS.slice(),
+    "Advanced kit": partsExcept(ADVANCED_EXCLUDED),
+    "Standard Kit": partsExcept(STANDARD_EXCLUDED)
+  };
+
   var api = {
     columns: COLUMNS,
     parts: PARTS,
+    kitParts: KIT_PARTS,
     versions: VERSIONS,
     outcomes: OUTCOMES,
     partChoices: PART_CHOICES,

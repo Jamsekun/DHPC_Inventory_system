@@ -524,6 +524,7 @@ assert(JSON.stringify(context.monthsToRecover_(new Date('2027-02-01T00:00:00.000
     version: 'V1',
     soldOrLeased: 'Sold',
     physicalLocation: 'Black Box A',
+    acquisitionDate: '2026-01-15',
     processedBy: 'James Balolong'
   });
   assert(registered.ok, 'registration refreshes the inventory view ' + JSON.stringify(registered.errors || registered));

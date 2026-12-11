@@ -264,6 +264,7 @@ function post(store, lines, extra) {
     version: 'V1',
     soldOrLeased: 'Sold',
     physicalLocation: 'Black Box A',
+    acquisitionDate: '2026-01-15',
     processedBy: 'James Balolong'
   });
   assert(registered.ok, 'setup registration');
@@ -309,6 +310,7 @@ function post(store, lines, extra) {
     soldOrLeased: 'Sold',
     physicalLocation: 'ICA',
     assignedSchool: 'ICA',
+    acquisitionDate: '2026-01-15',
     processedBy: 'James Balolong'
   });
   assert(registered.ok, 'setup leanbot');

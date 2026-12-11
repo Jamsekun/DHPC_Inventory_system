@@ -712,6 +712,8 @@ function findActiveKit_(context, kitType, version) {
 function planRegistration_(input, context) {
   var serial = leanbotTextSerial_(input.serialNumber);
   if (!serial.ok) return { ok: false, errors: [serial.error] };
+  var acquired = parseAcquisitionDate_(input.acquisitionDate);
+  if (!acquired.ok) return failPlan_(serial.serial, 'VALIDATION', acquired.message);
   var sold = input.soldOrLeased;
   if (sold !== 'Sold' && sold !== 'Leased' && sold !== 'N/A') {
     return failPlan_(serial.serial, 'VALIDATION', 'Registration must record Sold or Leased, or N/A, on the kit. N/A is stock that is not sold and not leased, including stock at the DHPC office. It is not inferred from the school or the business partner (section 6.3).');
@@ -747,8 +749,8 @@ function planRegistration_(input, context) {
       kitType: String(input.kitType).trim(),
       version: String(input.version).trim(),
       model: input.model || '',
-      acquisitionDate: input.acquisitionDate || '',
-      yearArrived: input.yearArrived || '',
+      acquisitionDate: acquired.iso,
+      yearArrived: acquired.year,
       acquisitionReference: input.acquisitionReference || '',
       remarks: input.remarks || '',
       soldOrLeased: sold,
@@ -1236,7 +1238,51 @@ function repairOutcomeCode_(value) {
   return map[key] || '';
 }
 
-function checkingCondition_(cells) {
+function parseAcquisitionDate_(value) {
+  var text = String(value || '').trim();
+  if (/^\d+(\.\d+)?$/.test(text)) {
+    var serial = Number(text);
+    if (serial > 20000 && serial < 80000) {
+      var utc = new Date(Date.UTC(1899, 11, 30) + Math.floor(serial) * 86400000);
+      var y = utc.getUTCFullYear();
+      var m = utc.getUTCMonth() + 1;
+      var d = utc.getUTCDate();
+      text = y + '-' + (m < 10 ? '0' : '') + m + '-' + (d < 10 ? '0' : '') + d;
+    }
+  }
+  var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!match) return { ok: false, message: 'Acquisition Date is required. Use yyyy-mm-dd.' };
+  var year = Number(match[1]);
+  var month = Number(match[2]);
+  var day = Number(match[3]);
+  var date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+    return { ok: false, message: 'Acquisition Date is not a real date. Use yyyy-mm-dd.' };
+  }
+  return { ok: true, iso: match[1] + '-' + match[2] + '-' + match[3], year: match[1] };
+}
+
+function requiredCheckingParts_(context, kitType, version) {
+  var named = (context && context.checklist || []).filter(function (row) {
+    return row.kitType === kitType && row.version === version && row.componentName;
+  });
+  if (named.length) {
+    return named.filter(function (row) { return row.required; }).map(function (row) { return row.componentName; });
+  }
+  if (typeof DHPC_KIT_PARTS !== 'undefined' && DHPC_KIT_PARTS[kitType]) return DHPC_KIT_PARTS[kitType].slice();
+  return REPAIR_CHECKING_PARTS_.slice();
+}
+
+function repairMasterStatus_(outcome, current) {
+  if (outcome === 'succeeded') return 'Fixed';
+  if (outcome === 'stopTrying') return 'Repair will not be attempted again';
+  if (outcome === 'leasedTakeOut') return 'Taken out';
+  if (outcome === 'failed' && current && current.assignedSchool) return 'Under Repair';
+  return 'In progress';
+}
+
+function checkingCondition_(cells, requiredNames) {
+  var names = requiredNames === undefined || requiredNames === null ? REPAIR_CHECKING_PARTS_ : requiredNames;
   var byName = {};
   (cells || []).forEach(function (cell) {
     var name = repairCheckingPart_(cell.component || '');
@@ -1244,7 +1290,7 @@ function checkingCondition_(cells) {
   });
   var defective = false;
   var incomplete = false;
-  REPAIR_CHECKING_PARTS_.forEach(function (name) {
+  names.forEach(function (name) {
     var cell = byName[name];
     var word = cell ? String(cell.word || '').trim() : '';
     if (!word) {
