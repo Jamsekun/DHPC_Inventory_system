@@ -493,6 +493,37 @@ select {
     minmax(9rem, 1fr);
 }
 
+.leanbot-table.leanbot-table-advanced .data-head,
+.leanbot-table.leanbot-table-advanced .data-row {
+  padding-left: 0;
+}
+
+.leanbot-table.leanbot-table-advanced .data-head > :first-child,
+.leanbot-table.leanbot-table-advanced .data-row > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  padding-left: var(--space);
+  padding-right: var(--space);
+  border-right: 1px solid var(--line);
+}
+
+.leanbot-table.leanbot-table-advanced .data-head > :first-child {
+  background: var(--bg);
+  z-index: 3;
+}
+
+.leanbot-table.leanbot-table-advanced .data-row > :first-child {
+  background: var(--row);
+}
+
+.leanbot-table.leanbot-table-advanced .data-row:hover > :first-child {
+  background: var(--row-hover);
+}
+
 .subhead-row {
   display: flex;
   flex-wrap: wrap;
