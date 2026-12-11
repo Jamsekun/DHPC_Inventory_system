@@ -162,12 +162,14 @@ async function main() {
     { header: "New Physical Location", list: LOCATIONS },
     { header: "New Assigned School", list: SCHOOLS },
     { header: "New Assigned Business Partner", list: PARTNERS },
+    { header: "Sold or Leased", list: SALES },
     { header: "End business partner", list: ["Yes", "No"] },
     { header: "Reference Document" },
     { header: "Remarks" }
   ], [
     "One row is one Leanbot. Leave unused rows blank.",
-    "Movement type, location, school, partner, and End business partner use the dropdowns.",
+    "Movement type, location, school, partner, Sold or Leased, and End business partner use the dropdowns.",
+    "Sold or Leased is for Delivery. A delivery away from a DHPC place must be Sold or Leased. A delivery back to a DHPC place may be N/A. Leave it blank on other movements.",
     "Type the date as yyyy-mm-dd. A blank date is allowed.",
     "End business partner Yes clears the school and the partner and moves the Leanbot to DHPC storage.",
     "Rows with the same movement type and the same date are sent together.",

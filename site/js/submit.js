@@ -244,6 +244,7 @@
             newPhysicalLocation: v.newPhysicalLocation || '',
             newAssignedSchool: v.newAssignedSchool || '',
             newAssignedBusinessPartner: v.newAssignedBusinessPartner || '',
+            soldOrLeased: v.soldOrLeased || '',
             endBusinessPartner: endPartner,
             referenceDocument: v.referenceDocument || '',
             remarks: v.remarks || ''
@@ -621,13 +622,15 @@
         { header: 'New Physical Location', list: selectValues(moveForm, 'newPhysicalLocation') },
         { header: 'New Assigned School', list: selectValues(moveForm, 'newAssignedSchool') },
         { header: 'New Assigned Business Partner', list: selectValues(moveForm, 'newAssignedBusinessPartner') },
+        { header: 'Sold or Leased', list: selectValues(moveForm, 'soldOrLeased') },
         { header: 'End business partner', list: ['Yes', 'No'] },
         { header: 'Reference Document' },
         { header: 'Remarks' }
       ],
       notes: [
         'One row is one Leanbot. Leave unused rows blank.',
-        'Movement type, location, school, partner, and End business partner use the dropdowns.',
+        'Movement type, location, school, partner, Sold or Leased, and End business partner use the dropdowns.',
+        'Sold or Leased is for Delivery. A delivery away from a DHPC place must be Sold or Leased. A delivery back to a DHPC place may be N/A. Leave it blank on other movements.',
         'Type the date as yyyy-mm-dd. A blank date is allowed.',
         'End business partner Yes clears the school and the partner and moves the Leanbot to DHPC storage.',
         'Rows with the same movement type and the same date are sent together.',
@@ -656,6 +659,8 @@
       if (!inList(row['New Physical Location'], places)) errors.push('Row ' + line + ': New Physical Location must be a dropdown value.');
       if (!inList(row['New Assigned School'], schools)) errors.push('Row ' + line + ': New Assigned School must be a dropdown value.');
       if (!inList(row['New Assigned Business Partner'], partners)) errors.push('Row ' + line + ': New Assigned Business Partner must be a dropdown value.');
+      var sale = row['Sold or Leased'] || '';
+      if (sale && !inList(sale, selectValues(moveForm, 'soldOrLeased'))) errors.push('Row ' + line + ': Sold or Leased must be Sold, Leased, or N/A.');
       var key = type + '\n' + date;
       if (indexOf[key] == null) {
         indexOf[key] = groups.length;
@@ -674,6 +679,7 @@
         newPhysicalLocation: row['New Physical Location'] || '',
         newAssignedSchool: row['New Assigned School'] || '',
         newAssignedBusinessPartner: row['New Assigned Business Partner'] || '',
+        soldOrLeased: sale,
         endBusinessPartner: end === 'Yes',
         referenceDocument: row['Reference Document'] || '',
         remarks: row['Remarks'] || ''

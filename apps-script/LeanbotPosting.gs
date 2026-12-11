@@ -86,6 +86,47 @@ function runUnderLeanbotLock_(work, dependencies) {
   }
 }
 
+function postLeanbotFieldEdit(request) {
+  return runUnderLeanbotLock_(function (store) {
+    return commitLeanbotFieldEdit_(store, request || {});
+  });
+}
+
+function commitLeanbotFieldEdit_(store, request) {
+  var begun = beginLeanbotCommit_(store, request);
+  if (begun.replay) return begun.replay;
+  if (begun.ok === false) return begun;
+  var serial = leanbotTextSerial_(request.serialNumber);
+  if (!serial.ok) return { ok: false, errors: [serial.error] };
+  var master = findLeanbot_(store, serial.serial);
+  if (!master) {
+    return { ok: false, errors: [leanbotError_(serial.serial, 'UNKNOWN_SERIAL', 'That serial is not on LEANBOT_MASTER.')] };
+  }
+  var current = masterStateFromRow_(master.values);
+  var planned = planLeanbotFieldEdit_(current, request);
+  if (!planned.ok) return { ok: false, errors: planned.errors };
+  if (planned.unchanged) {
+    return { ok: true, unchanged: true, serials: [serial.serial], field: planned.column };
+  }
+  var committed = commitMasterFields_(master.values, planned.patch, begun.context.dhpcPlaces, {
+    now: begun.now,
+    user: begun.user.displayName,
+    isNew: false
+  });
+  var audits = auditRows_(begun.user, begun.now, 'Edit Leanbot field', serial.serial, planned.column, committed.diffs, request.reason || '');
+  var missing = missingSheetHeaders_(store, [
+    { sheet: 'LEANBOT_MASTER', keys: Object.keys(committed.values) },
+    { sheet: 'AUDIT_LOG', keys: Object.keys(audits[0]) }
+  ]);
+  if (missing.length) return missingColumnResult_(missing);
+  var wrote = store.updateObject('LEANBOT_MASTER', master.rowNumber, committed.values);
+  if (!wrote.ok) return missingColumnResult_(wrote.missing);
+  wrote = store.appendObjects('AUDIT_LOG', audits);
+  if (!wrote.ok) return missingColumnResult_(wrote.missing);
+  var result = finishLeanbotCommit_(store, begun, request, '', [serial.serial], { field: planned.column });
+  return result;
+}
+
 function commitLeanbotRegistration_(store, request) {
   var begun = beginLeanbotCommit_(store, request);
   if (begun.replay) return begun.replay;
@@ -472,6 +513,7 @@ function writeLeanbotBundle_(store, begun, request, plans, extraAudits) {
         'Remarks': plan.remarks || '',
         'System Timestamp': begun.now
       });
+      if (plan.soldOrLeased) movements[movements.length - 1]['Sold or Leased'] = plan.soldOrLeased;
       if (plan.expectedReturnDate) movements[movements.length - 1]['Expected Return Date'] = plan.expectedReturnDate;
     }
     if (plan.writeRepairLog) {
@@ -739,7 +781,7 @@ function movementInput_(request, line) {
     remarks: line.remarks !== undefined && line.remarks !== null ? line.remarks : (request.remarks || ''),
     referenceDocument: line.referenceDocument || request.referenceDocument || ''
   };
-  ['newPhysicalLocation', 'newAssignedSchool', 'newAssignedBusinessPartner', 'expectedReturnDate'].forEach(function (key) {
+  ['newPhysicalLocation', 'newAssignedSchool', 'newAssignedBusinessPartner', 'expectedReturnDate', 'soldOrLeased'].forEach(function (key) {
     if (Object.prototype.hasOwnProperty.call(line, key) && line[key] !== undefined && String(line[key]).trim() !== '') {
       input[key] = String(line[key]).trim();
     }

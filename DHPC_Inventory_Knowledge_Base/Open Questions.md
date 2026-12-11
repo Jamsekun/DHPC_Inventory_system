@@ -57,3 +57,12 @@ Section 9 lets the same person correct or cancel within 24 hours of the system t
 The 24-hour path is source in `apps-script/Hardening.gs`. The original log line stays. After 24 hours, and when a later transaction makes reversal unsafe, the source refuses and writes nothing. A selected name cannot change Access Level / Role.
 
 Resolved in the repo by DEC-2026-12-10-002: `correctionAccess_` allows a Google account listed in `SYSTEM_CONFIG` `ADMIN_EMAILS` after 24 hours. `USER_MASTER` Access Level / Role is still not proof of an administrator. A selected name still cannot change that role. The same decision also allows an authenticated administrator to change the role, and the source still refuses that change. That refusal stays until a later message says to allow it.
+
+## Updating Sold or Leased after registration
+
+- **status:** answered
+- **plan section:** 6.1, 6.2, 6.3
+- **decision:** [[Decision Log]] DEC-2026-12-11-002
+
+`DEC-2026-12-09-012` allows `N/A` on `LEANBOT_MASTER` for office stock that is not yet sold or leased. Delivery is the later transaction that changes it. A delivery away from a DHPC place must record Sold or Leased. A delivery back to a DHPC place may set N/A. `LEANBOT_MOVEMENT_LOG` stores the resulting value. Other movements leave it unchanged.
+

@@ -9,6 +9,7 @@
  */
 
 var WEB_APP_ACTIONS_ = {
+  editField: 'postLeanbotFieldEdit',
   register: 'postLeanbotRegistration',
   registerBatch: 'postLeanbotRegistrationBatch',
   move: 'postLeanbotMovements',

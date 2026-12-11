@@ -463,7 +463,7 @@ var DHPC_SHEET_STRUCTURE = [
     protection: DHPC_PROTECTION.log,
     primaryKey: [],
     headersAreComplete: true,
-    note: 'Append-only. One system reference is shared by every line in a bulk movement, and each serial number has its own line (section 6.2). Previous and new physical location, assigned school, and assigned business partner are separate columns. The plan does not name a separate line primary key. The site posts nothing into this log.',
+    note: 'Append-only. One system reference is shared by every line in a bulk movement, and each serial number has its own line (section 6.2). Previous and new physical location, assigned school, and assigned business partner are separate columns. Sold or Leased is stored on a delivery line (DEC-2026-12-11-002) and is blank on other movement types. The plan does not name a separate line primary key. The site posts nothing into this log.',
     columns: [
       column_('Transaction ID / Transaction Reference', '6.2', 'stored'),
       column_('Serial Number', '3.1', 'stored', { textFormat: 'text', idPattern: 'text' }),
@@ -475,6 +475,7 @@ var DHPC_SHEET_STRUCTURE = [
       column_('New Assigned School', '6.2', 'stored'),
       column_('Previous Assigned Business Partner', '6.2', 'stored'),
       column_('New Assigned Business Partner', '6.2', 'stored'),
+      column_('Sold or Leased', '6.3', 'stored', { optional: true, allowedValues: ['Sold', 'Leased', 'N/A'], note: 'Resulting Sold or Leased on a delivery (DEC-2026-12-11-002). Blank on other movement types.' }),
       column_('Reference Document', '6.2', 'stored', { optional: true }),
       column_('Expected Return Date', '6.4', 'stored', { optional: true, note: 'Optional for Borrowing movements (DEC-2026-12-10-003). Blank for other movement types.' }),
       column_('Processed By', '6.2', 'stored'),
@@ -701,6 +702,7 @@ var DHPC_SHEET_STRUCTURE = [
       column_('New Physical Location', '6.3', 'stored', { optional: true }),
       column_('New Assigned School', '6.3', 'stored', { optional: true }),
       column_('New Assigned Business Partner', '6.3', 'stored', { optional: true }),
+      column_('Sold or Leased', '6.3', 'stored', { optional: true, allowedValues: ['Sold', 'Leased', 'N/A'], note: 'Delivery only. Blank on other movement types (DEC-2026-12-11-002).' }),
       column_('Reference Document', '6.2', 'stored', { optional: true }),
       column_('Remarks', '6.2', 'stored', { optional: true })
     ]

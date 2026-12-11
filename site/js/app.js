@@ -408,6 +408,128 @@
     ["Updated By", "updatedBy", ""]
   ];
 
+  function looksLikeLink(value) {
+    return /^https?:\/\/\S+$/i.test(String(value || "").trim());
+  }
+
+  function editableFact(unit, key, label) {
+    var wrap = el("span", "editable-fact");
+    var value = unit[key] || "";
+    if (looksLikeLink(value)) {
+      var link = el("a", "fact-link");
+      link.href = value.trim();
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = value.trim();
+      wrap.appendChild(link);
+    } else {
+      wrap.appendChild(el("span", "fact-text", value || "\u2014"));
+    }
+    var button = el("button", "fact-edit", "Edit");
+    button.type = "button";
+    button.setAttribute("aria-label", "Edit " + label + " for " + unit.serialNumber);
+    button.addEventListener("click", function () {
+      openFieldEdit(unit, key, label, button);
+    });
+    wrap.appendChild(button);
+    return wrap;
+  }
+
+  function openFieldEdit(unit, key, label, returnFocus) {
+    var modal = document.getElementById("edit-confirm");
+    var title = document.getElementById("edit-confirm-title");
+    var lead = document.getElementById("edit-confirm-lead");
+    var fieldLabel = document.getElementById("edit-confirm-label");
+    var input = document.getElementById("edit-confirm-value");
+    var save = document.getElementById("edit-confirm-save");
+    var cancel = document.getElementById("edit-confirm-cancel");
+    var error = document.getElementById("edit-confirm-error");
+    if (!modal || !input || !save || !cancel) return;
+    title.textContent = "Are you sure you want to edit?";
+    lead.textContent = label + " on " + unit.serialNumber + ". Nothing is saved until you confirm.";
+    fieldLabel.textContent = label;
+    input.value = unit[key] || "";
+    input.rows = key === "remarks" ? 5 : 2;
+    error.hidden = true;
+    error.textContent = "";
+    modal.hidden = false;
+    input.focus();
+    function close() {
+      modal.hidden = true;
+      save.removeEventListener("click", onSave);
+      cancel.removeEventListener("click", onCancel);
+      modal.removeEventListener("click", onBackdrop);
+      document.removeEventListener("keydown", onKey);
+      if (returnFocus) returnFocus.focus();
+    }
+    function onCancel() { close(); }
+    function onBackdrop(event) {
+      if (event.target === modal) close();
+    }
+    function onKey(event) {
+      if (event.key === "Escape") close();
+    }
+    function onSave() {
+      var next = input.value;
+      if (next === (unit[key] || "")) {
+        close();
+        return;
+      }
+      save.disabled = true;
+      postFieldEdit(unit.serialNumber, key, next).then(function (result) {
+        save.disabled = false;
+        if (!result.ok) {
+          error.hidden = false;
+          error.textContent = result.message || "The sheet did not save this edit.";
+          return;
+        }
+        unit[key] = next;
+        close();
+        if (window.DHPC_LOAD_SHEET) window.DHPC_LOAD_SHEET();
+        else renderLeanbots();
+      });
+    }
+    save.addEventListener("click", onSave);
+    cancel.addEventListener("click", onCancel);
+    modal.addEventListener("click", onBackdrop);
+    document.addEventListener("keydown", onKey);
+  }
+
+  function postFieldEdit(serialNumber, field, value) {
+    var urlInput = document.getElementById("tx-webapp-url");
+    var userInput = document.getElementById("tx-processed-by");
+    var url = urlInput ? urlInput.value.trim() : "";
+    var processedBy = userInput ? userInput.value.trim() : "";
+    if (!url || !/\/exec\/?$/.test(url.split("?")[0])) {
+      return Promise.resolve({ ok: false, message: "Paste the web app URL that ends with /exec before saving." });
+    }
+    if (!processedBy) {
+      return Promise.resolve({ ok: false, message: "Select a USER_MASTER display name before saving." });
+    }
+    if (window.DHPC_LOADING) window.DHPC_LOADING.show("Saving edit...", serialNumber);
+    return fetch(url, {
+      method: "POST",
+      redirect: "follow",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        action: "editField",
+        data: { serialNumber: serialNumber, field: field, value: value, processedBy: processedBy }
+      })
+    }).then(function (res) {
+      return res.text().then(function (text) {
+        try { return JSON.parse(text); } catch (e) { throw new Error(text.slice(0, 180)); }
+      });
+    }).then(function (json) {
+      if (json && json.ok) return { ok: true };
+      var message = ((json && json.errors) || []).map(function (item) { return item.message || ""; }).filter(Boolean).join(" ");
+      return { ok: false, message: message || "The sheet did not save this edit." };
+    }).catch(function (err) {
+      return { ok: false, message: String(err && err.message ? err.message : err) };
+    }).finally(function () {
+      if (window.DHPC_LOADING) window.DHPC_LOADING.hide();
+    });
+  }
+
   function renderLeanbots() {
     var advanced = state.leanbotView === "advanced";
     var columns = advanced ? LEANBOT_ADVANCED_COLUMNS : LEANBOT_SIMPLE_COLUMNS;
@@ -440,9 +562,9 @@
           var key = col[1];
           var kind = col[2];
           var val = unit[key];
-          var content = kind === "pill"
-            ? pill(val)
-            : el("span", kind, val || "\u2014");
+          var content = (key === "acquisitionReference" || key === "remarks")
+            ? editableFact(unit, key, label)
+            : (kind === "pill" ? pill(val) : el("span", kind, val || "\u2014"));
           row.appendChild(cell(label, content));
         });
         table.appendChild(row);

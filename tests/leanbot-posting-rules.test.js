@@ -251,6 +251,48 @@ assert(
   assert(retiredRow['Assigned School ID'] === '' && retiredRow['Current Physical Location ID'] === 'James room', 'retirement clears the school and leaves the location');
 })();
 
+(function deliverySoldOrLeased() {
+  var store = fixture();
+  putMaster(store, { serialNumber: 'LB-NA', soldOrLeased: 'N/A', physicalLocation: 'Black Box A' });
+  var missing = context.commitLeanbotMovements_(store, {
+    movementType: 'Delivery to schools/business partners',
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'LB-NA', newPhysicalLocation: 'MC', newAssignedSchool: 'MC' }]
+  });
+  assert(!missing.ok, 'an N/A kit cannot leave a DHPC place without Sold or Leased');
+  assert(master(store, 'LB-NA')['Sold or Leased'] === 'N/A', 'a rejected delivery leaves N/A');
+
+  var leased = context.commitLeanbotMovements_(store, {
+    movementType: 'Delivery to schools/business partners',
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'LB-NA', newPhysicalLocation: 'MC', newAssignedSchool: 'MC', soldOrLeased: 'Leased' }]
+  });
+  assert(leased.ok, 'delivery can set an N/A kit to Leased');
+  assert(master(store, 'LB-NA')['Sold or Leased'] === 'Leased', 'the master stores Leased');
+  var outLog = rows(store, 'LEANBOT_MOVEMENT_LOG').filter(function (row) { return row['Serial Number'] === 'LB-NA'; }).pop();
+  assert(outLog && outLog['Sold or Leased'] === 'Leased', 'the delivery line stores Leased');
+
+  var back = context.commitLeanbotMovements_(store, {
+    movementType: 'Delivery to schools/business partners',
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'LB-NA', newPhysicalLocation: 'Black Box A', soldOrLeased: 'N/A' }]
+  });
+  assert(back.ok, 'a delivery back to a DHPC place can set N/A without a school');
+  var returned = master(store, 'LB-NA');
+  assert(returned['Sold or Leased'] === 'N/A', 'the office delivery stores N/A');
+  assert(returned['Current Physical Location ID'] === 'Black Box A', 'the office delivery sets the DHPC place');
+  assert(returned['Assigned School ID'] === 'MC', 'the office delivery leaves the school when none is named');
+  var backLog = rows(store, 'LEANBOT_MOVEMENT_LOG').filter(function (row) { return row['Serial Number'] === 'LB-NA'; }).pop();
+  assert(backLog && backLog['Sold or Leased'] === 'N/A', 'the office delivery line stores N/A');
+
+  var other = context.commitLeanbotMovements_(store, {
+    movementType: 'Pull-out',
+    processedBy: 'James Balolong',
+    lines: [{ serialNumber: 'LB-NA', newPhysicalLocation: 'Brown Box A', soldOrLeased: 'Sold' }]
+  });
+  assert(!other.ok, 'a pull-out cannot change Sold or Leased');
+})();
+
 (function bulkAndUnknown() {
   var store = fixture();
   putMaster(store, { serialNumber: 'LB-A', physicalLocation: 'Black Box A' });
@@ -819,6 +861,43 @@ assert(
   var fromSerial = register(store, { serialNumber: 'YR-3', acquisitionDate: '44927' });
   assert(fromSerial.ok, 'an Excel date serial is accepted ' + JSON.stringify(fromSerial.errors || fromSerial));
   assert(master(store, 'YR-3')['Year Arrived'] === '2023', 'an Excel date serial becomes the arrival year ' + master(store, 'YR-3')['Acquisition Date']);
+})();
+
+(function editStoredFacts() {
+  var store = fixture();
+  putMaster(store, { serialNumber: 'LB-EDIT', soldOrLeased: 'N/A', physicalLocation: 'Black Box A', remarks: 'Keep this note.' });
+  var link = context.commitLeanbotFieldEdit_(store, {
+    serialNumber: 'LB-EDIT',
+    field: 'acquisitionReference',
+    value: 'https://drive.google.com/file/d/sample/view',
+    processedBy: 'James Balolong'
+  });
+  assert(link.ok, 'an acquisition reference edit posts ' + JSON.stringify(link.errors || link));
+  assert(master(store, 'LB-EDIT')['Acquisition Reference'] === 'https://drive.google.com/file/d/sample/view', 'the Drive link is stored');
+  assert(master(store, 'LB-EDIT')['Remarks'] === 'Keep this note.', 'the reference edit leaves remarks');
+  assert(rows(store, 'AUDIT_LOG').some(function (row) { return row.Action === 'Edit Leanbot field'; }), 'the edit writes an audit row');
+  var same = context.commitLeanbotFieldEdit_(store, {
+    serialNumber: 'LB-EDIT',
+    field: 'acquisitionReference',
+    value: 'https://drive.google.com/file/d/sample/view',
+    processedBy: 'James Balolong'
+  });
+  assert(same.ok && same.unchanged, 'the same reference does not write again');
+  var note = context.commitLeanbotFieldEdit_(store, {
+    serialNumber: 'LB-EDIT',
+    field: 'remarks',
+    value: 'Updated note.',
+    processedBy: 'James Balolong'
+  });
+  assert(note.ok && master(store, 'LB-EDIT')['Remarks'] === 'Updated note.', 'remarks can be replaced');
+  var blocked = context.commitLeanbotFieldEdit_(store, {
+    serialNumber: 'LB-EDIT',
+    field: 'soldOrLeased',
+    value: 'Sold',
+    processedBy: 'James Balolong'
+  });
+  assert(!blocked.ok, 'Sold or Leased is not edited from this action');
+  assert(master(store, 'LB-EDIT')['Sold or Leased'] === 'N/A', 'a rejected field leaves Sold or Leased');
 })();
 
 if (failed) {

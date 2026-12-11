@@ -186,3 +186,13 @@ Authority sits in [[README]]. The spec is [[Plan]]. Section 8 stays in [[Open Qu
 - **decision:** Whenever this work would update the spreadsheet, write an output prompt for Omni. Omni does the spreadsheet editing. This agent does not.
 - **why:** The user locked this so a spreadsheet change is handed to Omni instead of being made in this chat.
 - **what stays unchanged:** A transaction the Apps Script posts after a later deploy is still the script's write. Regenerating `site/templates` xlsx stays in the repo. `docs/NEW Leanbot Inventory.xlsx` stays unchanged. The live spreadsheet was not opened by this lock. The prompt names the workbook, the tab, the headers, and the cell changes, and it says what must stay.
+
+## DEC-2026-12-11-002 Sold or Leased on delivery
+
+- **id:** DEC-2026-12-11-002
+- **date:** 2026-12-11
+- **status:** accepted
+- **supersedes:** none
+- **decision:** Delivery is the only movement that changes Sold or Leased. A delivery whose new physical location is not a DHPC place must leave the kit Sold or Leased. An N/A kit needs Sold or Leased on that delivery. A delivery whose new physical location is a DHPC place may omit the school and the business partner, and it may set Sold or Leased back to N/A. A blank value on that office delivery leaves the current value. `LEANBOT_MOVEMENT_LOG` stores the resulting Sold or Leased on the delivery line. Other movement types leave Sold or Leased unchanged, and a value on those types is rejected.
+- **why:** The user locked option A: N/A office stock becomes Sold or Leased when it is delivered out, and a delivery back to the office may set N/A. The movement log keeps the change.
+- **what stays unchanged:** DEC-2026-12-09-012 stays. Registration still requires Sold, Leased, or N/A, and it is still not inferred from the school or the partner. Transfer, pull-out, and the Sold and Leased repair rules do not change Sold or Leased. The school and the partner stay unless the delivery names a new one. The spreadsheet column is an Omni prompt. This lock does not push Apps Script and does not open either spreadsheet.

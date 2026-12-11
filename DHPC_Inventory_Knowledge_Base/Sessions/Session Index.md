@@ -51,3 +51,5 @@ Sessions are history. They stay out of the graph on purpose.
 - [[Session 2026-12-10 wide rows push to test]] — Wide repair rows were pushed to DHPC_System_Test. The test web app is version 12. The live project was not pushed.
 - [[Session 2026-12-11 inventory fixes]] — Checking uploads stamp the three master columns. Registration takes Acquisition Date. Kit parts drive the check. Spreadsheet edits are an Omni prompt (DEC-2026-12-11-001).
 - [[Session 2026-12-11 pager icons]] — Back and Next on the four list pagers are chevron icons. The test web app is version 16. The live project was not pushed.
+- [[Session 2026-12-11 official data practice]] — History is in gitignored docs/practice-migration-history-updated.xlsx. Leanbot 2024 serials have Year Arrived 2024 on the local test-copy workbook. The Google sheet was not written.
+- [[Session 2026-12-11 sold or leased on delivery]] — Delivery sets Sold or Leased, and the advanced list can edit Acquisition Reference and Remarks after a confirmation. Test web app version 18. Live project was not pushed.

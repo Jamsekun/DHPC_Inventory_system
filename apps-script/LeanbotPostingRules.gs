@@ -211,6 +211,7 @@ function masterStateFromRow_(row) {
     repairStatus: source['Repair Status'] || '',
     latestInspectionId: source['Latest Inspection ID'] || '',
     latestInspectionDate: source['Latest Completed Inspection Date'] || '',
+    acquisitionReference: source['Acquisition Reference'] || '',
     remarks: source['Remarks'] || '',
     repairOpen: status === 'Under Repair',
     borrowed: status === 'Borrowed',
@@ -326,6 +327,30 @@ function movementRecord_(current, patch, type, overrides) {
   };
 }
 
+var LEANBOT_EDITABLE_FIELDS_ = {
+  acquisitionReference: 'Acquisition Reference',
+  remarks: 'Remarks'
+};
+
+function planLeanbotFieldEdit_(current, input) {
+  var source = input || {};
+  var field = String(source.field || '').trim();
+  var column = LEANBOT_EDITABLE_FIELDS_[field];
+  if (!column) {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'Only Acquisition Reference and Remarks can be edited from the Leanbot list.');
+  }
+  var value = source.value === undefined || source.value === null ? '' : String(source.value);
+  if (value.length > 2000) {
+    return failPlan_(current.serialNumber, 'VALIDATION', column + ' is limited to 2000 characters.');
+  }
+  var previous = field === 'acquisitionReference'
+    ? String(current.acquisitionReference || '')
+    : String(current.remarks || '');
+  var patch = {};
+  patch[field] = value;
+  return { ok: true, patch: patch, column: column, unchanged: value === previous };
+}
+
 function failPlan_(serial, code, message) {
   return { ok: false, errors: [leanbotError_(serial, code, message)] };
 }
@@ -347,6 +372,9 @@ function planMovement_(current, input, context) {
   }
   if (input.endBusinessPartner && type !== 'Transfer between schools, offices, or storage locations') {
     return failPlan_(current.serialNumber, 'VALIDATION', 'Ending the business partner clears the school and sets a DHPC storage place. It is not a pull-out, and it is not retirement (section 6.3).');
+  }
+  if (hasText_(input, 'soldOrLeased') && type !== 'Delivery to schools/business partners') {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'Sold or Leased changes on Delivery only. Other movements leave it as it was (DEC-2026-12-11-002).');
   }
   if (type === 'Receiving new Leanbots') return planReceiving_(current, input, context);
   if (type === 'Delivery to schools/business partners') return planDelivery_(current, input, context);
@@ -385,10 +413,11 @@ function planDelivery_(current, input, context) {
   var school = hasText_(input, 'newAssignedSchool') ? textOf_(input, 'newAssignedSchool') : '';
   var partner = hasText_(input, 'newAssignedBusinessPartner') ? textOf_(input, 'newAssignedBusinessPartner') : '';
   var location = textOf_(input, 'newPhysicalLocation');
-  if (!school && !partner) {
-    return failPlan_(current.serialNumber, 'VALIDATION', 'Delivery needs a school, a business partner, or both.');
-  }
   if (!location) return failPlan_(current.serialNumber, 'VALIDATION', 'Delivery needs a physical location.');
+  var toOffice = context.dhpcPlaces.indexOf(location) !== -1;
+  if (!school && !partner && !toOffice) {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'Delivery needs a school, a business partner, or both. A delivery back to a DHPC place may omit them.');
+  }
   var locError = locationError_(context, location, current.physicalLocation);
   if (locError) return failPlan_(current.serialNumber, 'VALIDATION', locError);
   if (school) {
@@ -408,10 +437,21 @@ function planDelivery_(current, input, context) {
   if (school && current.overallCondition === 'Defective') {
     return failPlan_(current.serialNumber, 'DEFECTIVE_IN_CLASSES', 'A Defective kit cannot be put into classes (section 4.2).');
   }
+  var sale = hasText_(input, 'soldOrLeased') ? textOf_(input, 'soldOrLeased') : '';
+  if (sale && sale !== 'Sold' && sale !== 'Leased' && sale !== 'N/A') {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'Sold or Leased on a delivery must be Sold, Leased, or N/A.');
+  }
+  var nextSale = sale || current.soldOrLeased;
+  if (!toOffice && nextSale !== 'Sold' && nextSale !== 'Leased') {
+    return failPlan_(current.serialNumber, 'VALIDATION', 'A delivery away from a DHPC place must record Sold or Leased. An N/A office kit needs Sold or Leased on this delivery. N/A is for a delivery back to a DHPC place (DEC-2026-12-11-002).');
+  }
   var patch = { physicalLocation: location, repairOpen: false, borrowed: false };
   if (school) patch.assignedSchool = school;
   if (partner) patch.assignedBusinessPartner = partner;
-  return movementRecord_(current, patch, input.movementType, input);
+  if (sale) patch.soldOrLeased = sale;
+  var record = movementRecord_(current, patch, input.movementType, input);
+  record.soldOrLeased = nextSale;
+  return record;
 }
 
 function planBorrow_(current, input, context) {
