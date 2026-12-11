@@ -87,7 +87,14 @@
           <h2 id="inventory-heading" class="has-tip" tabindex="0" data-tip="Find a Leanbot, a part, or an office supply.">Inventory</h2>
         </div>
         <p class="insight" id="inventory-insight"></p>
-        <h3 class="subhead" id="leanbot-heading">Leanbots</h3>
+        <div class="subhead-row">
+          <h3 class="subhead" id="leanbot-heading">Leanbots</h3>
+          <button type="button" class="view-toggle" id="leanbot-view-toggle" role="switch" aria-checked="false" aria-label="Toggle between Simple view and Advanced view">
+            <span class="view-toggle-label view-toggle-simple">Simple view</span>
+            <span class="view-toggle-track" aria-hidden="true"><span class="view-toggle-thumb"></span></span>
+            <span class="view-toggle-label view-toggle-advanced">Advanced view</span>
+          </button>
+        </div>
         <div class="toolbar">
           <div class="field-inline">
             <label for="year-filter">Year arrived</label>

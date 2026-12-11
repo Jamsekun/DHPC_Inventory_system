@@ -466,6 +466,90 @@ select {
 
 .leanbot-table { --cols: minmax(8rem, 1.1fr) minmax(5.5rem, 0.6fr) minmax(7rem, 0.9fr) minmax(4.5rem, 0.5fr) minmax(8rem, 0.9fr) minmax(7.5rem, 0.8fr) minmax(8rem, 0.9fr); }
 
+.leanbot-table.leanbot-table-advanced {
+  width: max-content;
+  min-width: 100%;
+  --cols:
+    minmax(8.5rem, 1fr)
+    minmax(7.5rem, 0.9fr)
+    minmax(5rem, 0.6fr)
+    minmax(8rem, 0.9fr)
+    minmax(6rem, 0.7fr)
+    minmax(10rem, 1.1fr)
+    minmax(11rem, 1.1fr)
+    minmax(9.5rem, 1fr)
+    minmax(11.5rem, 1.1fr)
+    minmax(7.5rem, 0.8fr)
+    minmax(8.5rem, 0.9fr)
+    minmax(8rem, 0.9fr)
+    minmax(8.5rem, 0.9fr)
+    minmax(11.5rem, 1.1fr)
+    minmax(9.5rem, 1fr)
+    minmax(8rem, 0.9fr)
+    minmax(14rem, 1.5fr)
+    minmax(8.5rem, 0.9fr)
+    minmax(9rem, 1fr)
+    minmax(8.5rem, 0.9fr)
+    minmax(9rem, 1fr);
+}
+
+.subhead-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--space) * 1.5);
+  margin: calc(var(--space) * 2) 0 calc(var(--space) * 1);
+}
+
+.subhead-row .subhead { margin: 0; }
+
+.view-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.view-toggle:hover { border-color: var(--accent); }
+
+.view-toggle-label { color: var(--muted); transition: color 0.15s ease; }
+.view-toggle:not(.is-advanced) .view-toggle-simple,
+.view-toggle.is-advanced .view-toggle-advanced { color: var(--ink); font-weight: 600; }
+
+.view-toggle-track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--border);
+  transition: background 0.15s ease;
+}
+
+.view-toggle.is-advanced .view-toggle-track { background: var(--accent); }
+
+.view-toggle-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transform: translateX(3px);
+  transition: transform 0.15s ease;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.view-toggle.is-advanced .view-toggle-thumb { transform: translateX(19px); }
+
 .report-table { --cols: minmax(4.5rem, 0.5fr) minmax(8rem, 1.2fr) minmax(7rem, 0.7fr); }
 
 .report-layout {

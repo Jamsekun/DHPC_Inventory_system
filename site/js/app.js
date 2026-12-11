@@ -41,6 +41,7 @@
     year: "",
     kit: "",
     version: "",
+    leanbotView: "simple",
     inventorySort: { key: "name", dir: 1 },
     leanbotSort: { key: "serialNumber", dir: 1 },
     repairSort: { key: "dateIn", dir: -1 },
@@ -371,7 +372,43 @@
     return bits.join(" · ");
   }
 
+  var LEANBOT_SIMPLE_COLUMNS = [
+    ["Serial number", "serialNumber", "primary"],
+    ["Year arrived", "yearArrived", "num"],
+    ["Kit type", "kitType", ""],
+    ["Version", "version", ""],
+    ["Deployability", "deployability", "pill"],
+    ["Current status", "currentStatus", "pill"],
+    ["Overall condition", "overallCondition", "pill"]
+  ];
+
+  var LEANBOT_ADVANCED_COLUMNS = [
+    ["Serial Number", "serialNumber", "primary"],
+    ["Kit Type", "kitType", ""],
+    ["Version", "version", ""],
+    ["Acquisition Date", "acquisitionDate", "num"],
+    ["Year Arrived", "yearArrived", "num"],
+    ["Acquisition Reference", "acquisitionReference", ""],
+    ["Current Physical Location ID", "currentPhysicalLocationId", ""],
+    ["Assigned School ID", "assignedSchoolId", ""],
+    ["Assigned Business Partner ID", "assignedBusinessPartnerId", ""],
+    ["Sold or Leased", "soldOrLeased", ""],
+    ["Deployability", "deployability", "pill"],
+    ["Current Status", "currentStatus", "pill"],
+    ["Overall Condition", "overallCondition", "pill"],
+    ["Latest Completed Inspection Date", "latestCompletedInspectionDate", "num"],
+    ["Latest Inspection ID", "latestInspectionId", ""],
+    ["Repair Status", "repairStatus", ""],
+    ["Remarks", "remarks", ""],
+    ["Created At", "createdAt", "num"],
+    ["Created By", "createdBy", ""],
+    ["Updated At", "updatedAt", "num"],
+    ["Updated By", "updatedBy", ""]
+  ];
+
   function renderLeanbots() {
+    var advanced = state.leanbotView === "advanced";
+    var columns = advanced ? LEANBOT_ADVANCED_COLUMNS : LEANBOT_SIMPLE_COLUMNS;
     var sorted = sortRows(leanbotRows(), state.leanbotSort, function (unit) {
       var key = state.leanbotSort.key;
       return unit[key] || "";
@@ -379,19 +416,12 @@
     var slice = pageSlice(sorted, state.leanbotPage, state.leanbotPageSize);
     state.leanbotPage = slice.page;
     var table = document.getElementById("leanbot-table");
+    table.classList.toggle("leanbot-table-advanced", advanced);
     table.textContent = "";
     var head = el("div", "data-head");
     head.setAttribute("role", "row");
-    [
-      ["Serial number", "serialNumber"],
-      ["Year arrived", "yearArrived"],
-      ["Kit type", "kitType"],
-      ["Version", "version"],
-      ["Deployability", "deployability"],
-      ["Current status", "currentStatus"],
-      ["Overall condition", "overallCondition"]
-    ].forEach(function (pair) {
-      head.appendChild(headerButton(pair[0], pair[1], state.leanbotSort, function (key) {
+    columns.forEach(function (col) {
+      head.appendChild(headerButton(col[0], col[1], state.leanbotSort, function (key) {
         toggleSort(state.leanbotSort, key, 1);
         renderLeanbots();
       }));
@@ -403,13 +433,16 @@
       slice.rows.forEach(function (unit) {
         var row = el("div", "data-row");
         row.setAttribute("role", "row");
-        row.appendChild(cell("Serial number", el("span", "primary", unit.serialNumber)));
-        row.appendChild(cell("Year arrived", el("span", "num", unit.yearArrived || "\u2014")));
-        row.appendChild(cell("Kit type", el("span", "", unit.kitType || "\u2014")));
-        row.appendChild(cell("Version", el("span", "", unit.version || "\u2014")));
-        row.appendChild(cell("Deployability", pill(unit.deployability)));
-        row.appendChild(cell("Current status", pill(unit.currentStatus)));
-        row.appendChild(cell("Overall condition", pill(unit.overallCondition)));
+        columns.forEach(function (col) {
+          var label = col[0];
+          var key = col[1];
+          var kind = col[2];
+          var val = unit[key];
+          var content = kind === "pill"
+            ? pill(val)
+            : el("span", kind, val || "\u2014");
+          row.appendChild(cell(label, content));
+        });
         table.appendChild(row);
       });
     }
@@ -1203,6 +1236,16 @@
       state.leanbotPage = 1;
       renderLeanbots();
     });
+    var viewToggle = document.getElementById("leanbot-view-toggle");
+    if (viewToggle) {
+      viewToggle.addEventListener("click", function () {
+        var nextAdvanced = state.leanbotView !== "advanced";
+        state.leanbotView = nextAdvanced ? "advanced" : "simple";
+        viewToggle.setAttribute("aria-checked", nextAdvanced ? "true" : "false");
+        viewToggle.classList.toggle("is-advanced", nextAdvanced);
+        renderLeanbots();
+      });
+    }
     document.getElementById("category-filter").addEventListener("change", function (event) {
       state.category = event.target.value;
       state.stockPage = 1;
