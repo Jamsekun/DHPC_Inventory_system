@@ -27,7 +27,8 @@ var WEB_APP_ACTIONS_ = {
   backup: 'createInventoryBackup',
   restore: 'restoreInventoryBackup',
   migrate: 'migrateHistoricalInventory',
-  sheet: 'readBoundSheet_'
+  sheet: 'readBoundSheet_',
+  views: 'refreshViews'
 };
 
 function doGet() {

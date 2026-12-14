@@ -980,6 +980,10 @@ function foldMaterialBalances_(masterRows, txRows, cancelled) {
     if (!id) return;
     var reference = String(row['Transaction Reference'] || '').trim();
     if (cancelled && reference && cancelled[reference]) return;
+    // The 2026-12-14 import stored December balances on the master and the
+    // earlier releases on the log. Those lines stay in history and are not
+    // applied again.
+    if (String(row['Processed By'] || '').trim() === 'Historical migration') return;
     if (!balances[id]) balances[id] = { usable: 0, damaged: 0, unreadAdjustment: false };
     applyStoredMaterialTx_(balances[id], row, masterRows);
   });

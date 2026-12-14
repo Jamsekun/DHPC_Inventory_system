@@ -645,6 +645,16 @@ function logRow(store, changeType) {
   assert(!refused.ok && nano['On Hand'] === 3 && rows(store, 'COMPONENT_STOCK_LOG').length === 3, 'one bad component row writes nothing');
 })();
 
+(function historicalMigrationStaysInBeginning() {
+  var balances = context.foldMaterialBalances_([
+    { 'Material ID': 'MAT-0009', 'Beginning Stock': 8, 'Minimum Stock': 0 }
+  ], [
+    { 'Material ID': 'MAT-0009', 'Transaction Type': 'Releasing', 'Stock Bucket': 'Usable', 'Quantity': 1, 'Processed By': 'Historical migration' },
+    { 'Material ID': 'MAT-0009', 'Transaction Type': 'Releasing', 'Stock Bucket': 'Usable', 'Quantity': 1, 'Processed By': 'James Balolong' }
+  ], null);
+  assert(balances['MAT-0009'].usable === 7, 'a historical migration release stays inside Beginning Stock and a later release still counts');
+})();
+
 function freshRow(store, id) {
   return store.listRows('MATERIALS_MASTER').filter(function (row) {
     return row.values['Material ID'] === id;

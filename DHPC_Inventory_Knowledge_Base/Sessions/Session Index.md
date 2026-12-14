@@ -59,3 +59,7 @@ Sessions are history. They stay out of the graph on purpose.
 - [[Session 2026-12-14 push test and Pages]] — Test Apps Script @20 lists materials and componentStock. GitHub Pages from the main push. Live project untouched.
 - [[Session 2026-12-14 stock form and data architect]] — One stock form, material create/edit/deactivate, templates, and the inventory card. Data-architect is in the commands. Not deployed. Not a lock.
 - [[Session 2026-12-14 stock form push]] — Test Apps Script @21 lists materialMaster, materialsBatch, and componentStockBatch. GitHub Pages from the main push. Live project untouched.
+- [[Session 2026-12-14 live deploy]] — Live Apps Script web app is version 8. Migration did not start. Pages still reads the test copy.
+- [[Session 2026-12-14 live import prompt]] — Omni prompt for the live sheet. The spreadsheet was not edited.
+- [[Session 2026-12-14 live import done]] — Omni finished the live import and then wrote Stock Status.
+- [[Session 2026-12-14 live views and pages]] — Live web app version 9 refreshed the views. Pages on main reads the live spreadsheet.
