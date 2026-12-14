@@ -1,17 +1,17 @@
-# Graph Report - DHPC_Inventory_System  (2026-12-11)
+# Graph Report - DHPC_Inventory_System  (2026-12-14)
 
 ## Corpus Check
-- 58 files · ~92,643 words
+- 58 files · ~98,736 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 10 file(s) not represented in the graph (top: (none) 3, .mdc 2, .xlsx# 2)
+- Unclassified: 9 file(s) not represented in the graph (top: (none) 3, .mdc 2, .csv 2)
 
 ## Summary
-- 827 nodes · 1531 edges · 51 communities (42 shown, 9 thin omitted)
+- 857 nodes · 1600 edges · 50 communities (42 shown, 8 thin omitted)
 - Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 37 edges (avg confidence: 0.88)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `fe3cccdb`
+- Built from commit: `8c2d2edd`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -62,19 +62,18 @@
 - views-reports.test.js
 - leanbot-posting-rules.test.js
 - materials-posting-rules.test.js
-- deflatedSheet
 
 ## God Nodes (most connected - your core abstractions)
 1. `DHPC Inventory System --- Complete Planning Blueprint` - 22 edges
-2. `failPlan_()` - 19 edges
-3. `renderRepairs()` - 19 edges
-4. `Decision Log` - 19 edges
-5. `el()` - 18 edges
-6. `renderLeanbots()` - 17 edges
+2. `Decision Log` - 20 edges
+3. `failPlan_()` - 19 edges
+4. `el()` - 19 edges
+5. `renderRepairs()` - 19 edges
+6. `renderLeanbots()` - 18 edges
 7. `bind()` - 17 edges
 8. `renderInventory()` - 16 edges
-9. `movementRecord_()` - 13 edges
-10. `locationError_()` - 13 edges
+9. `commitRepairCheckingBulk_()` - 14 edges
+10. `movementRecord_()` - 13 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Where a borrow stores its expected return date` --references--> `planBorrow_()`  [INFERRED]
@@ -91,7 +90,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (51 total, 9 thin omitted)
+## Communities (50 total, 8 thin omitted)
 
 ### Community 0 - "DHPC Inventory System --- Complete Planning Blueprint"
 Cohesion: 0.18
@@ -131,7 +130,7 @@ Nodes (22): 1. Establish the Objective, 1. Verdict, 2. Challenge Assumptions, 2.
 
 ### Community 9 - "Decision Log"
 Cohesion: 0.11
-Nodes (18): DEC-2026-12-09-001 Workflow and Graphify, DEC-2026-12-09-002 Approved blueprint and the Leanbot serial number, DEC-2026-12-09-003 Static site and the sheet, DEC-2026-12-09-004 Graphify query only, DEC-2026-12-09-005 Five delivery plans, DEC-2026-12-09-006 Named live spreadsheet, DEC-2026-12-09-007 Named Apps Script project, DEC-2026-12-09-008 Office repair returns to the school (+10 more)
+Nodes (19): DEC-2026-12-09-001 Workflow and Graphify, DEC-2026-12-09-002 Approved blueprint and the Leanbot serial number, DEC-2026-12-09-003 Static site and the sheet, DEC-2026-12-09-004 Graphify query only, DEC-2026-12-09-005 Five delivery plans, DEC-2026-12-09-006 Named live spreadsheet, DEC-2026-12-09-007 Named Apps Script project, DEC-2026-12-09-008 Office repair returns to the school (+11 more)
 
 ### Community 10 - "Phases"
 Cohesion: 0.20
@@ -139,11 +138,11 @@ Nodes (10): Done when, Goal, Out of scope, Phase A — Corrections and cancellat
 
 ### Community 11 - "app.js"
 Cohesion: 0.08
-Nodes (69): applyCheckingUpdates(), bind(), cell(), chartPayload(), countPhrase(), describeCharts(), downloadText(), editableFact() (+61 more)
+Nodes (70): applyCheckingUpdates(), bind(), cell(), chartPayload(), countPhrase(), describeCharts(), downloadText(), editableFact() (+62 more)
 
 ### Community 12 - "LeanbotPostingRules.gs"
-Cohesion: 0.08
-Nodes (59): applyStoredMaterialTx_(), assignmentError_(), auditText_(), checkingCondition_(), checklistForKit_(), checklistLine_(), checklistView_(), commitMasterFields_() (+51 more)
+Cohesion: 0.07
+Nodes (68): applyStoredMaterialTx_(), assignmentError_(), auditText_(), checkingCondition_(), checkingInspectionDate_(), checklistForKit_(), checklistLine_(), checklistView_() (+60 more)
 
 ### Community 16 - "Phases"
 Cohesion: 0.22
@@ -159,7 +158,7 @@ Nodes (9): axis(), canvas(), deployabilityColor(), destroy(), legend(), motion()
 
 ### Community 20 - "LeanbotPosting.gs"
 Cohesion: 0.11
-Nodes (46): migrateHistoricalInventory(), activeNameMap_(), auditRows_(), beginLeanbotCommit_(), blankMaster_(), buildLeanbotContext_(), commitLeanbotFieldEdit_(), commitLeanbotInspection_() (+38 more)
+Nodes (51): migrateHistoricalInventory(), activeNameMap_(), auditRows_(), beginLeanbotCommit_(), blankMaster_(), buildLeanbotContext_(), commitComponentStock_(), commitLeanbotFieldEdit_() (+43 more)
 
 ### Community 21 - "7. Materials inventory"
 Cohesion: 0.29
@@ -210,8 +209,8 @@ Cohesion: 0.20
 Nodes (8): doGet(), doPost(), handleWebAppPostRaw_(), jsonOutput_(), readBoundSheet_(), cellText_(), table_(), routeWebAppPost_()
 
 ### Community 35 - "submit.js"
-Cohesion: 0.20
-Nodes (17): batchSummary(), bindUpload(), errorText(), fillNamed(), fillSelect(), formatDuration(), hideBulk(), postAction() (+9 more)
+Cohesion: 0.15
+Nodes (23): batchSummary(), bindUpload(), errorText(), fillNamed(), fillSelect(), fillStockForms(), formatDuration(), hideBulk() (+15 more)
 
 ### Community 36 - "Views.gs"
 Cohesion: 0.17
@@ -219,7 +218,7 @@ Nodes (26): attachMonthlyCharts_(), cancelledReferences_(), commitExport_(), com
 
 ### Community 37 - "repair-bulk.js"
 Cohesion: 0.09
-Nodes (42): bytesOf(), canonicalPart(), checkingSheetXml(), checklistLine(), checklistView(), columnLetter(), concatBytes(), concatChunks() (+34 more)
+Nodes (44): bytesOf(), canonicalPart(), checkingSheetXml(), checklistLine(), checklistView(), columnLetter(), concatBytes(), concatChunks() (+36 more)
 
 ### Community 38 - "Hardening.gs"
 Cohesion: 0.14
@@ -230,8 +229,8 @@ Cohesion: 0.08
 Nodes (24): concurrency, cancel-in-progress, group, environment, runs-on, steps, name, url (+16 more)
 
 ### Community 40 - "HardeningRules.gs"
-Cohesion: 0.14
-Nodes (17): correctionAccess_(), flagHistoricalConflicts_(), isAuthenticatedAdmin_(), laterActivity_(), mapHistoricalWords_(), masterNameClash_(), normalizeMasterName_(), rowTimeMs_() (+9 more)
+Cohesion: 0.13
+Nodes (18): correctionAccess_(), flagHistoricalConflicts_(), isAuthenticatedAdmin_(), laterActivity_(), mapHistoricalWords_(), masterNameClash_(), normalizeMasterName_(), rowTimeMs_() (+10 more)
 
 ### Community 41 - "sheet-template.js"
 Cohesion: 0.13
@@ -254,29 +253,29 @@ Cohesion: 0.24
 Nodes (4): metric(), one(), rows(), where()
 
 ### Community 47 - "leanbot-posting-rules.test.js"
-Cohesion: 0.32
+Cohesion: 0.28
 Nodes (3): assert(), putMaster(), register()
 
 ### Community 49 - "materials-posting-rules.test.js"
-Cohesion: 0.28
-Nodes (3): material(), rows(), viewIds()
+Cohesion: 0.23
+Nodes (6): fixture(), logRow(), material(), rows(), stockStore(), viewIds()
 
 ## Knowledge Gaps
-- **9 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **8 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Current build` connect `LeanbotPosting.gs` to `WebApp.gs`?**
-  _High betweenness centrality (0.080) - this node is a cross-community bridge._
+  _High betweenness centrality (0.082) - this node is a cross-community bridge._
 - **Should `Decision Log.md` be split into smaller, more focused modules?**
   _Cohesion score 0.06359189378057302 - nodes in this community are weakly interconnected._
 - **Why does `Hub` connect `LeanbotPosting.gs` to `Decision Log.md`?**
-  _High betweenness centrality (0.073) - this node is a cross-community bridge._
+  _High betweenness centrality (0.075) - this node is a cross-community bridge._
 - **Should `SheetStructure.gs` be split into smaller, more focused modules?**
   _Cohesion score 0.09333333333333334 - nodes in this community are weakly interconnected._
 - **Why does `Decision Log` connect `Decision Log` to `Decision Log.md`, `LeanbotPostingRules.gs`?**
-  _High betweenness centrality (0.068) - this node is a cross-community bridge._
+  _High betweenness centrality (0.072) - this node is a cross-community bridge._
 - **Should `ViewsRules.gs` be split into smaller, more focused modules?**
   _Cohesion score 0.1026827012025902 - nodes in this community are weakly interconnected._
 - **Should `grill-me` be split into smaller, more focused modules?**

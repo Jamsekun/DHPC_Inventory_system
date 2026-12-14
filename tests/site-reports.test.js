@@ -175,6 +175,22 @@ function assert(condition, message) {
   });
   assert(routed.ok && seen.lines.length === 1, 'repairBulk routes to the local handler');
   assert(context.WEB_APP_ACTIONS_.repairBulk === 'postLeanbotRepairBulk', 'the action name is postLeanbotRepairBulk');
+  assert(context.WEB_APP_ACTIONS_.materials === 'postMaterialsTransactions', 'materials routes to postMaterialsTransactions');
+  assert(context.WEB_APP_ACTIONS_.componentStock === 'postComponentStock', 'componentStock routes to postComponentStock');
+  var materialsRouted = context.routeWebAppPost_({
+    action: 'materials',
+    data: { lines: [{ materialId: 'MAT-1' }] }
+  }, {
+    materials: function (data) { return { ok: true, lines: data.lines.length }; }
+  });
+  assert(materialsRouted.ok && materialsRouted.lines === 1, 'materials routes to the local handler');
+  var componentRouted = context.routeWebAppPost_({
+    action: 'componentStock',
+    data: { mode: 'create', componentName: 'Clip' }
+  }, {
+    componentStock: function (data) { return { ok: true, mode: data.mode }; }
+  });
+  assert(componentRouted.ok && componentRouted.mode === 'create', 'componentStock routes to the local handler');
   var reader = context.readBoundSheet_.toString();
   assert(reader.indexOf("table_('LEANBOT_MASTER')") !== -1, 'the sheet read lists LEANBOT_MASTER');
   assert(reader.indexOf("table_('INSPECTION_COMPONENT_DETAILS')") !== -1, 'the sheet read lists component rows');

@@ -314,6 +314,154 @@
     });
   }
 
+  var materialsForm = document.getElementById('tx-form-materials');
+  var componentsForm = document.getElementById('tx-form-components');
+
+  function stockItems(category) {
+    var inventory = (window.DHPC_DATA && window.DHPC_DATA.inventory) || [];
+    return inventory.filter(function (item) { return item.category === category; });
+  }
+
+  function keepSelect(select, values, labelOf) {
+    if (!select) return;
+    var current = select.value;
+    select.innerHTML = '';
+    var empty = document.createElement('option');
+    empty.value = '';
+    empty.textContent = 'Select...';
+    select.appendChild(empty);
+    values.forEach(function (item) {
+      var option = document.createElement('option');
+      option.value = item.value;
+      option.textContent = labelOf(item);
+      select.appendChild(option);
+    });
+    var matched = values.some(function (item) { return item.value === current; });
+    if (matched) select.value = current;
+  }
+
+  function fillStockForms() {
+    keepSelect(
+      materialsForm && materialsForm.querySelector('[name="materialId"]'),
+      stockItems('Materials').map(function (item) {
+        return { value: item.id, name: item.name };
+      }),
+      function (item) {
+        return item.name && item.value && item.name !== item.value ? item.name + ' (' + item.value + ')' : (item.name || item.value);
+      }
+    );
+    keepSelect(
+      componentsForm && componentsForm.querySelector('[name="existingComponent"]'),
+      stockItems('Components').map(function (item) {
+        return { value: item.name, name: item.name };
+      }),
+      function (item) { return item.name; }
+    );
+  }
+
+  function showExtra(form, attribute, visible) {
+    if (!form) return;
+    form.querySelectorAll('[' + attribute + ']').forEach(function (node) {
+      node.hidden = !visible[node.getAttribute(attribute)];
+    });
+  }
+
+  function syncMaterialsExtras() {
+    if (!materialsForm) return;
+    var type = materialsForm.querySelector('[name="transactionType"]').value;
+    showExtra(materialsForm, 'data-materials-extra', {
+      bucket: type === 'Stock adjustments' || type === 'Opening balances',
+      direction: type === 'Stock adjustments',
+      reason: type === 'Stock adjustments',
+      storage: type === 'Recording newly damaged stock'
+    });
+    materialsForm.querySelector('[name="reason"]').required = type === 'Stock adjustments';
+  }
+
+  function syncComponentExtras() {
+    if (!componentsForm) return;
+    var mode = componentsForm.querySelector('[name="mode"]').value;
+    showExtra(componentsForm, 'data-component-extra', {
+      'new-name': mode === 'create',
+      existing: mode !== 'create',
+      quantity: mode === 'create' || mode === 'update',
+      minimum: mode === 'create',
+      direction: mode === 'update',
+      reason: mode === 'update' || mode === 'deactivate'
+    });
+    componentsForm.querySelector('[name="componentName"]').required = mode === 'create';
+    componentsForm.querySelector('[name="existingComponent"]').required = mode !== 'create';
+    componentsForm.querySelector('[name="quantity"]').required = mode === 'create' || mode === 'update';
+    var reason = componentsForm.querySelector('[name="reason"]');
+    reason.required = mode === 'update';
+    var reasonLabel = reason.parentNode.querySelector('span');
+    if (reasonLabel) reasonLabel.textContent = mode === 'update' ? 'Reason *' : 'Reason';
+  }
+
+  fillStockForms();
+  syncMaterialsExtras();
+  syncComponentExtras();
+  var priorApplySheet = window.DHPC_APPLY_SHEET;
+  window.DHPC_APPLY_SHEET = function (next) {
+    if (priorApplySheet) priorApplySheet(next);
+    if (next) window.DHPC_DATA = next;
+    fillStockForms();
+  };
+
+  if (materialsForm) {
+    materialsForm.querySelector('[name="transactionType"]').addEventListener('change', syncMaterialsExtras);
+    materialsForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var v = formDataObj(materialsForm);
+      var line = {
+        materialId: v.materialId,
+        transactionType: v.transactionType,
+        quantity: v.quantity,
+        counterparty: v.counterparty || '',
+        remarks: v.remarks || ''
+      };
+      if (v.transactionType === 'Stock adjustments' || v.transactionType === 'Opening balances') {
+        line.stockBucket = v.stockBucket;
+      }
+      if (v.transactionType === 'Stock adjustments') {
+        line.direction = v.direction;
+        line.reason = v.reason || '';
+      }
+      if (v.transactionType === 'Recording newly damaged stock' && materialsForm.querySelector('[name="fromStorage"]').checked) {
+        line.fromStorage = true;
+      }
+      postAction('materials', {
+        processedBy: userInput.value.trim(),
+        lines: [line]
+      }, materialsForm.querySelector('button[type="submit"]'));
+    });
+  }
+
+  if (componentsForm) {
+    componentsForm.querySelector('[name="mode"]').addEventListener('change', syncComponentExtras);
+    componentsForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var v = formDataObj(componentsForm);
+      var payload = {
+        processedBy: userInput.value.trim(),
+        mode: v.mode,
+        componentName: v.mode === 'create' ? v.componentName : v.existingComponent,
+        remarks: v.remarks || ''
+      };
+      if (v.mode === 'create') {
+        payload.quantity = v.quantity;
+        payload.minimum = v.minimum || '';
+      }
+      if (v.mode === 'update') {
+        payload.quantity = v.quantity;
+        payload.direction = v.direction;
+        payload.reason = v.reason || '';
+      }
+      if (v.mode === 'deactivate') payload.reason = v.reason || '';
+      postAction('componentStock', payload, componentsForm.querySelector('button[type="submit"]'));
+    });
+  }
+
   function selectValues(form, name) {
     var select = form && form.querySelector('[name="' + name + '"]');
     if (!select) return [];

@@ -1515,3 +1515,213 @@ function planRepairCheckingBulk_(lines) {
   if (errors.length) return { ok: false, errors: errors };
   return { ok: true, updates: updates };
 }
+
+function componentQuantity_(value) {
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'string' && value.trim() === '') return null;
+  var number = Number(value);
+  if (!isFinite(number)) return null;
+  return Math.round(number * 1000000) / 1000000;
+}
+
+function findComponentRow_(rows, name) {
+  var index;
+  for (index = 0; index < rows.length; index++) {
+    if (String(rows[index].values['Component Name'] || '').trim() === name) return rows[index];
+  }
+  return null;
+}
+
+function componentIsInactive_(row) {
+  return String(row.values['Active/Inactive'] || '').trim() === 'Inactive';
+}
+
+function signedComponentQuantity_(request, name) {
+  var quantity = componentQuantity_(request && request.quantity);
+  if (quantity === null || quantity === 0) {
+    return { ok: false, errors: [leanbotError_(name, 'VALIDATION', 'A component quantity change cannot be zero.')] };
+  }
+  var direction = String(request.direction || '').trim();
+  if (!direction) return { ok: true, quantity: quantity };
+  if (direction !== 'increase' && direction !== 'decrease') {
+    return { ok: false, errors: [leanbotError_(name, 'VALIDATION', 'Component quantity direction must be increase or decrease.')] };
+  }
+  if (quantity < 0) {
+    return { ok: false, errors: [leanbotError_(name, 'VALIDATION', 'Send a positive quantity when direction is set.')] };
+  }
+  return { ok: true, quantity: direction === 'decrease' ? -quantity : quantity };
+}
+
+function planComponentStockChange_(request, store) {
+  var mode = String(request.mode || request.changeType || '').trim().toLowerCase();
+  var name = String(request.componentName || '').trim();
+  if (!name) return { ok: false, errors: [leanbotError_('', 'VALIDATION', 'Component Name is required.')] };
+  var existing = findComponentRow_(store.listRows('COMPONENT_MASTER'), name);
+  if (mode === 'create') {
+    if (existing) {
+      return { ok: false, errors: [leanbotError_(name, 'VALIDATION', 'Component ' + name + ' is already on COMPONENT_MASTER.')] };
+    }
+    var opening = componentQuantity_(request.quantity !== undefined && request.quantity !== '' ? request.quantity : request.onHand);
+    if (opening === null || opening < 0) {
+      return { ok: false, errors: [leanbotError_(name, 'VALIDATION', 'Opening On Hand must be zero or greater.')] };
+    }
+    var minimum = request.minimum === undefined || request.minimum === '' ? 0 : componentQuantity_(request.minimum);
+    if (minimum === null || minimum < 0) {
+      return { ok: false, errors: [leanbotError_(name, 'VALIDATION', 'Minimum must be zero or greater.')] };
+    }
+    return {
+      ok: true,
+      masterKeys: ['Component Name', 'Category', 'On Hand', 'Minimum', 'Active/Inactive'],
+      create: {
+        'Component Name': name,
+        'Category': 'Components',
+        'Notes': '',
+        'On Hand': opening,
+        'Minimum': minimum,
+        'Active/Inactive': 'Active'
+      },
+      logRows: [{
+        'Component Name': name,
+        'Change Type': 'Opening',
+        'Quantity Change': opening,
+        'Previous On Hand': '',
+        'New On Hand': opening,
+        'Remarks': String(request.remarks || '').trim()
+      }]
+    };
+  }
+  if (!existing) {
+    return { ok: false, errors: [leanbotError_(name, 'VALIDATION', 'Component ' + name + ' is not on COMPONENT_MASTER.')] };
+  }
+  if (mode === 'deactivate') {
+    if (componentIsInactive_(existing)) {
+      return { ok: false, errors: [leanbotError_(name, 'VALIDATION', 'Component ' + name + ' is already inactive.')] };
+    }
+    var held = componentQuantity_(existing.values['On Hand']);
+    return {
+      ok: true,
+      masterKeys: ['Active/Inactive'],
+      patch: { rowNumber: existing.rowNumber, values: { 'Active/Inactive': 'Inactive' } },
+      logRows: [{
+        'Component Name': name,
+        'Change Type': 'Deactivate',
+        'Quantity Change': 0,
+        'Previous On Hand': held === null ? '' : held,
+        'New On Hand': held === null ? '' : held,
+        'Remarks': String(request.reason || request.remarks || '').trim()
+      }]
+    };
+  }
+  if (mode === 'update') {
+    if (componentIsInactive_(existing)) {
+      return { ok: false, errors: [leanbotError_(name, 'VALIDATION', 'Component ' + name + ' is inactive. Quantity was not changed.')] };
+    }
+    var reason = String(request.reason || '').trim();
+    if (!reason) {
+      return { ok: false, errors: [leanbotError_(name, 'VALIDATION', 'A component quantity change requires a reason.')] };
+    }
+    var signed = signedComponentQuantity_(request, name);
+    if (!signed.ok) return signed;
+    var stored = componentQuantity_(existing.values['On Hand']);
+    var prior = stored === null ? 0 : stored;
+    var next = Math.round((prior + signed.quantity) * 1000000) / 1000000;
+    if (next < 0) {
+      return { ok: false, errors: [leanbotError_(name, 'NEGATIVE_STOCK', 'Component ' + name + ' would go below zero. On Hand cannot go below zero.')] };
+    }
+    return {
+      ok: true,
+      masterKeys: ['On Hand'],
+      patch: { rowNumber: existing.rowNumber, values: { 'On Hand': next } },
+      logRows: [{
+        'Component Name': name,
+        'Change Type': 'Adjustment',
+        'Quantity Change': signed.quantity,
+        'Previous On Hand': stored === null ? '' : stored,
+        'New On Hand': next,
+        'Remarks': reason
+      }]
+    };
+  }
+  return { ok: false, errors: [leanbotError_(name, 'VALIDATION', 'Component stock mode must be create, update, or deactivate.')] };
+}
+
+function componentNameForLine_(line, checklist, componentNames) {
+  var named = String((line && (line.component || line.componentName)) || '').trim();
+  if (named) return named;
+  var materialId = String((line && line.materialId) || '').trim();
+  if (!materialId) return '';
+  if (componentNames[materialId]) return materialId;
+  var found = '';
+  (checklist || []).forEach(function (row) {
+    if (row.materialId === materialId && row.componentName) found = row.componentName;
+  });
+  return found;
+}
+
+function componentRepairEventsFromPlans_(plans, context, store) {
+  var componentNames = {};
+  store.listRows('COMPONENT_MASTER').forEach(function (row) {
+    var name = String(row.values['Component Name'] || '').trim();
+    if (name) componentNames[name] = true;
+  });
+  var events = [];
+  (plans || []).forEach(function (item) {
+    var components = item.plan && item.plan.components;
+    if (!components || components.draft || !components.components) return;
+    components.components.forEach(function (line) {
+      if (line.action !== 'Replaced' && line.action !== 'Added') return;
+      var name = componentNameForLine_(line, context && context.checklist, componentNames);
+      if (!name) return;
+      events.push({ componentName: name, serial: item.serial, count: 1 });
+    });
+  });
+  return events;
+}
+
+function planComponentRepairReleases_(store, events) {
+  if (store.headers('COMPONENT_MASTER').indexOf('On Hand') === -1) {
+    return { ok: true, logRows: [], patches: [] };
+  }
+  var rows = store.listRows('COMPONENT_MASTER');
+  var errors = [];
+  var logRows = [];
+  var running = {};
+  (events || []).forEach(function (event) {
+    var name = String(event.componentName || '').trim();
+    if (!name) return;
+    var row = findComponentRow_(rows, name);
+    if (!row) return;
+    if (componentIsInactive_(row)) {
+      errors.push(leanbotError_(name, 'VALIDATION', 'Component ' + name + ' is inactive, so this repair was not posted.'));
+      return;
+    }
+    var stored = running[name] ? running[name].next : componentQuantity_(row.values['On Hand']);
+    if (stored === null) return;
+    var count = Number(event.count) || 1;
+    var next = Math.round((stored - count) * 1000000) / 1000000;
+    if (next < 0) {
+      errors.push(leanbotError_(name, 'NEGATIVE_STOCK', 'Component ' + name + ' would go below zero. On Hand cannot go below zero.'));
+      return;
+    }
+    running[name] = {
+      rowNumber: row.rowNumber,
+      next: next
+    };
+    logRows.push({
+      'Component Name': name,
+      'Change Type': 'Repair release',
+      'Quantity Change': -count,
+      'Previous On Hand': stored,
+      'New On Hand': next,
+      'Remarks': event.serial ? 'Replaced or Added on ' + event.serial : ''
+    });
+  });
+  if (errors.length) return { ok: false, errors: errors };
+  return {
+    ok: true,
+    logRows: logRows,
+    patches: Object.keys(running).map(function (name) {
+      return { rowNumber: running[name].rowNumber, onHand: running[name].next };
+    })
+  };
+}

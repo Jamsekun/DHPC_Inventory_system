@@ -66,3 +66,13 @@ Resolved in the repo by DEC-2026-12-10-002: `correctionAccess_` allows a Google 
 
 `DEC-2026-12-09-012` allows `N/A` on `LEANBOT_MASTER` for office stock that is not yet sold or leased. Delivery is the later transaction that changes it. A delivery away from a DHPC place must record Sold or Leased. A delivery back to a DHPC place may set N/A. `LEANBOT_MOVEMENT_LOG` stores the resulting value. Other movements leave it unchanged.
 
+## Component On Hand is not a locked stock rule
+
+- **status:** answered
+- **plan section:** 5, 7.4, DEC-2026-12-10-001
+- **decision:** [[Decision Log]] DEC-2026-12-14-001
+
+DEC-2026-12-10-001 says a component has no unit and is not a materials stock line. The page now creates, adjusts, and deactivates a component quantity on `COMPONENT_MASTER` (`On Hand`, `Minimum`, `Active/Inactive`) and appends `COMPONENT_STOCK_LOG`. A blank On Hand is not counted. A number, including 0, decreases by 1 when a completed repair uses Replaced or Added for that name.
+
+Resolved by DEC-2026-12-14-001. The earlier decision text stays. A component still has no unit. It is counted on its own log, not on `MATERIALS_TRANSACTION_LOG`. The test-copy columns are an Omni prompt. The live spreadsheet was not opened.
+

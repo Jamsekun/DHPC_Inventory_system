@@ -51,5 +51,9 @@ Sessions are history. They stay out of the graph on purpose.
 - [[Session 2026-12-10 wide rows push to test]] — Wide repair rows were pushed to DHPC_System_Test. The test web app is version 12. The live project was not pushed.
 - [[Session 2026-12-11 inventory fixes]] — Checking uploads stamp the three master columns. Registration takes Acquisition Date. Kit parts drive the check. Spreadsheet edits are an Omni prompt (DEC-2026-12-11-001).
 - [[Session 2026-12-11 pager icons]] — Back and Next on the four list pagers are chevron icons. The test web app is version 16. The live project was not pushed.
-- [[Session 2026-12-11 official data practice]] — History is in gitignored docs/practice-migration-history-updated.xlsx. Leanbot 2024 serials have Year Arrived 2024 on the local test-copy workbook. The Google sheet was not written.
+- [[Session 2026-12-11 official data practice]] — The test-copy migration is an Omni prompt. Source is docs/practice-migration-history-updated-reports.xlsx. The Google sheet was not written by this agent.
 - [[Session 2026-12-11 sold or leased on delivery]] — Delivery sets Sold or Leased, and the advanced list can edit Acquisition Reference and Remarks after a confirmation. Test web app version 18. Live project was not pushed.
+- [[Session 2026-12-11 checking outcome and inventory display]] — Inspected records the check only. The checking file has Inspection Date. The inventory serial column stays narrow, and a long remark opens from a chevron. Not deployed.
+- [[Session 2026-12-14 components and materials transactions]] — Post Transaction can post an office-material stock line and a component quantity. The component columns are not on the sheet. Not a lock.
+- [[Session 2026-12-14 component quantity locked]] — DEC-2026-12-14-001 counts a component on its own log. The test-copy headers are an Omni prompt. The live spreadsheet was not opened.
+- [[Session 2026-12-14 push test and Pages]] — Test Apps Script @20 lists materials and componentStock. GitHub Pages from the main push. Live project untouched.

@@ -15,6 +15,21 @@ Practice migrating `docs/NEW Leanbot Inventory.xlsx` onto the test copy. Stop wh
 
 - Read `docs/DHPC DR until sept 29.pdf` and wrote the history into `docs/practice-migration-history.xlsx` after the user answered the conflicts. 649 master rows, 845 movement lines, 118 repair lines. The open practice file could not be overwritten. The Tower C receipt was not posted. The official inventory file and the test copy were not written.
 
+- February 2026 on `Monthly Leanbot Report` in `docs/NEW Leanbot Inventory.xlsx` is the Available and Complete recount: V2 Standard 7, V3 2024 Standard 11, Advanced 0, IOT 8, V3 2025 Standard 0, V3 2025 IOT 0. January was left as it was. `Monthly Materials Report` repeats the December 2025 actual for January and February. Components found on `Materials Total 2025` are listed separately. The file stays untracked.
+
+## Sheet edit for OMNI
+
+Do not run this from the repo. Test copy only: spreadsheet `1_WitmGJesheXZXfiRg-BCgirHBBoi-n6B0FJ-j-mxHU`. Do not open the live spreadsheet `1mebwpx8IJ7H_Fmd746NmN_waftwQDGIlMp4DvNzO6Ro`. Source file: `docs/practice-migration-history-updated-reports.xlsx`.
+
+The linked gid 1004 is `LOCATION_MASTER`.
+
+- `LEANBOT_MASTER`: keep every `SAMPLE-` and `TEST-` row. Leave `000000`, `000001`, `100010` through `100014`, `11111`, `222222`, `333333`, `444444`, `555555`, `123456`, and `703291`. Replace `377330`, `944714`, `863724`, `756188`, `156300`, `208233`, `872863`, `672863`, `497898`, `882075`, `115972`, `408234`, `821640`, `168975`, and `771238` from the source. Append the other 638 source serials. Serial Number stays text. A blank kit type and a blank Sold or Leased stay blank.
+- `LOCATION_MASTER`: keep current names. Add `Optimus Office`, `Mapúa University Intramuros`, `Mapúa University Makati`, `Domuschola International School`, and `ERI Knowledge Tutorial Center` only if missing.
+- `PARTNER_MASTER`: keep current rows, including `OITC (OPTIMUS)`. Add those four schools with Partner Kind `School` if missing.
+- `MATERIALS_MASTER`: do not add or rename rows. Set Beginning Stock and Current Usable Stock to the December 2025 actual: SAMPLE-MAT-01 = 1, 02 = 4, 03 = 3, 09 = 8, 10 = 5, 11 = 3, 12 = 3, 13 = 1, 14 = 1, 15 = 1, 16 = 1, 17 = 1, 18 = 1, 19 = 55. Leave SAMPLE-MAT-04, 05, 06, 07, and 08.
+- `COMPONENT_MASTER`: do not add rows. The 27 names stay.
+- Append `LEANBOT_MOVEMENT_LOG` (958 rows), `LEANBOT_REPAIR_LOG` (204 rows), `MONTHLY_REPORT` (130 rows), and `MONTHLY_SNAPSHOT` (130 rows). Expand the grid if needed. Do not paste calculated views. Do not touch `Sheet1`.
+
 ## Decisions Made
 
 No new Decision Log row. The choices above are for this practice pass.

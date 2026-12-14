@@ -334,11 +334,14 @@ var DHPC_SHEET_STRUCTURE = [
     protection: DHPC_PROTECTION.master,
     primaryKey: ['Component Name'],
     headersAreComplete: false,
-    note: 'DEC-2026-12-10-001. A component is a Leanbot part used on the checking template. It has no unit of measurement. Category is Components.',
+    note: 'DEC-2026-12-10-001 names the part. DEC-2026-12-14-001 counts it. A component has no unit of measurement. Category is Components. On Hand, Minimum, and Active/Inactive are stored. A blank On Hand is not counted. Inactive rows stay and are hidden from new stock posts.',
     columns: [
       column_('Component Name', '5', 'stored', { primaryKey: true }),
       column_('Category', '7.3', 'stored', { allowedValues: ['Components'] }),
-      column_('Notes', '5', 'stored', { optional: true })
+      column_('Notes', '5', 'stored', { optional: true }),
+      column_('On Hand', '5', 'stored', { optional: true, note: 'Blank means this part is not counted. A number, including 0, is the counted quantity. Refreshed from COMPONENT_STOCK_LOG.' }),
+      column_('Minimum', '5', 'stored', { optional: true }),
+      column_('Active/Inactive', '10.3', 'stored', { optional: true, allowedValues: DHPC_FIXED_VALUES.activeInactive })
     ]
   }),
   fieldedSheet_({
@@ -582,6 +585,28 @@ var DHPC_SHEET_STRUCTURE = [
       column_('Processed By', '7.4', 'stored'),
       column_('Remarks', '7.4', 'stored'),
       column_('System Timestamp', '7.4', 'stored')
+    ]
+  }),
+  fieldedSheet_({
+    name: 'COMPONENT_STOCK_LOG',
+    group: 'Transaction database',
+    planSection: '5',
+    protection: DHPC_PROTECTION.log,
+    primaryKey: [],
+    headersAreComplete: false,
+    note: 'DEC-2026-12-14-001. Append-only log for component On Hand. Change Type is Opening, Adjustment, Repair release, or Deactivate. Quantity Change is signed. A repair release is -1 for each Replaced or Added on a counted part. The row is not overwritten or deleted.',
+    columns: [
+      column_('Transaction Reference', '5', 'stored'),
+      column_('Line ID', '5', 'stored'),
+      column_('Date', '5', 'stored'),
+      column_('Component Name', '5', 'stored'),
+      column_('Change Type', '5', 'stored', { allowedValues: ['Opening', 'Adjustment', 'Repair release', 'Deactivate'] }),
+      column_('Quantity Change', '5', 'stored'),
+      column_('Previous On Hand', '5', 'stored'),
+      column_('New On Hand', '5', 'stored'),
+      column_('Processed By', '8.2', 'stored'),
+      column_('Remarks', '5', 'stored', { optional: true }),
+      column_('System Timestamp', '17', 'stored')
     ]
   }),
   fieldedSheet_({

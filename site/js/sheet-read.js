@@ -234,15 +234,26 @@
     });
     (tables.components || []).forEach(function (row) {
       var name = String(row["Component Name"] || "").trim();
-      var qtyMatch = /quantity\s+(\d+)/i.exec(String(row.Notes || ""));
-      if (!name || !qtyMatch) return;
+      if (!name) return;
+      if (String(row["Active/Inactive"] || "").trim() === "Inactive") return;
+      var hasOnHand = Object.prototype.hasOwnProperty.call(row, "On Hand");
+      var qty;
+      var reorder;
+      if (hasOnHand) {
+        qty = Number(String(row["On Hand"] == null ? "" : row["On Hand"]).replace(/,/g, "")) || 0;
+        reorder = Number(String(row.Minimum == null ? "" : row.Minimum).replace(/,/g, "")) || 0;
+      } else {
+        var qtyMatch = /quantity\s+(\d+)/i.exec(String(row.Notes || ""));
+        qty = qtyMatch ? Number(qtyMatch[1]) || 0 : 0;
+        reorder = 0;
+      }
       inventory.push({
         id: name,
         name: name,
         category: "Components",
-        qty: Number(qtyMatch[1]) || 0,
-        reorder: 0,
-        priorQty: Number(qtyMatch[1]) || 0,
+        qty: qty,
+        reorder: reorder,
+        priorQty: qty,
         uom: ""
       });
     });

@@ -350,6 +350,167 @@ function post(store, lines, extra) {
   assert(viewIds(store, 'LOW_STOCK_VIEW').indexOf('MAT-1') === -1, 'zero usable is not also Low Stock');
 })();
 
+(function componentStockCreateUpdateDeactivate() {
+  var store = fixture({
+    COMPONENT_MASTER: [
+      { 'Component Name': 'Arduino Nano', 'Category': 'Components', 'On Hand': 2, 'Minimum': 1, 'Active/Inactive': 'Active' }
+    ]
+  });
+  var created = context.commitComponentStock_(store, {
+    processedBy: 'James Balolong',
+    mode: 'create',
+    componentName: 'Spare Clip',
+    quantity: 4,
+    minimum: 1
+  });
+  assert(created.ok, 'create posts ' + JSON.stringify(created.errors || created));
+  var clip = rows(store, 'COMPONENT_MASTER').filter(function (row) { return row['Component Name'] === 'Spare Clip'; })[0];
+  assert(clip && clip['On Hand'] === 4 && clip['Active/Inactive'] === 'Active', 'create stores the opening quantity');
+  var log = rows(store, 'COMPONENT_STOCK_LOG');
+  assert(log.length === 1 && log[0]['Change Type'] === 'Opening' && log[0]['Line ID'] === 'CSL-0001', 'the opening line starts at CSL-0001');
+  assert(log[0]['Transaction Reference'] === created.transactionReference, 'the opening line keeps the transaction reference');
+
+  var duplicate = context.commitComponentStock_(store, {
+    processedBy: 'James Balolong',
+    mode: 'create',
+    componentName: 'Arduino Nano',
+    quantity: 1
+  });
+  assert(!duplicate.ok && rows(store, 'COMPONENT_STOCK_LOG').length === 1, 'a duplicate name writes nothing');
+
+  var updated = context.commitComponentStock_(store, {
+    processedBy: 'James Balolong',
+    mode: 'update',
+    componentName: 'Arduino Nano',
+    quantity: 1,
+    direction: 'decrease',
+    reason: 'Count correction'
+  });
+  assert(updated.ok, 'update posts ' + JSON.stringify(updated.errors || updated));
+  var nano = rows(store, 'COMPONENT_MASTER').filter(function (row) { return row['Component Name'] === 'Arduino Nano'; })[0];
+  assert(nano['On Hand'] === 1, 'a decrease lowers On Hand');
+  assert(logRow(store, 'Adjustment')['Previous On Hand'] === 2 && logRow(store, 'Adjustment')['New On Hand'] === 1, 'the log keeps the old and new quantities');
+
+  var tooFar = context.commitComponentStock_(store, {
+    processedBy: 'James Balolong',
+    mode: 'update',
+    componentName: 'Arduino Nano',
+    quantity: 5,
+    direction: 'decrease',
+    reason: 'Too many'
+  });
+  assert(!tooFar.ok && nano['On Hand'] === 1 && rows(store, 'COMPONENT_STOCK_LOG').length === 2, 'a change below zero writes nothing');
+
+  var noReason = context.commitComponentStock_(store, {
+    processedBy: 'James Balolong',
+    mode: 'update',
+    componentName: 'Arduino Nano',
+    quantity: 1,
+    direction: 'increase'
+  });
+  assert(!noReason.ok && rows(store, 'COMPONENT_STOCK_LOG').length === 2, 'an update without a reason writes nothing');
+
+  var deactivated = context.commitComponentStock_(store, {
+    processedBy: 'James Balolong',
+    mode: 'deactivate',
+    componentName: 'Arduino Nano'
+  });
+  assert(deactivated.ok, 'deactivate posts');
+  assert(rows(store, 'COMPONENT_MASTER').some(function (row) {
+    return row['Component Name'] === 'Arduino Nano' && row['Active/Inactive'] === 'Inactive' && row['On Hand'] === 1;
+  }), 'deactivate keeps the row and the quantity');
+  var blocked = context.commitComponentStock_(store, {
+    processedBy: 'James Balolong',
+    mode: 'update',
+    componentName: 'Arduino Nano',
+    quantity: 1,
+    direction: 'increase',
+    reason: 'Late count'
+  });
+  assert(!blocked.ok && rows(store, 'COMPONENT_STOCK_LOG').length === 3, 'an inactive component cannot change quantity');
+})();
+
+function logRow(store, changeType) {
+  return rows(store, 'COMPONENT_STOCK_LOG').filter(function (row) { return row['Change Type'] === changeType; })[0];
+}
+
+(function repairDecreasesCountedComponent() {
+  function stockStore(components) {
+    return fixture({
+      COMPONENT_MASTER: components,
+      KIT_COMPONENT_CONFIG: [
+        { 'Kit Type': 'Standard Kit', 'Version': 'V1', 'Component Name': 'Arduino Nano', 'Required': 'Yes' },
+        { 'Kit Type': 'Standard Kit', 'Version': 'V1', 'Component Name': 'Left Servo', 'Required': 'Yes' }
+      ]
+    });
+  }
+  function registerAtSchool(store) {
+    return context.commitLeanbotRegistration_(store, {
+      serialNumber: 'LB-1',
+      kitType: 'Standard Kit',
+      version: 'V1',
+      soldOrLeased: 'Sold',
+      physicalLocation: 'Black Box A',
+      assignedSchool: 'ICA',
+      acquisitionDate: '2026-01-15',
+      processedBy: 'James Balolong'
+    });
+  }
+  function check(store) {
+    return context.commitRepairCheckingBulk_(store, {
+      processedBy: 'James Balolong',
+      lines: [{
+        serialNumber: 'LB-1',
+        version: 'V1',
+        outcome: 'failed',
+        visitLocation: 'ICA',
+        cells: [
+          { component: 'Arduino Nano', word: 'Replaced' },
+          { component: 'Left Servo', word: 'Missing' }
+        ]
+      }]
+    });
+  }
+  var store = stockStore([
+    { 'Component Name': 'Arduino Nano', 'Category': 'Components', 'On Hand': 2, 'Minimum': 0, 'Active/Inactive': 'Active' },
+    { 'Component Name': 'Left Servo', 'Category': 'Components', 'On Hand': '', 'Minimum': 0, 'Active/Inactive': 'Active' }
+  ]);
+  var registered = registerAtSchool(store);
+  assert(registered.ok, 'setup leanbot ' + JSON.stringify(registered.errors || registered));
+  var posted = check(store);
+  assert(posted.ok, 'a counted replace posts ' + JSON.stringify(posted.errors || posted));
+  assert(rows(store, 'COMPONENT_MASTER').filter(function (row) { return row['Component Name'] === 'Arduino Nano'; })[0]['On Hand'] === 1, 'Replaced decreases a numeric On Hand');
+  assert(rows(store, 'COMPONENT_MASTER').filter(function (row) { return row['Component Name'] === 'Left Servo'; })[0]['On Hand'] === '', 'a blank On Hand stays blank');
+  var release = rows(store, 'COMPONENT_STOCK_LOG');
+  assert(release.length === 1 && release[0]['Change Type'] === 'Repair release' && release[0]['Quantity Change'] === -1, 'the repair writes one release line');
+  assert(rows(store, 'MATERIALS_TRANSACTION_LOG').length === 0, 'the checking file still posts no materials line');
+
+  var empty = stockStore([
+    { 'Component Name': 'Arduino Nano', 'Category': 'Components', 'On Hand': '', 'Active/Inactive': 'Active' },
+    { 'Component Name': 'Left Servo', 'Category': 'Components', 'On Hand': '', 'Active/Inactive': 'Active' }
+  ]);
+  assert(registerAtSchool(empty).ok, 'setup uncounted leanbot');
+  var uncounted = check(empty);
+  assert(uncounted.ok && rows(empty, 'COMPONENT_STOCK_LOG').length === 0, 'a blank On Hand does not block the repair and writes no component line');
+
+  var dry = stockStore([
+    { 'Component Name': 'Arduino Nano', 'Category': 'Components', 'On Hand': 0, 'Active/Inactive': 'Active' },
+    { 'Component Name': 'Left Servo', 'Category': 'Components', 'On Hand': '', 'Active/Inactive': 'Active' }
+  ]);
+  assert(registerAtSchool(dry).ok, 'setup zero on hand');
+  var refused = check(dry);
+  assert(!refused.ok && rows(dry, 'LEANBOT_REPAIR_LOG').length === 0 && rows(dry, 'COMPONENT_STOCK_LOG').length === 0, 'On Hand of zero blocks the whole repair and writes nothing');
+
+  var retired = stockStore([
+    { 'Component Name': 'Arduino Nano', 'Category': 'Components', 'On Hand': 3, 'Active/Inactive': 'Inactive' },
+    { 'Component Name': 'Left Servo', 'Category': 'Components', 'On Hand': '', 'Active/Inactive': 'Active' }
+  ]);
+  assert(registerAtSchool(retired).ok, 'setup inactive component');
+  var inactive = check(retired);
+  assert(!inactive.ok && rows(retired, 'LEANBOT_REPAIR_LOG').length === 0, 'an inactive component blocks the repair');
+  assert(rows(retired, 'COMPONENT_MASTER').filter(function (row) { return row['Component Name'] === 'Arduino Nano'; })[0]['On Hand'] === 3, 'a blocked repair leaves On Hand unchanged');
+})();
+
 (function lockedSeedCatalogs() {
   assert(Array.isArray(context.DHPC_SEED_COMPONENTS) && context.DHPC_SEED_COMPONENTS.length === 27, '27 locked components in DEC-2026-12-10-001');
   assert(context.DHPC_SEED_COMPONENTS[0] === 'Arduino Nano' && context.DHPC_SEED_COMPONENTS[26] === 'Power Button', 'components preserve checking-column order');

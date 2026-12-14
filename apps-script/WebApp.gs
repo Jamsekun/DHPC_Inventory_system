@@ -3,7 +3,7 @@
  *
  * Accepts POST requests with a JSON body (sent as text/plain or application/json
  * so browser requests from static GitHub Pages avoid CORS preflight):
- *   { "action": "register" | "move" | "inspect" | "repair" | "sheet" | "ping", "data": { ... } }
+ *   { "action": "register" | "move" | "inspect" | "repair" | "materials" | "componentStock" | "sheet" | "ping", "data": { ... } }
  *
  * Returns JSON via ContentService. Does not store state outside the spreadsheet.
  */
@@ -16,6 +16,8 @@ var WEB_APP_ACTIONS_ = {
   inspect: 'postLeanbotInspection',
   repair: 'postLeanbotRepair',
   repairBulk: 'postLeanbotRepairBulk',
+  materials: 'postMaterialsTransactions',
+  componentStock: 'postComponentStock',
   correct: 'correctLeanbotTransaction',
   cancel: 'cancelLeanbotTransaction',
   masterChange: 'changeMasterData',
@@ -286,15 +288,27 @@ function readBoundSheet_() {
   });
   components.forEach(function (row) {
     var name = String(row['Component Name'] || '').trim();
-    var qtyMatch = /quantity\s+(\d+)/i.exec(String(row['Notes'] || ''));
-    if (!name || !qtyMatch) return;
+    if (!name) return;
+    if (String(row['Active/Inactive'] || '').trim() === 'Inactive') return;
+    var hasOnHand = Object.prototype.hasOwnProperty.call(row, 'On Hand');
+    var qty;
+    var reorder;
+    if (hasOnHand) {
+      qty = Number(String(row['On Hand'] == null ? '' : row['On Hand']).replace(/,/g, '')) || 0;
+      reorder = Number(String(row['Minimum'] == null ? '' : row['Minimum']).replace(/,/g, '')) || 0;
+    } else {
+      var qtyMatch = /quantity\s+(\d+)/i.exec(String(row['Notes'] || ''));
+      if (!qtyMatch) return;
+      qty = Number(qtyMatch[1]) || 0;
+      reorder = 0;
+    }
     inventory.push({
       id: name,
       name: name,
       category: 'Components',
-      qty: Number(qtyMatch[1]) || 0,
-      reorder: 0,
-      priorQty: Number(qtyMatch[1]) || 0,
+      qty: qty,
+      reorder: reorder,
+      priorQty: qty,
       uom: ''
     });
   });

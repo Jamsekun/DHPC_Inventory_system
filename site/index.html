@@ -47,7 +47,7 @@
         <a href="#repairs" data-tip="Units that are waiting, being fixed, fixed, or cannot be fixed."><i data-lucide="wrench" aria-hidden="true"></i><span>Leanbot Repairs</span></a>
         <a href="#history" data-tip="The dated notes for one Leanbot."><i data-lucide="history" aria-hidden="true"></i><span>Leanbot History</span></a>
         <a href="#reports" data-tip="This month's ready Leanbots, and a CSV download."><i data-lucide="file-down" aria-hidden="true"></i><span>Monthly Report</span></a>
-        <a href="#transactions" data-tip="Write a registration, a move, or a check and repair to the sheet."><i data-lucide="send" aria-hidden="true"></i><span>Post Transaction</span></a>
+        <a href="#transactions" data-tip="Write a Leanbot registration, a move, a check, a material stock line, or a component quantity."><i data-lucide="send" aria-hidden="true"></i><span>Post Transaction</span></a>
         <a href="#guide" data-tip="Short steps for each part of this page."><i data-lucide="book-open" aria-hidden="true"></i><span>How to use</span></a>
       </div>
     </nav>
@@ -241,7 +241,7 @@
 
       <section id="transactions" aria-labelledby="transactions-heading">
         <div class="section-head">
-          <h2 id="transactions-heading" class="has-tip" tabindex="0" data-tip="Write a registration, a move, or a check and repair to the sheet.">Post Leanbot Transaction</h2>
+          <h2 id="transactions-heading" class="has-tip" tabindex="0" data-tip="Write a registration, a move, a check and repair, a material stock line, or a component quantity.">Post Transaction</h2>
         </div>
         <p class="insight">Posts go directly to the Google Sheet through your Apps Script web app URL. Nothing is stored in GitHub Pages.</p>
 
@@ -265,6 +265,8 @@
           <button type="button" class="tx-tab active" role="tab" aria-selected="true" data-tx-tab="register">Register</button>
           <button type="button" class="tx-tab" role="tab" aria-selected="false" data-tx-tab="move">Movement</button>
           <button type="button" class="tx-tab" role="tab" aria-selected="false" data-tx-tab="repair">Inspection and repair</button>
+          <button type="button" class="tx-tab" role="tab" aria-selected="false" data-tx-tab="materials">Materials</button>
+          <button type="button" class="tx-tab" role="tab" aria-selected="false" data-tx-tab="components">Components</button>
         </div>
 
         <form class="tx-form" id="tx-form-register" data-tx-panel="register">
@@ -435,6 +437,84 @@
           <button type="submit" class="tx-btn">Submit inspection and repair</button>
         </form>
 
+        <form class="tx-form" id="tx-form-materials" data-tx-panel="materials" hidden>
+          <p class="tx-lead">Post one office-material stock line. The material must already be on the list. This adds a log line. It does not overwrite an earlier line.</p>
+          <div class="tx-grid">
+            <label class="tx-field">
+              <span>Material *</span>
+              <select name="materialId" required>
+                <option value="">Select...</option>
+              </select>
+            </label>
+            <label class="tx-field">
+              <span>Transaction Type *</span>
+              <select name="transactionType" required>
+                <option value="Receiving">Receiving</option>
+                <option value="Releasing">Releasing</option>
+                <option value="Good-condition returns">Good-condition returns</option>
+                <option value="Damaged returns">Damaged returns</option>
+                <option value="Recording newly damaged stock">Recording newly damaged stock</option>
+                <option value="Damaged stock disposal">Damaged stock disposal</option>
+                <option value="Stock adjustments">Stock adjustments</option>
+                <option value="Opening balances">Opening balances</option>
+              </select>
+            </label>
+            <label class="tx-field"><span>Quantity *</span><input name="quantity" type="number" min="0" step="any" required></label>
+            <label class="tx-field"><span>Received from / released to</span><input name="counterparty" type="text" placeholder="Optional"></label>
+            <label class="tx-field"><span>Remarks</span><input name="remarks" type="text" placeholder="Optional"></label>
+            <label class="tx-field" data-materials-extra="bucket">
+              <span>Stock bucket *</span>
+              <select name="stockBucket">
+                <option value="Usable">Usable</option>
+                <option value="Damaged">Damaged</option>
+              </select>
+            </label>
+            <label class="tx-field" data-materials-extra="direction">
+              <span>Direction *</span>
+              <select name="direction">
+                <option value="increase">Increase</option>
+                <option value="decrease">Decrease</option>
+              </select>
+            </label>
+            <label class="tx-field" data-materials-extra="reason"><span>Reason *</span><input name="reason" type="text" placeholder="Required for an adjustment"></label>
+            <label class="tx-check" data-materials-extra="storage"><input name="fromStorage" type="checkbox"><span>This damaged unit came out of usable storage</span></label>
+          </div>
+          <button type="submit" class="tx-btn">Submit material stock line</button>
+        </form>
+
+        <form class="tx-form" id="tx-form-components" data-tx-panel="components" hidden>
+          <p class="tx-lead">Create a component, change its counted quantity, or deactivate it. Deactivate keeps the row. A blank On Hand is not counted until this form sets a number.</p>
+          <div class="tx-grid">
+            <label class="tx-field">
+              <span>Action *</span>
+              <select name="mode" required>
+                <option value="create">Create</option>
+                <option value="update">Update quantity</option>
+                <option value="deactivate">Deactivate</option>
+              </select>
+            </label>
+            <label class="tx-field" data-component-extra="new-name"><span>Component name *</span><input name="componentName" type="text" placeholder="New part name"></label>
+            <label class="tx-field" data-component-extra="existing">
+              <span>Component *</span>
+              <select name="existingComponent">
+                <option value="">Select...</option>
+              </select>
+            </label>
+            <label class="tx-field" data-component-extra="quantity"><span>Quantity *</span><input name="quantity" type="number" min="0" step="any"></label>
+            <label class="tx-field" data-component-extra="minimum"><span>Minimum</span><input name="minimum" type="number" min="0" step="any" placeholder="0"></label>
+            <label class="tx-field" data-component-extra="direction">
+              <span>Direction *</span>
+              <select name="direction">
+                <option value="increase">Increase</option>
+                <option value="decrease">Decrease</option>
+              </select>
+            </label>
+            <label class="tx-field" data-component-extra="reason"><span>Reason *</span><input name="reason" type="text" placeholder="Required for a quantity change"></label>
+            <label class="tx-field"><span>Remarks</span><input name="remarks" type="text" placeholder="Optional"></label>
+          </div>
+          <button type="submit" class="tx-btn">Submit component stock</button>
+        </form>
+
         <div class="tx-result" id="tx-result" role="status" aria-live="polite" hidden></div>
       </section>
 
@@ -453,6 +533,8 @@
           <li><strong>Register</strong> Adds a new Leanbot. Fill the form for one unit. For many units, download the Excel template, pick from the dropdowns, and upload the file.</li>
           <li><strong>Movement</strong> Records where a Leanbot went. Fill the form, or use the Excel template the same way. Type the date as yyyy-mm-dd. On a delivery away from a DHPC place, an N/A kit needs Sold or Leased. A delivery back to a DHPC place may set N/A.</li>
           <li><strong>Inspection and repair</strong> These go together. Fill the check and the repair, then press submit once. For a whole batch, download the checking Excel file, fill one row per Leanbot, and upload it.</li>
+          <li><strong>Materials</strong> Posts one stock line for an office material already on the list: receive, release, return, damaged, disposal, adjustment, or opening balance. An adjustment needs a reason. The line is added. An earlier line stays.</li>
+          <li><strong>Components</strong> Creates a part with an opening quantity, changes a counted quantity, or deactivates the part. Deactivate keeps the row. A blank quantity is not counted until this form sets a number.</li>
           <li><strong>Hover a name</strong> Rest the pointer on a name in the left menu, or on a heading, to read what that part is for.</li>
         </ol>
       </section>
@@ -494,7 +576,7 @@
   <script src="js/monthly-report.js"></script>
   <script src="js/config.js?v=20261210-test-exec"></script>
   <script src="js/app.js?v=20261211-remark-button"></script>
-  <script src="js/sheet-read.js?v=20261211-components"></script>
-  <script src="js/submit.js?v=20261211-inspected"></script>
+  <script src="js/sheet-read.js?v=20261214-on-hand"></script>
+  <script src="js/submit.js?v=20261214-stock"></script>
 </body>
 </html>

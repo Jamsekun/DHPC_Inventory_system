@@ -574,12 +574,17 @@ function writeLeanbotBundle_(store, begun, request, plans, extraAudits) {
       request.reason
     ));
   });
+  var componentEvents = componentRepairEventsFromPlans_(plans, begun.context, store);
+  var componentPlan = planComponentRepairReleases_(store, componentEvents);
+  if (!componentPlan.ok) return { ok: false, errors: componentPlan.errors };
+  var componentStock = componentStockRows_(store, txn, begun.transactionDate, begun.user.displayName, begun.now, componentPlan);
   var checks = [{ sheet: 'AUDIT_LOG', keys: Object.keys(audits[0]) }];
   if (movements.length) checks.push({ sheet: 'LEANBOT_MOVEMENT_LOG', keys: Object.keys(movements[0]) });
   if (repairs.length) checks.push({ sheet: 'LEANBOT_REPAIR_LOG', keys: Object.keys(repairs[0]) });
   if (inspections.length) checks.push({ sheet: 'LEANBOT_INSPECTION_LOG', keys: Object.keys(inspections[0]) });
   if (componentRows.length) checks.push({ sheet: 'INSPECTION_COMPONENT_DETAILS', keys: Object.keys(componentRows[0]) });
   if (stockRows.length) checks.push({ sheet: 'MATERIALS_TRANSACTION_LOG', keys: Object.keys(stockRows[0]) });
+  if (componentStock.length) checks.push({ sheet: 'COMPONENT_STOCK_LOG', keys: Object.keys(componentStock[0]) });
   if (stockRows.length && typeof materialsViewChecks_ === 'function') {
     checks = checks.concat(materialsViewChecks_());
   }
@@ -592,6 +597,7 @@ function writeLeanbotBundle_(store, begun, request, plans, extraAudits) {
     ['LEANBOT_INSPECTION_LOG', inspections],
     ['INSPECTION_COMPONENT_DETAILS', componentRows],
     ['MATERIALS_TRANSACTION_LOG', stockRows],
+    ['COMPONENT_STOCK_LOG', componentStock],
     ['AUDIT_LOG', audits]
   ];
   var s;
@@ -605,6 +611,8 @@ function writeLeanbotBundle_(store, begun, request, plans, extraAudits) {
     var updated = store.updateObject('LEANBOT_MASTER', updates[u].rowNumber, updates[u].values);
     if (!updated.ok) return missingColumnResult_(updated.missing);
   }
+  var componentWrote = writeComponentOnHand_(store, componentPlan.patches);
+  if (!componentWrote.ok) return componentWrote;
   if (stockRows.length && typeof refreshMaterialsCalculated_ === 'function') {
     var refreshed = refreshMaterialsCalculated_(store, {
       user: begun.user.displayName,
@@ -773,6 +781,22 @@ function commitRepairCheckingBulk_(store, request) {
       inspectionDate: isoDay_(item.inspectionDate)
     });
   });
+  var componentEvents = [];
+  ready.forEach(function (item) {
+    if (item.inspected) return;
+    if (item.condition !== 'Functional' && item.condition !== 'Defective') return;
+    (item.update.cells || []).forEach(function (cell) {
+      if (cell.action !== 'Replaced' && cell.action !== 'Added') return;
+      componentEvents.push({
+        componentName: cell.component,
+        serial: item.update.serialNumber,
+        count: 1
+      });
+    });
+  });
+  var componentPlan = planComponentRepairReleases_(store, componentEvents);
+  if (!componentPlan.ok) return { ok: false, errors: componentPlan.errors };
+  var componentStock = componentStockRows_(store, txn, begun.transactionDate, begun.user.displayName, begun.now, componentPlan);
   var headerChecks = [
     { sheet: 'LEANBOT_INSPECTION_LOG', keys: Object.keys(inspections[0]) },
     { sheet: 'AUDIT_LOG', keys: Object.keys(audits[0]) },
@@ -781,6 +805,7 @@ function commitRepairCheckingBulk_(store, request) {
   if (repairRows.length) headerChecks.push({ sheet: 'LEANBOT_REPAIR_LOG', keys: Object.keys(repairRows[0]) });
   if (movements.length) headerChecks.push({ sheet: 'LEANBOT_MOVEMENT_LOG', keys: Object.keys(movements[0]) });
   if (componentRows.length) headerChecks.push({ sheet: 'INSPECTION_COMPONENT_DETAILS', keys: Object.keys(componentRows[0]) });
+  if (componentStock.length) headerChecks.push({ sheet: 'COMPONENT_STOCK_LOG', keys: Object.keys(componentStock[0]) });
   var missing = missingSheetHeaders_(store, headerChecks);
   if (missing.length) return missingColumnResult_(missing);
   var wrote = { ok: true };
@@ -798,6 +823,12 @@ function commitRepairCheckingBulk_(store, request) {
     wrote = store.appendObjects('INSPECTION_COMPONENT_DETAILS', componentRows);
     if (!wrote.ok) return missingColumnResult_(wrote.missing);
   }
+  if (componentStock.length) {
+    wrote = store.appendObjects('COMPONENT_STOCK_LOG', componentStock);
+    if (!wrote.ok) return missingColumnResult_(wrote.missing);
+  }
+  var componentOnHand = writeComponentOnHand_(store, componentPlan.patches);
+  if (!componentOnHand.ok) return componentOnHand;
   wrote = store.appendObjects('AUDIT_LOG', audits);
   if (!wrote.ok) return missingColumnResult_(wrote.missing);
   var i;
@@ -1035,12 +1066,15 @@ function usedIds_(store, prefix) {
     take('LEANBOT_INSPECTION_LOG', 'Transaction ID / Transaction Reference');
     take('LEANBOT_REPAIR_LOG', 'Transaction ID / Transaction Reference');
     take('MATERIALS_TRANSACTION_LOG', 'Transaction Reference');
+    take('COMPONENT_STOCK_LOG', 'Transaction Reference');
     take('AUDIT_LOG', 'New Value');
   } else if (prefix === 'INS') {
     take('LEANBOT_INSPECTION_LOG', 'Inspection ID');
     take('LEANBOT_MASTER', 'Latest Inspection ID');
   } else if (prefix === 'MLN') {
     take('MATERIALS_TRANSACTION_LOG', 'Line ID');
+  } else if (prefix === 'CSL') {
+    take('COMPONENT_STOCK_LOG', 'Line ID');
   }
   return values;
 }
@@ -1278,4 +1312,79 @@ function markLeanbotTextColumns_(sheet, headers, startRow, count) {
       sheet.getRange(startRow, index + 1, count, 1).setNumberFormat('@');
     }
   });
+}
+
+function postComponentStock(request) {
+  return runUnderLeanbotLock_(function (store) {
+    return commitComponentStock_(store, request || {});
+  });
+}
+
+function commitComponentStock_(store, request) {
+  var begun = beginLeanbotCommit_(store, request);
+  if (begun.replay) return begun.replay;
+  if (begun.ok === false) return begun;
+  var planned = planComponentStockChange_(request, store);
+  if (!planned.ok) return { ok: false, errors: planned.errors };
+  var txn = nextSequenceIds_(usedIds_(store, 'TXN'), 'TXN', 1)[0];
+  var stockRows = componentStockRows_(store, txn, begun.transactionDate, begun.user.displayName, begun.now, planned);
+  var checks = [
+    { sheet: 'COMPONENT_STOCK_LOG', keys: Object.keys(stockRows[0]) },
+    { sheet: 'COMPONENT_MASTER', keys: planned.masterKeys }
+  ];
+  var missing = missingSheetHeaders_(store, checks);
+  if (missing.length) return missingColumnResult_(missing);
+  if (planned.create) {
+    var created = store.appendObjects('COMPONENT_MASTER', [planned.create]);
+    if (!created.ok) return missingColumnResult_(created.missing);
+  }
+  var appended = store.appendObjects('COMPONENT_STOCK_LOG', stockRows);
+  if (!appended.ok) return missingColumnResult_(appended.missing);
+  if (planned.patch) {
+    var updated = store.updateObject('COMPONENT_MASTER', planned.patch.rowNumber, planned.patch.values);
+    if (!updated.ok) return missingColumnResult_(updated.missing);
+  }
+  var result = {
+    ok: true,
+    transactionReference: txn,
+    submittedAt: begun.now.toISOString(),
+    processedBy: begun.user.displayName,
+    userId: begun.user.id,
+    componentName: stockRows[0]['Component Name']
+  };
+  if (begun.submissionId) store.saveSubmission(begun.submissionId, result);
+  return result;
+}
+
+function componentStockRows_(store, txn, date, userName, now, planned) {
+  var rows = planned && planned.logRows ? planned.logRows : [];
+  if (!rows.length) return [];
+  var lineIds = nextSequenceIds_(usedIds_(store, 'CSL'), 'CSL', rows.length);
+  return rows.map(function (row, index) {
+    return {
+      'Transaction Reference': txn,
+      'Line ID': lineIds[index],
+      'Date': date,
+      'Component Name': row['Component Name'],
+      'Change Type': row['Change Type'],
+      'Quantity Change': row['Quantity Change'],
+      'Previous On Hand': row['Previous On Hand'],
+      'New On Hand': row['New On Hand'],
+      'Processed By': userName,
+      'Remarks': row['Remarks'] || '',
+      'System Timestamp': now
+    };
+  });
+}
+
+function writeComponentOnHand_(store, patches) {
+  var list = patches || [];
+  var index;
+  for (index = 0; index < list.length; index++) {
+    var wrote = store.updateObject('COMPONENT_MASTER', list[index].rowNumber, {
+      'On Hand': list[index].onHand
+    });
+    if (!wrote.ok) return missingColumnResult_(wrote.missing);
+  }
+  return { ok: true };
 }
