@@ -6,6 +6,8 @@ Read this contract before a product change. A docs-only wording fix does not nee
 
 Read `.cursor/hooks/graphify-recall.md` when its prompt block equals the current message. Follow `.cursor/rules/graphify.mdc`. Then read [[Hub]], the [[Decision Log]], [[Open Questions]], and the plan sections the task touches.
 
+Read `.cursor/skills/data-architect/SKILL.md` when the change touches masters, logs, keys, relationships, uploads, posting, or calculated stock.
+
 The graph names the note. It does not replace the plan at `docs/DHPC_Inventory_Complete_Plan.md`.
 
 One command per chat:

@@ -48,6 +48,17 @@ const LOCATIONS = PLACES.concat(SCHOOLS);
 const KITS = ["Standard Kit", "Advanced kit", "IoT kit"];
 const VERSIONS = ["V1", "V2", "V3"];
 const SALES = ["Sold", "Leased", "N/A"];
+const UOMS = ["Boxes", "pieces", "sets", "packs", "rolls", "meters", "liters"];
+const MATERIAL_TYPES = [
+  "Receiving",
+  "Releasing",
+  "Good-condition returns",
+  "Damaged returns",
+  "Recording newly damaged stock",
+  "Damaged stock disposal",
+  "Stock adjustments",
+  "Opening balances"
+];
 const MOVEMENTS = [
   "Receiving new Leanbots",
   "Delivery to schools/business partners",
@@ -147,12 +158,82 @@ async function main() {
   fs.mkdirSync(OUT, { recursive: true });
   if (!ExcelJS) {
     const sheets = require("../site/js/sheet-template.js");
-    const spec = registerSpec();
-    fs.writeFileSync(path.join(OUT, "leanbot-register-template.xlsx"), Buffer.from(sheets.workbook(spec)));
-    console.log("leanbot-register-template.xlsx");
-    console.log("exceljs is not installed, so the movement and checking templates were left as they are.");
+    if (process.argv.indexOf("--stock") === -1) {
+      const spec = registerSpec();
+      fs.writeFileSync(path.join(OUT, "leanbot-register-template.xlsx"), Buffer.from(sheets.workbook(spec)));
+      console.log("leanbot-register-template.xlsx");
+      console.log("exceljs is not installed, so the movement and checking templates were left as they are.");
+      return;
+    }
+    [
+      {
+        file: "component-stock-template.xlsx",
+        spec: {
+          sheetName: "Components",
+          columns: [
+            { header: "Action", list: ["Create", "Update quantity", "Deactivate"] },
+            { header: "Component Name" },
+            { header: "Quantity" },
+            { header: "Minimum" },
+            { header: "Direction", list: ["Increase", "Decrease"] },
+            { header: "Reason" },
+            { header: "Remarks" }
+          ],
+          notes: [
+            "One row is one part. Leave unused rows blank.",
+            "Action is Create, Update quantity, or Deactivate.",
+            "Create needs Component Name and Quantity. Quantity 0 is allowed. Minimum can be blank.",
+            "Update quantity needs Component Name, Quantity, Direction, and Reason.",
+            "Deactivate keeps the row. On hand does not change.",
+            "One bad row writes nothing. Uploading the same file again does not post it twice.",
+            "Do not add a column."
+          ]
+        }
+      },
+      {
+        file: "materials-stock-template.xlsx",
+        spec: {
+          sheetName: "Materials",
+          columns: [
+            { header: "Action", list: ["Create", "Edit record", "Deactivate", "Post stock"] },
+            { header: "Material ID", text: true },
+            { header: "Material Name" },
+            { header: "Unit of Measurement", list: UOMS },
+            { header: "Minimum" },
+            { header: "Location", list: PLACES },
+            { header: "Opening usable" },
+            { header: "Transaction Type", list: MATERIAL_TYPES },
+            { header: "Quantity" },
+            { header: "Stock Bucket", list: ["Usable", "Damaged"] },
+            { header: "Direction", list: ["Increase", "Decrease"] },
+            { header: "Received from / Released to" },
+            { header: "Reason" },
+            { header: "From storage", list: ["Yes", "No"] },
+            { header: "Allow similar name", list: ["Yes", "No"] },
+            { header: "Remarks" }
+          ],
+          notes: [
+            "One row is one material change or one stock line. Leave unused rows blank.",
+            "Create needs Material Name and Unit of Measurement. Leave Material ID blank. The sheet assigns MAT-0001.",
+            "Opening usable is optional. It posts one opening balance and becomes Beginning Stock.",
+            "Edit record and Deactivate need the Material ID. The id does not change. The unit cannot change after the first stock line.",
+            "Deactivate keeps the row. A new stock line is then refused.",
+            "Post stock needs Material ID, Transaction Type, and Quantity. Use the eight types in the dropdown.",
+            "Stock adjustments need a Reason and a Direction. Opening balances and adjustments need a Stock Bucket.",
+            "From storage Yes applies only to Recording newly damaged stock. It also subtracts usable stock.",
+            "Location is a DHPC storage place, not a school or a partner.",
+            "One bad row writes nothing. Uploading the same file again does not post it twice.",
+            "Do not add a column."
+          ]
+        }
+      }
+    ].forEach(function (entry) {
+      fs.writeFileSync(path.join(OUT, entry.file), Buffer.from(sheets.workbook(entry.spec)));
+      console.log(entry.file);
+    });
     return;
   }
+  if (process.argv.indexOf("--stock") === -1) {
   const register = registerSpec();
   await writeTemplate("leanbot-register-template.xlsx", register.sheetName, register.columns, register.notes);
   await writeTemplate("leanbot-movement-template.xlsx", "Movement", [
@@ -191,6 +272,54 @@ async function main() {
     "Outcome and Visit Location are required. Use the dropdowns.",
     "Inspected records the check only. Location, Sold or Leased, and Repair Status stay as they are.",
     "Each part column uses the dropdown.",
+    "Do not add a column."
+  ]);
+  }
+  await writeTemplate("component-stock-template.xlsx", "Components", [
+    { header: "Action", list: ["Create", "Update quantity", "Deactivate"] },
+    { header: "Component Name" },
+    { header: "Quantity" },
+    { header: "Minimum" },
+    { header: "Direction", list: ["Increase", "Decrease"] },
+    { header: "Reason" },
+    { header: "Remarks" }
+  ], [
+    "One row is one part. Leave unused rows blank.",
+    "Action is Create, Update quantity, or Deactivate.",
+    "Create needs Component Name and Quantity. Quantity 0 is allowed. Minimum can be blank.",
+    "Update quantity needs Component Name, Quantity, Direction, and Reason.",
+    "Deactivate keeps the row. On hand does not change.",
+    "One bad row writes nothing. Uploading the same file again does not post it twice.",
+    "Do not add a column."
+  ]);
+  await writeTemplate("materials-stock-template.xlsx", "Materials", [
+    { header: "Action", list: ["Create", "Edit record", "Deactivate", "Post stock"] },
+    { header: "Material ID", text: true },
+    { header: "Material Name" },
+    { header: "Unit of Measurement", list: UOMS },
+    { header: "Minimum" },
+    { header: "Location", list: PLACES },
+    { header: "Opening usable" },
+    { header: "Transaction Type", list: MATERIAL_TYPES },
+    { header: "Quantity" },
+    { header: "Stock Bucket", list: ["Usable", "Damaged"] },
+    { header: "Direction", list: ["Increase", "Decrease"] },
+    { header: "Received from / Released to" },
+    { header: "Reason" },
+    { header: "From storage", list: ["Yes", "No"] },
+    { header: "Allow similar name", list: ["Yes", "No"] },
+    { header: "Remarks" }
+  ], [
+    "One row is one material change or one stock line. Leave unused rows blank.",
+    "Create needs Material Name and Unit of Measurement. Leave Material ID blank. The sheet assigns MAT-0001.",
+    "Opening usable is optional. It posts one opening balance and becomes Beginning Stock.",
+    "Edit record and Deactivate need the Material ID. The id does not change. The unit cannot change after the first stock line.",
+    "Deactivate keeps the row. A new stock line is then refused.",
+    "Post stock needs Material ID, Transaction Type, and Quantity. Use the eight types in the dropdown.",
+    "Stock adjustments need a Reason and a Direction. Opening balances and adjustments need a Stock Bucket.",
+    "From storage Yes applies only to Recording newly damaged stock. It also subtracts usable stock.",
+    "Location is a DHPC storage place, not a school or a partner.",
+    "One bad row writes nothing. Uploading the same file again does not post it twice.",
     "Do not add a column."
   ]);
 }

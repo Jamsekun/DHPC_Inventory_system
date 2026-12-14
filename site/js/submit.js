@@ -314,8 +314,18 @@
     });
   }
 
-  var materialsForm = document.getElementById('tx-form-materials');
-  var componentsForm = document.getElementById('tx-form-components');
+  var stockForm = document.getElementById('tx-form-stock');
+  var MATERIAL_TYPE_HELP = {
+    'Receiving': 'Adds the quantity to usable stock.',
+    'Releasing': 'Subtracts the quantity from usable stock. A release is used up. It is not a loan.',
+    'Good-condition returns': 'Adds the quantity to usable stock.',
+    'Damaged returns': 'Adds the quantity to damaged stock. Damaged stock is not usable.',
+    'Recording newly damaged stock': 'Adds the quantity to damaged stock. If it came out of usable storage, that same quantity is also subtracted from usable stock.',
+    'Damaged stock disposal': 'Subtracts the quantity from damaged stock.',
+    'Stock adjustments': 'Increases or decreases the usable or damaged bucket you choose. A reason is required. The count cannot go below zero.',
+    'Opening balances': 'Records the starting usable or damaged quantity once. A usable opening is also Beginning Stock.'
+  };
+  var MATERIAL_UOMS = ['Boxes', 'pieces', 'sets', 'packs', 'rolls', 'meters', 'liters'];
 
   function stockItems(category) {
     var inventory = (window.DHPC_DATA && window.DHPC_DATA.inventory) || [];
@@ -340,125 +350,167 @@
     if (matched) select.value = current;
   }
 
+  function materialChoices() {
+    return stockItems('Materials').map(function (item) {
+      return { value: item.id, name: item.name };
+    });
+  }
+
+  function materialLabel(item) {
+    return item.name && item.value && item.name !== item.value ? item.name + ' (' + item.value + ')' : (item.name || item.value);
+  }
+
+  function uomChoices() {
+    var seen = {};
+    MATERIAL_UOMS.forEach(function (name) { seen[name] = true; });
+    stockItems('Materials').forEach(function (item) {
+      if (item.uom) seen[item.uom] = true;
+    });
+    return Object.keys(seen).map(function (name) { return { value: name, name: name }; });
+  }
+
+  function locationChoices() {
+    var source = document.querySelector('#tx-form-register [name="physicalLocation"]');
+    var values = [];
+    if (!source) return values;
+    var i;
+    for (i = 0; i < source.options.length; i++) {
+      if (source.options[i].value) values.push({ value: source.options[i].value, name: source.options[i].textContent });
+    }
+    return values;
+  }
+
   function fillStockForms() {
-    keepSelect(
-      materialsForm && materialsForm.querySelector('[name="materialId"]'),
-      stockItems('Materials').map(function (item) {
-        return { value: item.id, name: item.name };
-      }),
-      function (item) {
-        return item.name && item.value && item.name !== item.value ? item.name + ' (' + item.value + ')' : (item.name || item.value);
-      }
-    );
-    keepSelect(
-      componentsForm && componentsForm.querySelector('[name="existingComponent"]'),
-      stockItems('Components').map(function (item) {
-        return { value: item.name, name: item.name };
-      }),
-      function (item) { return item.name; }
-    );
+    if (!stockForm) return;
+    keepSelect(stockForm.querySelector('[name="materialId"]'), materialChoices(), materialLabel);
+    keepSelect(stockForm.querySelector('[name="existingComponent"]'), stockItems('Components').map(function (item) {
+      return { value: item.name, name: item.name };
+    }), function (item) { return item.name; });
+    keepSelect(stockForm.querySelector('[name="materialUom"]'), uomChoices(), function (item) { return item.name; });
+    keepSelect(stockForm.querySelector('[name="materialLocation"]'), locationChoices(), function (item) { return item.name; });
   }
 
-  function showExtra(form, attribute, visible) {
-    if (!form) return;
-    form.querySelectorAll('[' + attribute + ']').forEach(function (node) {
-      node.hidden = !visible[node.getAttribute(attribute)];
-    });
-  }
-
-  function syncMaterialsExtras() {
-    if (!materialsForm) return;
-    var type = materialsForm.querySelector('[name="transactionType"]').value;
-    showExtra(materialsForm, 'data-materials-extra', {
-      bucket: type === 'Stock adjustments' || type === 'Opening balances',
-      direction: type === 'Stock adjustments',
-      reason: type === 'Stock adjustments',
-      storage: type === 'Recording newly damaged stock'
-    });
-    materialsForm.querySelector('[name="reason"]').required = type === 'Stock adjustments';
-  }
-
-  function syncComponentExtras() {
-    if (!componentsForm) return;
-    var mode = componentsForm.querySelector('[name="mode"]').value;
-    showExtra(componentsForm, 'data-component-extra', {
+  function syncStockForm() {
+    if (!stockForm) return;
+    var kind = stockForm.querySelector('[name="stockKind"]').value;
+    var mode = stockForm.querySelector('[name="mode"]').value;
+    var action = stockForm.querySelector('[name="materialAction"]').value;
+    var type = stockForm.querySelector('[name="transactionType"]').value;
+    var componentOn = {
       'new-name': mode === 'create',
       existing: mode !== 'create',
       quantity: mode === 'create' || mode === 'update',
       minimum: mode === 'create',
       direction: mode === 'update',
       reason: mode === 'update' || mode === 'deactivate'
+    };
+    var materialOn = {
+      existing: action !== 'create',
+      name: action === 'create' || action === 'edit',
+      uom: action === 'create' || action === 'edit',
+      minimum: action === 'create' || action === 'edit',
+      location: action === 'create' || action === 'edit',
+      opening: action === 'create',
+      type: action === 'stock',
+      help: action === 'stock',
+      quantity: action === 'stock',
+      counterparty: action === 'stock',
+      bucket: action === 'stock' && (type === 'Stock adjustments' || type === 'Opening balances'),
+      direction: action === 'stock' && type === 'Stock adjustments',
+      storage: action === 'stock' && type === 'Recording newly damaged stock',
+      similar: action === 'create' || action === 'edit',
+      reason: action === 'deactivate' || action === 'edit' || (action === 'stock' && type === 'Stock adjustments')
+    };
+    stockForm.querySelectorAll('[data-stock-kind]').forEach(function (node) {
+      var matchesKind = node.getAttribute('data-stock-kind') === kind;
+      var extra = true;
+      if (matchesKind && kind === 'Components' && node.hasAttribute('data-component-extra')) {
+        extra = !!componentOn[node.getAttribute('data-component-extra')];
+      }
+      if (matchesKind && kind === 'Materials' && node.hasAttribute('data-material-extra')) {
+        extra = !!materialOn[node.getAttribute('data-material-extra')];
+      }
+      node.hidden = !(matchesKind && extra);
     });
-    componentsForm.querySelector('[name="componentName"]').required = mode === 'create';
-    componentsForm.querySelector('[name="existingComponent"]').required = mode !== 'create';
-    componentsForm.querySelector('[name="quantity"]').required = mode === 'create' || mode === 'update';
-    var reason = componentsForm.querySelector('[name="reason"]');
-    reason.required = mode === 'update';
-    var reasonLabel = reason.parentNode.querySelector('span');
-    if (reasonLabel) reasonLabel.textContent = mode === 'update' ? 'Reason *' : 'Reason';
+    var help = document.getElementById('material-type-help');
+    if (help) help.textContent = MATERIAL_TYPE_HELP[type] || '';
+    stockForm.querySelector('[name="componentName"]').required = kind === 'Components' && mode === 'create';
+    stockForm.querySelector('[name="existingComponent"]').required = kind === 'Components' && mode !== 'create';
+    stockForm.querySelector('[name="quantity"]').required = kind === 'Components' && (mode === 'create' || mode === 'update');
+    stockForm.querySelector('[name="reason"]').required = kind === 'Components' && mode === 'update';
+    stockForm.querySelector('[name="materialId"]').required = kind === 'Materials' && action !== 'create';
+    stockForm.querySelector('[name="materialName"]').required = kind === 'Materials' && action === 'create';
+    stockForm.querySelector('[name="materialUom"]').required = kind === 'Materials' && action === 'create';
+    stockForm.querySelector('[name="stockQuantity"]').required = kind === 'Materials' && action === 'stock';
+    stockForm.querySelector('[name="materialReason"]').required = kind === 'Materials' && action === 'stock' && type === 'Stock adjustments';
+    var componentReason = stockForm.querySelector('[name="reason"]').parentNode.querySelector('span');
+    if (componentReason) componentReason.textContent = mode === 'update' ? 'Reason *' : 'Reason';
+    var materialReason = stockForm.querySelector('[name="materialReason"]').parentNode.querySelector('span');
+    if (materialReason) materialReason.textContent = (action === 'stock' && type === 'Stock adjustments') ? 'Reason *' : 'Reason';
   }
 
   fillStockForms();
-  syncMaterialsExtras();
-  syncComponentExtras();
+  syncStockForm();
   var priorApplySheet = window.DHPC_APPLY_SHEET;
   window.DHPC_APPLY_SHEET = function (next) {
     if (priorApplySheet) priorApplySheet(next);
     if (next) window.DHPC_DATA = next;
     fillStockForms();
+    if (window.DHPC_STOCK_CARD) window.DHPC_STOCK_CARD.refresh();
   };
 
-  if (materialsForm) {
-    materialsForm.querySelector('[name="transactionType"]').addEventListener('change', syncMaterialsExtras);
-    materialsForm.addEventListener('submit', function (e) {
-      e.preventDefault();
-      var v = formDataObj(materialsForm);
-      var line = {
-        materialId: v.materialId,
-        transactionType: v.transactionType,
-        quantity: v.quantity,
-        counterparty: v.counterparty || '',
-        remarks: v.remarks || ''
-      };
-      if (v.transactionType === 'Stock adjustments' || v.transactionType === 'Opening balances') {
-        line.stockBucket = v.stockBucket;
-      }
-      if (v.transactionType === 'Stock adjustments') {
-        line.direction = v.direction;
-        line.reason = v.reason || '';
-      }
-      if (v.transactionType === 'Recording newly damaged stock' && materialsForm.querySelector('[name="fromStorage"]').checked) {
-        line.fromStorage = true;
-      }
-      postAction('materials', {
-        processedBy: userInput.value.trim(),
-        lines: [line]
-      }, materialsForm.querySelector('button[type="submit"]'));
+  if (stockForm) {
+    ['stockKind', 'mode', 'materialAction', 'transactionType'].forEach(function (name) {
+      stockForm.querySelector('[name="' + name + '"]').addEventListener('change', syncStockForm);
     });
-  }
-
-  if (componentsForm) {
-    componentsForm.querySelector('[name="mode"]').addEventListener('change', syncComponentExtras);
-    componentsForm.addEventListener('submit', function (e) {
+    stockForm.addEventListener('submit', function (e) {
       e.preventDefault();
-      var v = formDataObj(componentsForm);
-      var payload = {
-        processedBy: userInput.value.trim(),
-        mode: v.mode,
-        componentName: v.mode === 'create' ? v.componentName : v.existingComponent,
-        remarks: v.remarks || ''
+      var v = formDataObj(stockForm);
+      var button = stockForm.querySelector('button[type="submit"]');
+      if (v.stockKind === 'Components') {
+        var payload = {
+          processedBy: userInput.value.trim(),
+          mode: v.mode,
+          componentName: v.mode === 'create' ? v.componentName : v.existingComponent,
+          remarks: v.remarks || ''
+        };
+        if (v.mode === 'create') {
+          payload.quantity = v.quantity;
+          payload.minimum = v.minimum || '';
+        }
+        if (v.mode === 'update') {
+          payload.quantity = v.quantity;
+          payload.direction = v.direction;
+          payload.reason = v.reason || '';
+        }
+        if (v.mode === 'deactivate') payload.reason = v.reason || '';
+        postAction('componentStock', payload, button);
+        return;
+      }
+      var line = {
+        action: v.materialAction,
+        materialId: v.materialId || '',
+        materialName: v.materialName || '',
+        unitOfMeasurement: v.materialUom || '',
+        minimum: v.materialMinimum || '',
+        locationId: v.materialLocation || '',
+        openingQuantity: v.openingQuantity || '',
+        transactionType: v.transactionType || '',
+        quantity: v.stockQuantity || '',
+        stockBucket: v.stockBucket || '',
+        direction: v.stockDirection || '',
+        counterparty: v.counterparty || '',
+        reason: v.materialReason || '',
+        remarks: v.remarks || '',
+        fromStorage: !!(stockForm.querySelector('[name="fromStorage"]') && stockForm.querySelector('[name="fromStorage"]').checked),
+        allowSimilar: !!(stockForm.querySelector('[name="allowSimilar"]') && stockForm.querySelector('[name="allowSimilar"]').checked)
       };
-      if (v.mode === 'create') {
-        payload.quantity = v.quantity;
-        payload.minimum = v.minimum || '';
-      }
-      if (v.mode === 'update') {
-        payload.quantity = v.quantity;
-        payload.direction = v.direction;
-        payload.reason = v.reason || '';
-      }
-      if (v.mode === 'deactivate') payload.reason = v.reason || '';
-      postAction('componentStock', payload, componentsForm.querySelector('button[type="submit"]'));
+      var actionName = v.materialAction === 'stock' ? 'materials' : 'materialMaster';
+      var data = v.materialAction === 'stock'
+        ? { processedBy: userInput.value.trim(), lines: [line] }
+        : line;
+      if (v.materialAction !== 'stock') data.processedBy = userInput.value.trim();
+      postAction(actionName, data, button);
     });
   }
 
@@ -657,12 +709,12 @@
     return match[1] + '-' + match[2] + '-' + match[3];
   }
 
-  function bindUpload(buttonId, inputId, noticeId, filename, spec, toItems) {
+  function bindUpload(buttonId, inputId, noticeId, filename, spec, toItems, downloadNote) {
     var button = document.getElementById(buttonId);
     var input = document.getElementById(inputId);
     if (button) {
       button.addEventListener('click', function () {
-        showBulk(noticeId, true, 'Downloaded ' + filename + '. Fill one row per Leanbot. Use the dropdowns. Leave unused rows blank. Then upload the file.');
+        showBulk(noticeId, true, downloadNote || ('Downloaded ' + filename + '. Fill one row per Leanbot. Use the dropdowns. Leave unused rows blank. Then upload the file.'));
       });
     }
     if (!input) return;
@@ -679,7 +731,7 @@
           showBulk(noticeId, false, 'Nothing was sent.\n' + (parsed.errors || []).join('\n'));
           return;
         }
-        var built = toItems(parsed.rows);
+        var built = toItems(parsed.rows, bytes);
         if (!built.ok) {
           if (window.DHPC_LOADING) window.DHPC_LOADING.hide();
           showBulk(noticeId, false, 'Nothing was sent.\n' + built.errors.join('\n'));
@@ -698,6 +750,27 @@
         }
         showBulk(noticeId, true, 'Sending ' + count + ' ' + (count === 1 ? 'row' : 'rows') + '. 0:00');
         if (window.DHPC_LOADING) window.DHPC_LOADING.update('Uploading file...', 'Sending ' + count + ' ' + (count === 1 ? 'row' : 'rows') + ' · 0:00');
+        if (built.batchAction) {
+          postAction(built.batchAction, {
+            processedBy: userInput.value.trim(),
+            clientSubmissionId: built.submissionId || '',
+            lines: built.rows
+          }, null, { silent: true, hold: true }).then(function (result) {
+            if (window.DHPC_LOADING) window.DHPC_LOADING.hide();
+            if (!result.ok) {
+              showBulk(noticeId, false, 'Nothing was written.\n' + errorText(result.json));
+              showResult(false, 'Nothing was written.', errorText(result.json));
+              return;
+            }
+            hideBulk(noticeId);
+            var json = result.json || {};
+            var ref = json.transactionReference ? ' (' + json.transactionReference + ')' : '';
+            var names = (json.materialIds || json.componentNames || []).join(', ');
+            var title = json.replayed ? 'This file was already posted' + ref + '.' : 'Uploaded ' + count + ' ' + (count === 1 ? 'row' : 'rows') + ref + '.';
+            showResult(true, title, names);
+          });
+          return;
+        }
         if (built.batch) postRegisterBatch(built.rows, input, noticeId);
         else postQueue(built.items, input, built.label, noticeId);
       }).catch(function (err) {
@@ -850,4 +923,359 @@
     if (errors.length) return { ok: false, errors: errors };
     return { ok: true, items: groups, label: 'movement', count: rows.length };
   });
+
+  function fileKey(bytes, label) {
+    var hash = 5381;
+    var i;
+    for (i = 0; i < bytes.length; i++) hash = ((hash * 33) ^ bytes[i]) >>> 0;
+    return label + ':' + hash.toString(16) + ':' + bytes.length;
+  }
+
+  function yesNo(value) {
+    return String(value || '').trim().toLowerCase() === 'yes';
+  }
+
+  bindUpload('component-template-btn', 'component-upload', 'component-bulk-notice', 'component-stock-template.xlsx', function () {
+    return { sheetName: 'Components', columns: [], notes: [] };
+  }, function (rows, bytes) {
+    var actions = ['Create', 'Update quantity', 'Deactivate'];
+    var directions = ['Increase', 'Decrease'];
+    var errors = [];
+    var items = [];
+    rows.forEach(function (row, index) {
+      var line = index + 2;
+      var action = row.Action || '';
+      var name = row['Component Name'] || '';
+      var direction = row.Direction || '';
+      if (!action) errors.push('Row ' + line + ': Action is required.');
+      else if (actions.indexOf(action) === -1) errors.push('Row ' + line + ': Action must be Create, Update quantity, or Deactivate.');
+      if (!name) errors.push('Row ' + line + ': Component Name is required.');
+      if (direction && directions.indexOf(direction) === -1) errors.push('Row ' + line + ': Direction must be Increase or Decrease.');
+      if ((action === 'Create' || action === 'Update quantity') && (row.Quantity === '' || row.Quantity === undefined || row.Quantity === null)) errors.push('Row ' + line + ': Quantity is required.');
+      if (action === 'Update quantity' && !row.Reason) errors.push('Row ' + line + ': Reason is required for a quantity change.');
+      items.push({
+        sourceRow: line,
+        action: action,
+        componentName: name,
+        quantity: row.Quantity,
+        minimum: row.Minimum,
+        direction: direction,
+        reason: row.Reason || '',
+        remarks: row.Remarks || ''
+      });
+    });
+    if (!items.length) errors.push('The file has no rows.');
+    if (items.length > 200) errors.push('A component file can post 200 rows at a time.');
+    if (errors.length) return { ok: false, errors: errors };
+    return { ok: true, batchAction: 'componentStockBatch', rows: items, submissionId: fileKey(bytes || [], 'component'), count: items.length };
+  }, 'Downloaded component-stock-template.xlsx. One row is one part. Leave unused rows blank. One bad row writes nothing. Uploading the same file again does not post it twice.');
+
+  bindUpload('materials-template-btn', 'materials-upload', 'materials-bulk-notice', 'materials-stock-template.xlsx', function () {
+    return { sheetName: 'Materials', columns: [], notes: [] };
+  }, function (rows, bytes) {
+    var actions = ['Create', 'Edit record', 'Deactivate', 'Post stock'];
+    var types = Object.keys(MATERIAL_TYPE_HELP);
+    var errors = [];
+    var items = [];
+    rows.forEach(function (row, index) {
+      var line = index + 2;
+      var action = row.Action || '';
+      if (!action) errors.push('Row ' + line + ': Action is required.');
+      else if (actions.indexOf(action) === -1) errors.push('Row ' + line + ': Action must be Create, Edit record, Deactivate, or Post stock.');
+      if (action === 'Create' && !row['Material Name']) errors.push('Row ' + line + ': Material Name is required.');
+      if (action === 'Create' && !row['Unit of Measurement']) errors.push('Row ' + line + ': Unit of Measurement is required.');
+      if (action !== 'Create' && !row['Material ID']) errors.push('Row ' + line + ': Material ID is required.');
+      if (action === 'Post stock' && types.indexOf(row['Transaction Type'] || '') === -1) errors.push('Row ' + line + ': Transaction Type must be one of the eight stock types.');
+      if (action === 'Post stock' && (row.Quantity === '' || row.Quantity === undefined || row.Quantity === null)) errors.push('Row ' + line + ': Quantity is required.');
+      items.push({
+        sourceRow: line,
+        action: action,
+        materialId: row['Material ID'] || '',
+        materialName: row['Material Name'] || '',
+        unitOfMeasurement: row['Unit of Measurement'] || '',
+        minimum: row.Minimum,
+        locationId: row.Location || '',
+        openingQuantity: row['Opening usable'],
+        transactionType: row['Transaction Type'] || '',
+        quantity: row.Quantity,
+        stockBucket: row['Stock Bucket'] || '',
+        direction: row.Direction || '',
+        counterparty: row['Received from / Released to'] || '',
+        reason: row.Reason || '',
+        fromStorage: yesNo(row['From storage']),
+        allowSimilar: yesNo(row['Allow similar name']),
+        remarks: row.Remarks || ''
+      });
+    });
+    if (!items.length) errors.push('The file has no rows.');
+    if (items.length > 200) errors.push('A materials file can post 200 rows at a time.');
+    if (errors.length) return { ok: false, errors: errors };
+    return { ok: true, batchAction: 'materialsBatch', rows: items, submissionId: fileKey(bytes || [], 'materials'), count: items.length };
+  }, 'Downloaded materials-stock-template.xlsx. One row is one material change or one stock line. Leave unused rows blank. One bad row writes nothing. Uploading the same file again does not post it twice.');
+
+  function round6(value) {
+    return Math.round(Number(value) * 1000000) / 1000000;
+  }
+
+  function materialOutlook(item, input) {
+    var usable = Number(item.qty) || 0;
+    var damaged = Number(item.damaged) || 0;
+    var qty = Number(input.quantity);
+    var type = input.transactionType;
+    var bucket = input.stockBucket || 'Usable';
+    if (!type) return { text: 'Choose a transaction type.' };
+    if (!isFinite(qty) || qty <= 0) return { text: 'Enter a quantity greater than zero.' };
+    if (type === 'Receiving' || type === 'Good-condition returns') usable = round6(usable + qty);
+    else if (type === 'Releasing') usable = round6(usable - qty);
+    else if (type === 'Damaged returns') damaged = round6(damaged + qty);
+    else if (type === 'Damaged stock disposal') damaged = round6(damaged - qty);
+    else if (type === 'Recording newly damaged stock') {
+      damaged = round6(damaged + qty);
+      if (input.fromStorage) usable = round6(usable - qty);
+    } else if (type === 'Stock adjustments') {
+      var signed = String(input.direction || '') === 'decrease' ? -qty : qty;
+      if (bucket === 'Damaged') damaged = round6(damaged + signed);
+      else usable = round6(usable + signed);
+    } else if (type === 'Opening balances') {
+      if (bucket === 'Damaged') damaged = round6(damaged + qty);
+      else if (Number(item.priorQty) && Number(item.priorQty) !== qty) {
+        return { text: 'Beginning stock is ' + item.priorQty + '. The opening usable quantity has to match it. Nothing will be written.' };
+      } else if (!Number(item.priorQty)) usable = round6(usable + qty);
+    }
+    var text = 'Usable ' + (Number(item.qty) || 0) + ' → ' + usable + '. Damaged ' + (Number(item.damaged) || 0) + ' → ' + damaged + '.';
+    if (usable < 0 || damaged < 0) text += ' This post will be refused. Nothing will be written.';
+    else text += ' ' + (MATERIAL_TYPE_HELP[type] || '');
+    return { text: text, qty: usable, damaged: damaged, refused: usable < 0 || damaged < 0 };
+  }
+
+  var cardItem = null;
+  var cardForm = document.getElementById('stock-card-form');
+  var cardFields = document.getElementById('stock-card-fields');
+  var cardNext = document.getElementById('stock-card-next');
+
+  function cardInput(name, type, value) {
+    var input = document.createElement('input');
+    input.name = name;
+    input.type = type || 'text';
+    if (type === 'number') {
+      input.min = '0';
+      input.step = 'any';
+    }
+    if (value !== undefined && value !== null) input.value = value;
+    return input;
+  }
+
+  function cardSelect(name, options, value) {
+    var select = document.createElement('select');
+    select.name = name;
+    options.forEach(function (option) {
+      var node = document.createElement('option');
+      node.value = option.value;
+      node.textContent = option.label;
+      if (option.value === value) node.selected = true;
+      select.appendChild(node);
+    });
+    return select;
+  }
+
+  function cardWrap(label, control) {
+    var wrap = document.createElement('label');
+    wrap.className = 'tx-field';
+    var span = document.createElement('span');
+    span.textContent = label;
+    wrap.appendChild(span);
+    wrap.appendChild(control);
+    return wrap;
+  }
+
+  function paintCardFields() {
+    if (!cardFields || !cardForm || !cardItem) return;
+    var action = cardForm.querySelector('[name="cardAction"]').value;
+    cardFields.textContent = '';
+    if (cardItem.category === 'Components' && action === 'update') {
+      cardFields.appendChild(cardWrap('Quantity *', cardInput('quantity', 'number')));
+      cardFields.appendChild(cardWrap('Direction *', cardSelect('direction', [
+        { value: 'increase', label: 'Increase' },
+        { value: 'decrease', label: 'Decrease' }
+      ], 'increase')));
+      cardFields.appendChild(cardWrap('Reason *', cardInput('reason', 'text')));
+    } else if (cardItem.category === 'Components') {
+      cardFields.appendChild(cardWrap('Reason', cardInput('reason', 'text')));
+    } else if (action === 'stock') {
+      var typeOptions = [];
+      Object.keys(MATERIAL_TYPE_HELP).forEach(function (name) {
+        typeOptions.push({ value: name, label: name });
+      });
+      cardFields.appendChild(cardWrap('Transaction type *', cardSelect('transactionType', typeOptions, 'Receiving')));
+      cardFields.appendChild(cardWrap('Quantity *', cardInput('quantity', 'number')));
+      cardFields.appendChild(cardWrap('Stock bucket', cardSelect('stockBucket', [
+        { value: 'Usable', label: 'Usable' },
+        { value: 'Damaged', label: 'Damaged' }
+      ], 'Usable')));
+      cardFields.appendChild(cardWrap('Direction', cardSelect('direction', [
+        { value: 'increase', label: 'Increase' },
+        { value: 'decrease', label: 'Decrease' }
+      ], 'increase')));
+      var storage = document.createElement('label');
+      storage.className = 'tx-check';
+      storage.innerHTML = '<input name="fromStorage" type="checkbox"> This damaged unit came out of usable storage';
+      cardFields.appendChild(storage);
+      cardFields.appendChild(cardWrap('Reason', cardInput('reason', 'text')));
+    } else if (action === 'edit') {
+      cardFields.appendChild(cardWrap('Material name *', cardInput('materialName', 'text', cardItem.name)));
+      cardFields.appendChild(cardWrap('Unit *', cardSelect('materialUom', uomChoices().map(function (item) {
+        return { value: item.value, label: item.name };
+      }), cardItem.uom || '')));
+      cardFields.appendChild(cardWrap('Minimum', cardInput('materialMinimum', 'number', cardItem.reorder || 0)));
+      cardFields.appendChild(cardWrap('Location', cardSelect('materialLocation', [{ value: '', label: 'Select...' }].concat(locationChoices().map(function (item) {
+        return { value: item.value, label: item.name };
+      })), cardItem.location || '')));
+      cardFields.appendChild(cardWrap('Remarks', cardInput('remarks', 'text', cardItem.remarks || '')));
+    } else {
+      cardFields.appendChild(cardWrap('Reason', cardInput('reason', 'text')));
+    }
+    paintCardNext();
+  }
+
+  function paintCardNext() {
+    if (!cardNext || !cardItem || !cardForm) return;
+    var action = cardForm.querySelector('[name="cardAction"]').value;
+    var values = formDataObj(cardForm);
+    var text = 'Choose an action to see the numbers this post would change.';
+    if (cardItem.category === 'Components' && action === 'update') {
+      var qty = Number(values.quantity);
+      var onHand = Number(cardItem.qty) || 0;
+      if (!isFinite(qty) || qty <= 0) text = 'Enter a quantity greater than zero.';
+      else {
+        var next = values.direction === 'decrease' ? round6(onHand - qty) : round6(onHand + qty);
+        text = 'On hand ' + onHand + ' → ' + next + '.';
+        if (next < 0) text += ' This post will be refused. Nothing will be written.';
+        if (!values.reason) text += ' A reason is required.';
+      }
+    } else if (cardItem.category === 'Components') {
+      text = 'The row stays. Active becomes Inactive. On hand stays ' + (Number(cardItem.qty) || 0) + '.';
+    } else if (action === 'stock') {
+      values.fromStorage = !!(cardForm.querySelector('[name="fromStorage"]') && cardForm.querySelector('[name="fromStorage"]').checked);
+      text = materialOutlook(cardItem, values).text;
+    } else if (action === 'edit') {
+      var bits = [];
+      if (values.materialName && values.materialName !== cardItem.name) bits.push('Name ' + cardItem.name + ' → ' + values.materialName + '.');
+      if (values.materialUom && values.materialUom !== (cardItem.uom || '')) bits.push('Unit ' + (cardItem.uom || '—') + ' → ' + values.materialUom + '. The unit stays once a stock line exists.');
+      if (String(values.materialMinimum || '') !== '' && Number(values.materialMinimum) !== Number(cardItem.reorder || 0)) bits.push('Minimum ' + (cardItem.reorder || 0) + ' → ' + values.materialMinimum + '.');
+      text = bits.length ? bits.join(' ') + ' Material ID stays ' + cardItem.id + '.' : 'No master field is changing. Material ID stays ' + cardItem.id + '.';
+    } else {
+      text = 'The row stays. Active becomes Inactive. Usable stays ' + (Number(cardItem.qty) || 0) + '.';
+    }
+    cardNext.textContent = text;
+  }
+
+  function rememberCard(patch) {
+    if (!cardItem) return;
+    Object.keys(patch).forEach(function (key) { cardItem[key] = patch[key]; });
+    if (window.DHPC_RENDER_STOCK) window.DHPC_RENDER_STOCK();
+  }
+
+  if (cardForm) {
+    cardForm.addEventListener('input', paintCardNext);
+    cardForm.addEventListener('change', function (event) {
+      if (event.target && event.target.name === 'cardAction') paintCardFields();
+      else paintCardNext();
+    });
+    cardForm.addEventListener('submit', function (event) {
+      event.preventDefault();
+      if (!cardItem) return;
+      var values = formDataObj(cardForm);
+      var button = cardForm.querySelector('button[type="submit"]');
+      var actionName = '';
+      var data = { processedBy: userInput.value.trim() };
+      if (cardItem.category === 'Components') {
+        actionName = 'componentStock';
+        data.mode = values.cardAction;
+        data.componentName = cardItem.name;
+        data.remarks = values.remarks || '';
+        if (values.cardAction === 'update') {
+          data.quantity = values.quantity;
+          data.direction = values.direction;
+          data.reason = values.reason || '';
+        }
+        if (values.cardAction === 'deactivate') data.reason = values.reason || '';
+      } else if (values.cardAction === 'stock') {
+        actionName = 'materials';
+        data.lines = [{
+          materialId: cardItem.id,
+          transactionType: values.transactionType,
+          quantity: values.quantity,
+          stockBucket: values.stockBucket,
+          direction: values.direction,
+          reason: values.reason || '',
+          fromStorage: !!(cardForm.querySelector('[name="fromStorage"]') && cardForm.querySelector('[name="fromStorage"]').checked)
+        }];
+      } else {
+        actionName = 'materialMaster';
+        data.action = values.cardAction;
+        data.materialId = cardItem.id;
+        data.reason = values.reason || '';
+        if (values.cardAction === 'edit') {
+          data.materialName = values.materialName || '';
+          data.unitOfMeasurement = values.materialUom || '';
+          data.minimum = values.materialMinimum || '';
+          data.locationId = values.materialLocation || '';
+          data.remarks = values.remarks || '';
+        }
+      }
+      postAction(actionName, data, button).then(function (result) {
+        if (!result.ok) return;
+        if (cardItem.category === 'Components' && values.cardAction === 'update') {
+          var qty = Number(values.quantity);
+          var onHand = Number(cardItem.qty) || 0;
+          rememberCard({ qty: values.direction === 'decrease' ? round6(onHand - qty) : round6(onHand + qty) });
+        } else if (cardItem.category === 'Components') {
+          rememberCard({ active: 'Inactive' });
+        } else if (values.cardAction === 'stock') {
+          var outlook = materialOutlook(cardItem, {
+            transactionType: values.transactionType,
+            quantity: values.quantity,
+            stockBucket: values.stockBucket,
+            direction: values.direction,
+            fromStorage: !!(cardForm.querySelector('[name="fromStorage"]') && cardForm.querySelector('[name="fromStorage"]').checked)
+          });
+          if (!outlook.refused && outlook.qty !== undefined) rememberCard({ qty: outlook.qty, damaged: outlook.damaged });
+        } else if (values.cardAction === 'edit') {
+          rememberCard({
+            name: values.materialName || cardItem.name,
+            uom: values.materialUom || cardItem.uom,
+            reorder: values.materialMinimum === '' ? cardItem.reorder : Number(values.materialMinimum),
+            location: values.materialLocation || '',
+            remarks: values.remarks || cardItem.remarks || ''
+          });
+        } else rememberCard({ active: 'Inactive' });
+      });
+    });
+  }
+
+  window.DHPC_STOCK_CARD = {
+    show: function (item) {
+      var same = cardItem && item && cardItem.category === item.category && cardItem.id === item.id;
+      cardItem = item;
+      if (!cardForm || !item) return;
+      var select = cardForm.querySelector('[name="cardAction"]');
+      var options = item.category === 'Components'
+        ? [{ value: 'update', label: 'Update quantity' }, { value: 'deactivate', label: 'Deactivate' }]
+        : [{ value: 'stock', label: 'Post stock' }, { value: 'edit', label: 'Edit record' }, { value: 'deactivate', label: 'Deactivate' }];
+      var current = select.value;
+      select.innerHTML = '';
+      options.forEach(function (option) {
+        var node = document.createElement('option');
+        node.value = option.value;
+        node.textContent = option.label;
+        select.appendChild(node);
+      });
+      if (options.some(function (option) { return option.value === current; })) select.value = current;
+      if (same) paintCardNext();
+      else paintCardFields();
+    },
+    refresh: function () {
+      if (cardItem) paintCardNext();
+    }
+  };
 })();

@@ -37,10 +37,10 @@ var DHPC_ID_FORMATS = {
   materialId: {
     column: 'Material ID',
     sheet: 'MATERIALS_MASTER',
-    textFormat: '',
-    patternFixedByPlan: '',
+    textFormat: 'text',
+    patternFixedByPlan: 'MAT-0001',
     planSection: '7.2',
-    note: 'Automatic primary key. The plan does not fix a text pattern.'
+    note: 'Automatic primary key, stored as text MAT-0001. Chosen on 2026-12-14. The blueprint does not name this pattern. An id is not reused.'
   }
 };
 
@@ -308,9 +308,9 @@ var DHPC_SHEET_STRUCTURE = [
     protection: DHPC_PROTECTION.master,
     primaryKey: ['Material ID'],
     headersAreComplete: true,
-    note: 'Material ID is the automatic primary key. The plan does not fix its text pattern. Beginning Stock is the master presentation of the opening balance. Section 7.2 prefers that balance as an opening-balance transaction as well.',
+    note: 'Material ID is the automatic primary key, stored as text MAT-0001 (chosen 2026-12-14; the blueprint does not name the pattern). An id is not reused and is not edited. Beginning Stock is the master presentation of the opening balance. Section 7.2 prefers that balance as an opening-balance transaction as well. Active/Inactive deactivates the row (section 10.3). Blank stays Active. Inactive blocks a new stock line and keeps the row.',
     columns: [
-      column_('Material ID', '7.2', 'stored', { primaryKey: true, idPattern: '' }),
+      column_('Material ID', '7.2', 'stored', { primaryKey: true, textFormat: 'text', idPattern: 'MAT-0001' }),
       column_('Material Name', '7.2', 'stored'),
       column_('Category', '7.2', 'stored', { allowedValues: ['Materials'], note: 'Office materials only. Components stay on COMPONENT_MASTER and have no unit (DEC-2026-12-10-001).' }),
       column_('Unit of Measurement', '7.2', 'stored'),
@@ -324,7 +324,8 @@ var DHPC_SHEET_STRUCTURE = [
       column_('Created At', '7.2', 'stored'),
       column_('Created By', '7.2', 'stored'),
       column_('Updated At', '7.2', 'stored'),
-      column_('Updated By', '7.2', 'stored')
+      column_('Updated By', '7.2', 'stored'),
+      column_('Active/Inactive', '10.3', 'stored', { allowedValues: DHPC_FIXED_VALUES.activeInactive, note: 'Blank stays Active. Inactive keeps the row and blocks a new stock line (section 10.3).' })
     ]
   }),
   fieldedSheet_({

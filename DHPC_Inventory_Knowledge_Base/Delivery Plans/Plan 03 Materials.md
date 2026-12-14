@@ -15,7 +15,7 @@ Materials master, append-only transactions, usable/damaged stock rules, and low/
 ### Phase A — Master and reference
 
 1. Operate on `MATERIALS_MASTER`, `MATERIAL_CATEGORY_MASTER`, `UOM_MASTER` as the catalog created them.
-2. Material ID is the automatic primary key; do not invent a text pattern the plan omitted.
+2. Material ID is the automatic primary key, stored as text `MAT-0001`. That pattern was chosen on 2026-12-14. The blueprint does not name it. An id is not reused and is not edited. Unit of measurement cannot change after the first stock line. `Active/Inactive` deactivates the row. Blank stays Active. Inactive blocks a new stock line. The row is not deleted.
 3. One fixed UOM per material from approved dropdowns (§7.5).
 4. `MATERIALS_MASTER` Location ID, when set, is a physical location from `LOCATION_MASTER`. It is not an assigned school or a business partner.
 

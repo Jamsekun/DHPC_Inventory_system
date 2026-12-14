@@ -54,6 +54,7 @@
     historySelected: "",
     leanbotPage: 1,
     stockPage: 1,
+    stockKey: "",
     repairPage: 1,
     historyPage: 1,
     leanbotPageSize: 10,
@@ -89,6 +90,7 @@
   }
 
   function stockStatus(item) {
+    if (item.active === "Inactive") return "Inactive";
     var qty = Number(item.qty) || 0;
     var reorder = Number(item.reorder) || 0;
     if (qty <= 0) return "Out";
@@ -629,6 +631,35 @@
     });
   }
 
+  function showStockCard(item) {
+    var card = document.getElementById("stock-card");
+    if (!card) return;
+    if (!item) {
+      card.hidden = true;
+      return;
+    }
+    card.hidden = false;
+    document.getElementById("stock-card-title").textContent = item.name || "Transaction";
+    var facts = document.getElementById("stock-card-current");
+    facts.textContent = "";
+    function fact(label, value) {
+      var term = document.createElement("dt");
+      term.textContent = label;
+      var detail = document.createElement("dd");
+      detail.textContent = value;
+      facts.appendChild(term);
+      facts.appendChild(detail);
+    }
+    fact("Category", item.category || "—");
+    fact(item.category === "Components" ? "Component" : "Material ID", item.id || "—");
+    fact(item.category === "Components" ? "On hand" : "Usable", String(Number(item.qty) || 0));
+    if (item.category === "Materials") fact("Damaged", String(Number(item.damaged) || 0));
+    fact("Unit", item.category === "Components" ? "—" : (item.uom || "—"));
+    fact("Minimum", String(Number(item.reorder) || 0));
+    fact("Status", stockStatus(item));
+    if (window.DHPC_STOCK_CARD) window.DHPC_STOCK_CARD.show(item);
+  }
+
   function renderInventory() {
     var rows = sortRows(inventoryRows(), state.inventorySort, function (item) {
       var key = state.inventorySort.key;
@@ -664,8 +695,22 @@
     } else {
       slice.rows.forEach(function (item) {
         var status = stockStatus(item);
+        var key = (item.category || "") + "\n" + (item.id || "");
+        var selected = state.stockKey === key;
         var row = el("div", "data-row");
         row.setAttribute("role", "row");
+        row.tabIndex = 0;
+        row.setAttribute("aria-selected", selected ? "true" : "false");
+        row.addEventListener("click", function () {
+          state.stockKey = state.stockKey === key ? "" : key;
+          renderInventory();
+        });
+        row.addEventListener("keydown", function (event) {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          state.stockKey = state.stockKey === key ? "" : key;
+          renderInventory();
+        });
         row.appendChild(cell("Item", textStack(item.name, item.id)));
         row.appendChild(cell("Category", el("span", "", item.category)));
         var qty = el("span", "num", String(Number(item.qty) || 0));
@@ -678,6 +723,11 @@
         table.appendChild(row);
       });
     }
+    var selectedItem = null;
+    rows.forEach(function (item) {
+      if ((item.category || "") + "\n" + (item.id || "") === state.stockKey) selectedItem = item;
+    });
+    showStockCard(selectedItem);
     renderPager("stock-pager", slice, function (size) {
       state.stockPageSize = size;
       state.stockPage = 1;
@@ -1569,6 +1619,10 @@
       historyInsight.textContent = "Filter by kit type, serial number, and version. The notes are the movement remarks read from the spreadsheet.";
     }
   }
+
+  window.DHPC_RENDER_STOCK = function () {
+    renderInventory();
+  };
 
   window.DHPC_APPLY_SHEET = function (next) {
     if (!next || !Array.isArray(next.leanbots)) return;

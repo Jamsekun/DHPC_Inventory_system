@@ -3,7 +3,7 @@
  *
  * Accepts POST requests with a JSON body (sent as text/plain or application/json
  * so browser requests from static GitHub Pages avoid CORS preflight):
- *   { "action": "register" | "move" | "inspect" | "repair" | "materials" | "componentStock" | "sheet" | "ping", "data": { ... } }
+ *   { "action": "register" | "move" | "inspect" | "repair" | "materials" | "materialsBatch" | "materialMaster" | "componentStock" | "componentStockBatch" | "sheet" | "ping", "data": { ... } }
  *
  * Returns JSON via ContentService. Does not store state outside the spreadsheet.
  */
@@ -17,7 +17,10 @@ var WEB_APP_ACTIONS_ = {
   repair: 'postLeanbotRepair',
   repairBulk: 'postLeanbotRepairBulk',
   materials: 'postMaterialsTransactions',
+  materialsBatch: 'postMaterialsBatch',
+  materialMaster: 'postMaterialMaster',
   componentStock: 'postComponentStock',
+  componentStockBatch: 'postComponentStockBatch',
   correct: 'correctLeanbotTransaction',
   cancel: 'cancelLeanbotTransaction',
   masterChange: 'changeMasterData',

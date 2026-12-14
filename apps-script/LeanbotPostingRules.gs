@@ -1541,7 +1541,7 @@ function signedComponentQuantity_(request, name) {
   if (quantity === null || quantity === 0) {
     return { ok: false, errors: [leanbotError_(name, 'VALIDATION', 'A component quantity change cannot be zero.')] };
   }
-  var direction = String(request.direction || '').trim();
+  var direction = String(request.direction || '').trim().toLowerCase();
   if (!direction) return { ok: true, quantity: quantity };
   if (direction !== 'increase' && direction !== 'decrease') {
     return { ok: false, errors: [leanbotError_(name, 'VALIDATION', 'Component quantity direction must be increase or decrease.')] };
@@ -1553,10 +1553,15 @@ function signedComponentQuantity_(request, name) {
 }
 
 function planComponentStockChange_(request, store) {
-  var mode = String(request.mode || request.changeType || '').trim().toLowerCase();
-  var name = String(request.componentName || '').trim();
+  return planComponentStockAgainst_(request, store.listRows('COMPONENT_MASTER'));
+}
+
+function planComponentStockAgainst_(request, componentRows) {
+  var mode = String(request.mode || request.changeType || request.action || '').trim().toLowerCase();
+  if (mode === 'update quantity') mode = 'update';
+  var name = String(request.componentName || request['Component Name'] || '').trim();
   if (!name) return { ok: false, errors: [leanbotError_('', 'VALIDATION', 'Component Name is required.')] };
-  var existing = findComponentRow_(store.listRows('COMPONENT_MASTER'), name);
+  var existing = findComponentRow_(componentRows || [], name);
   if (mode === 'create') {
     if (existing) {
       return { ok: false, errors: [leanbotError_(name, 'VALIDATION', 'Component ' + name + ' is already on COMPONENT_MASTER.')] };
@@ -1643,6 +1648,70 @@ function planComponentStockChange_(request, store) {
     };
   }
   return { ok: false, errors: [leanbotError_(name, 'VALIDATION', 'Component stock mode must be create, update, or deactivate.')] };
+}
+
+function componentValuesCopy_(values) {
+  var next = {};
+  Object.keys(values || {}).forEach(function (key) { next[key] = values[key]; });
+  return next;
+}
+
+function planComponentStockBatch_(lines, componentRows) {
+  if (!Array.isArray(lines) || !lines.length) {
+    return { ok: false, errors: [leanbotError_('', 'VALIDATION', 'A component file needs at least one row.')] };
+  }
+  if (lines.length > 200) {
+    return { ok: false, errors: [leanbotError_('', 'VALIDATION', 'A component file can post 200 rows at a time. Split the file and send each part on its own.')] };
+  }
+  var rows = (componentRows || []).map(function (row) {
+    return { rowNumber: row.rowNumber, values: componentValuesCopy_(row.values) };
+  });
+  var errors = [];
+  var logRows = [];
+  var creates = [];
+  var patchByRow = {};
+  lines.forEach(function (line, index) {
+    var where = 'Row ' + (line.sourceRow || (index + 2));
+    var planned = planComponentStockAgainst_(line, rows);
+    if (!planned.ok) {
+      (planned.errors || []).forEach(function (error) {
+        errors.push(leanbotError_(error.serialNumber || '', error.code || 'VALIDATION', where + ': ' + (error.message || 'Rejected.')));
+      });
+      return;
+    }
+    if (planned.create) {
+      var pending = { rowNumber: -(creates.length + 1), values: componentValuesCopy_(planned.create) };
+      creates.push(pending.values);
+      rows.push(pending);
+    }
+    if (planned.patch) {
+      var target = null;
+      rows.forEach(function (row) {
+        if (row.rowNumber === planned.patch.rowNumber) target = row;
+      });
+      if (target) {
+        Object.keys(planned.patch.values).forEach(function (key) {
+          target.values[key] = planned.patch.values[key];
+        });
+        if (target.rowNumber > 0) {
+          if (!patchByRow[target.rowNumber]) patchByRow[target.rowNumber] = {};
+          Object.keys(planned.patch.values).forEach(function (key) {
+            patchByRow[target.rowNumber][key] = planned.patch.values[key];
+          });
+        }
+      }
+    }
+    (planned.logRows || []).forEach(function (row) { logRows.push(row); });
+  });
+  if (errors.length) return { ok: false, errors: errors };
+  return {
+    ok: true,
+    creates: creates,
+    patches: Object.keys(patchByRow).map(function (rowNumber) {
+      return { rowNumber: Number(rowNumber), values: patchByRow[rowNumber] };
+    }),
+    logRows: logRows
+  };
 }
 
 function componentNameForLine_(line, checklist, componentNames) {

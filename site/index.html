@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261211-serial-remarks">
+  <link rel="stylesheet" href="css/styles.css?v=20261214-stock-card">
   <script>
     (function () {
       var saved = localStorage.getItem("dhpc-theme");
@@ -138,10 +138,29 @@
           </div>
           <p class="result-count" id="inventory-count" aria-live="polite"></p>
         </div>
-        <div class="table-scroll">
-          <div class="data-table stock-table" id="inventory-table" role="table" aria-labelledby="stock-heading"></div>
+        <div class="stock-layout">
+          <div class="stock-list">
+            <div class="table-scroll">
+              <div class="data-table stock-table" id="inventory-table" role="table" aria-labelledby="stock-heading"></div>
+            </div>
+            <div class="pager" id="stock-pager"></div>
+          </div>
+          <aside class="stock-card" id="stock-card" hidden aria-labelledby="stock-card-title">
+            <h3 id="stock-card-title">Transaction</h3>
+            <p class="stock-card-label">Current details</p>
+            <dl class="stock-facts" id="stock-card-current"></dl>
+            <form id="stock-card-form">
+              <label class="tx-field">
+                <span>Action *</span>
+                <select name="cardAction" required></select>
+              </label>
+              <div class="tx-grid" id="stock-card-fields"></div>
+              <button type="submit" class="tx-btn">Post this transaction</button>
+            </form>
+            <p class="stock-card-label">What will be updated</p>
+            <div class="stock-next" id="stock-card-next">Choose an action to see the numbers this post would change.</div>
+          </aside>
         </div>
-        <div class="pager" id="stock-pager"></div>
       </section>
 
       <section id="repairs" aria-labelledby="repairs-heading">
@@ -265,8 +284,7 @@
           <button type="button" class="tx-tab active" role="tab" aria-selected="true" data-tx-tab="register">Register</button>
           <button type="button" class="tx-tab" role="tab" aria-selected="false" data-tx-tab="move">Movement</button>
           <button type="button" class="tx-tab" role="tab" aria-selected="false" data-tx-tab="repair">Inspection and repair</button>
-          <button type="button" class="tx-tab" role="tab" aria-selected="false" data-tx-tab="materials">Materials</button>
-          <button type="button" class="tx-tab" role="tab" aria-selected="false" data-tx-tab="components">Components</button>
+          <button type="button" class="tx-tab" role="tab" aria-selected="false" data-tx-tab="stock">Components and materials</button>
         </div>
 
         <form class="tx-form" id="tx-form-register" data-tx-panel="register">
@@ -437,82 +455,129 @@
           <button type="submit" class="tx-btn">Submit inspection and repair</button>
         </form>
 
-        <form class="tx-form" id="tx-form-materials" data-tx-panel="materials" hidden>
-          <p class="tx-lead">Post one office-material stock line. The material must already be on the list. This adds a log line. It does not overwrite an earlier line.</p>
+        <form class="tx-form" id="tx-form-stock" data-tx-panel="stock" hidden>
+          <p class="tx-lead">One form for parts and office materials. A part is counted with no unit. An office material keeps its eight stock types, and it can also be created, edited, or deactivated. Deactivate keeps the row. Nothing here is deleted.</p>
+          <div class="bulk-actions repair-template-actions">
+            <a class="tx-btn tx-btn-secondary" id="component-template-btn" href="templates/component-stock-template.xlsx" download="component-stock-template.xlsx">Download component template</a>
+            <label class="tx-btn tx-btn-secondary file-btn">
+              Upload component file
+              <input id="component-upload" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+            </label>
+            <a class="tx-btn tx-btn-secondary" id="materials-template-btn" href="templates/materials-stock-template.xlsx" download="materials-stock-template.xlsx">Download materials template</a>
+            <label class="tx-btn tx-btn-secondary file-btn">
+              Upload materials file
+              <input id="materials-upload" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+            </label>
+          </div>
+          <p id="component-bulk-notice" class="notice" role="status" hidden></p>
+          <p id="materials-bulk-notice" class="notice" role="status" hidden></p>
           <div class="tx-grid">
             <label class="tx-field">
-              <span>Material *</span>
-              <select name="materialId" required>
+              <span>Kind *</span>
+              <select name="stockKind" required>
+                <option value="Components">Components</option>
+                <option value="Materials">Materials</option>
+              </select>
+            </label>
+            <label class="tx-field" data-stock-kind="Components">
+              <span>Action *</span>
+              <select name="mode">
+                <option value="create">Create</option>
+                <option value="update">Update quantity</option>
+                <option value="deactivate">Deactivate</option>
+              </select>
+            </label>
+            <label class="tx-field" data-stock-kind="Components" data-component-extra="new-name"><span>Component name *</span><input name="componentName" type="text" placeholder="New part name"></label>
+            <label class="tx-field" data-stock-kind="Components" data-component-extra="existing">
+              <span>Component *</span>
+              <select name="existingComponent">
                 <option value="">Select...</option>
               </select>
             </label>
-            <label class="tx-field">
-              <span>Transaction Type *</span>
-              <select name="transactionType" required>
-                <option value="Receiving">Receiving</option>
-                <option value="Releasing">Releasing</option>
-                <option value="Good-condition returns">Good-condition returns</option>
-                <option value="Damaged returns">Damaged returns</option>
-                <option value="Recording newly damaged stock">Recording newly damaged stock</option>
-                <option value="Damaged stock disposal">Damaged stock disposal</option>
-                <option value="Stock adjustments">Stock adjustments</option>
-                <option value="Opening balances">Opening balances</option>
+            <label class="tx-field" data-stock-kind="Components" data-component-extra="quantity"><span>Quantity *</span><input name="quantity" type="number" min="0" step="any"></label>
+            <label class="tx-field" data-stock-kind="Components" data-component-extra="minimum"><span>Minimum</span><input name="minimum" type="number" min="0" step="any" placeholder="0"></label>
+            <label class="tx-field" data-stock-kind="Components" data-component-extra="direction">
+              <span>Direction *</span>
+              <select name="direction">
+                <option value="increase">Increase</option>
+                <option value="decrease">Decrease</option>
               </select>
             </label>
-            <label class="tx-field"><span>Quantity *</span><input name="quantity" type="number" min="0" step="any" required></label>
-            <label class="tx-field"><span>Received from / released to</span><input name="counterparty" type="text" placeholder="Optional"></label>
-            <label class="tx-field"><span>Remarks</span><input name="remarks" type="text" placeholder="Optional"></label>
-            <label class="tx-field" data-materials-extra="bucket">
+            <label class="tx-field" data-stock-kind="Materials">
+              <span>Action *</span>
+              <select name="materialAction">
+                <option value="create">Create</option>
+                <option value="edit">Edit record</option>
+                <option value="deactivate">Deactivate</option>
+                <option value="stock">Post stock</option>
+              </select>
+            </label>
+            <label class="tx-field" data-stock-kind="Materials" data-material-extra="existing">
+              <span>Material *</span>
+              <select name="materialId">
+                <option value="">Select...</option>
+              </select>
+            </label>
+            <label class="tx-field" data-stock-kind="Materials" data-material-extra="name"><span>Material name *</span><input name="materialName" type="text" placeholder="Office material"></label>
+            <label class="tx-field" data-stock-kind="Materials" data-material-extra="uom">
+              <span>Unit *</span>
+              <select name="materialUom">
+                <option value="">Select...</option>
+              </select>
+            </label>
+            <label class="tx-field" data-stock-kind="Materials" data-material-extra="minimum"><span>Minimum</span><input name="materialMinimum" type="number" min="0" step="any" placeholder="0"></label>
+            <label class="tx-field" data-stock-kind="Materials" data-material-extra="location">
+              <span>Location</span>
+              <select name="materialLocation">
+                <option value="">Select...</option>
+              </select>
+            </label>
+            <label class="tx-field" data-stock-kind="Materials" data-material-extra="opening"><span>Opening usable</span><input name="openingQuantity" type="number" min="0" step="any" placeholder="Optional"></label>
+            <label class="tx-field" data-stock-kind="Materials" data-material-extra="type">
+              <span>Transaction type *</span>
+              <select name="transactionType">
+                <optgroup label="Usable stock in">
+                  <option value="Receiving">Receiving</option>
+                  <option value="Good-condition returns">Good-condition returns</option>
+                </optgroup>
+                <optgroup label="Usable stock out">
+                  <option value="Releasing">Releasing</option>
+                </optgroup>
+                <optgroup label="Damaged stock">
+                  <option value="Damaged returns">Damaged returns</option>
+                  <option value="Recording newly damaged stock">Recording newly damaged stock</option>
+                  <option value="Damaged stock disposal">Damaged stock disposal</option>
+                </optgroup>
+                <optgroup label="Count and opening">
+                  <option value="Stock adjustments">Stock adjustments</option>
+                  <option value="Opening balances">Opening balances</option>
+                </optgroup>
+              </select>
+            </label>
+            <p class="tx-help" data-stock-kind="Materials" data-material-extra="help" id="material-type-help"></p>
+            <label class="tx-field" data-stock-kind="Materials" data-material-extra="quantity"><span>Quantity *</span><input name="stockQuantity" type="number" min="0" step="any"></label>
+            <label class="tx-field" data-stock-kind="Materials" data-material-extra="counterparty"><span>Received from / released to</span><input name="counterparty" type="text" placeholder="Optional"></label>
+            <label class="tx-field" data-stock-kind="Materials" data-material-extra="bucket">
               <span>Stock bucket *</span>
               <select name="stockBucket">
                 <option value="Usable">Usable</option>
                 <option value="Damaged">Damaged</option>
               </select>
             </label>
-            <label class="tx-field" data-materials-extra="direction">
+            <label class="tx-field" data-stock-kind="Materials" data-material-extra="direction">
               <span>Direction *</span>
-              <select name="direction">
+              <select name="stockDirection">
                 <option value="increase">Increase</option>
                 <option value="decrease">Decrease</option>
               </select>
             </label>
-            <label class="tx-field" data-materials-extra="reason"><span>Reason *</span><input name="reason" type="text" placeholder="Required for an adjustment"></label>
-            <label class="tx-check" data-materials-extra="storage"><input name="fromStorage" type="checkbox"><span>This damaged unit came out of usable storage</span></label>
-          </div>
-          <button type="submit" class="tx-btn">Submit material stock line</button>
-        </form>
-
-        <form class="tx-form" id="tx-form-components" data-tx-panel="components" hidden>
-          <p class="tx-lead">Create a component, change its counted quantity, or deactivate it. Deactivate keeps the row. A blank On Hand is not counted until this form sets a number.</p>
-          <div class="tx-grid">
-            <label class="tx-field">
-              <span>Action *</span>
-              <select name="mode" required>
-                <option value="create">Create</option>
-                <option value="update">Update quantity</option>
-                <option value="deactivate">Deactivate</option>
-              </select>
-            </label>
-            <label class="tx-field" data-component-extra="new-name"><span>Component name *</span><input name="componentName" type="text" placeholder="New part name"></label>
-            <label class="tx-field" data-component-extra="existing">
-              <span>Component *</span>
-              <select name="existingComponent">
-                <option value="">Select...</option>
-              </select>
-            </label>
-            <label class="tx-field" data-component-extra="quantity"><span>Quantity *</span><input name="quantity" type="number" min="0" step="any"></label>
-            <label class="tx-field" data-component-extra="minimum"><span>Minimum</span><input name="minimum" type="number" min="0" step="any" placeholder="0"></label>
-            <label class="tx-field" data-component-extra="direction">
-              <span>Direction *</span>
-              <select name="direction">
-                <option value="increase">Increase</option>
-                <option value="decrease">Decrease</option>
-              </select>
-            </label>
-            <label class="tx-field" data-component-extra="reason"><span>Reason *</span><input name="reason" type="text" placeholder="Required for a quantity change"></label>
+            <label class="tx-field" data-stock-kind="Materials" data-material-extra="storage"><span class="tx-check"><input name="fromStorage" type="checkbox"> This damaged unit came out of usable storage</span></label>
+            <label class="tx-field" data-stock-kind="Materials" data-material-extra="similar"><span class="tx-check"><input name="allowSimilar" type="checkbox"> This name is a different item from a similar one</span></label>
+            <label class="tx-field" data-component-extra="reason" data-stock-kind="Components"><span>Reason</span><input name="reason" type="text" placeholder="Required for a quantity change"></label>
+            <label class="tx-field" data-stock-kind="Materials" data-material-extra="reason"><span>Reason</span><input name="materialReason" type="text" placeholder="Required for an adjustment"></label>
             <label class="tx-field"><span>Remarks</span><input name="remarks" type="text" placeholder="Optional"></label>
           </div>
-          <button type="submit" class="tx-btn">Submit component stock</button>
+          <button type="submit" class="tx-btn">Submit</button>
         </form>
 
         <div class="tx-result" id="tx-result" role="status" aria-live="polite" hidden></div>
@@ -533,8 +598,7 @@
           <li><strong>Register</strong> Adds a new Leanbot. Fill the form for one unit. For many units, download the Excel template, pick from the dropdowns, and upload the file.</li>
           <li><strong>Movement</strong> Records where a Leanbot went. Fill the form, or use the Excel template the same way. Type the date as yyyy-mm-dd. On a delivery away from a DHPC place, an N/A kit needs Sold or Leased. A delivery back to a DHPC place may set N/A.</li>
           <li><strong>Inspection and repair</strong> These go together. Fill the check and the repair, then press submit once. For a whole batch, download the checking Excel file, fill one row per Leanbot, and upload it.</li>
-          <li><strong>Materials</strong> Posts one stock line for an office material already on the list: receive, release, return, damaged, disposal, adjustment, or opening balance. An adjustment needs a reason. The line is added. An earlier line stays.</li>
-          <li><strong>Components</strong> Creates a part with an opening quantity, changes a counted quantity, or deactivates the part. Deactivate keeps the row. A blank quantity is not counted until this form sets a number.</li>
+          <li><strong>Components and materials</strong> One form. Choose Components or Materials. A part can be created, counted, or deactivated. Component name appears only for Create. An office material can be created, edited, or deactivated, and it still posts the eight stock types. The note under the type says what happens to usable stock and damaged stock. Download a template to upload many rows. One bad row writes nothing. Click a row under Components and materials to post that item from the card on the right.</li>
           <li><strong>Hover a name</strong> Rest the pointer on a name in the left menu, or on a heading, to read what that part is for.</li>
         </ol>
       </section>
@@ -575,8 +639,8 @@
   <script src="js/sheet-template.js?v=20261210-template"></script>
   <script src="js/monthly-report.js"></script>
   <script src="js/config.js?v=20261210-test-exec"></script>
-  <script src="js/app.js?v=20261211-remark-button"></script>
-  <script src="js/sheet-read.js?v=20261214-on-hand"></script>
-  <script src="js/submit.js?v=20261214-stock"></script>
+  <script src="js/app.js?v=20261214-stock-card"></script>
+  <script src="js/sheet-read.js?v=20261214-material-active"></script>
+  <script src="js/submit.js?v=20261214-stock-one"></script>
 </body>
 </html>

@@ -518,6 +518,133 @@ function logRow(store, changeType) {
   assert(context.DHPC_SEED_OFFICE_MATERIALS[0] === 'Masking Tape' && context.DHPC_SEED_OFFICE_MATERIALS[18] === 'Brochure DHPC 2025 version', 'office materials match DEC-2026-12-10-001');
 })();
 
+(function materialMasterAndBatch() {
+  var store = fixture();
+  var created = context.commitMaterialsBatch_(store, {
+    processedBy: 'James Balolong',
+    lines: [{
+      action: 'create',
+      materialName: 'Spare Rolls',
+      unitOfMeasurement: 'pieces',
+      minimum: 2,
+      locationId: 'Black Box A',
+      openingQuantity: 6
+    }]
+  });
+  assert(created.ok, 'create a material ' + JSON.stringify(created.errors || created));
+  assert(created.materialIds.indexOf('MAT-0005') !== -1, 'the next id is MAT-0005 and does not reuse MAT-1');
+  var spare = material(store, 'MAT-0005');
+  assert(spare && spare['Material Name'] === 'Spare Rolls' && spare['Active/Inactive'] === 'Active', 'create stores the master row');
+  assert(spare['Current Usable Stock'] === 6 && spare['Beginning Stock'] === 6, 'opening usable is the beginning balance and is not counted twice');
+  assert(rows(store, 'MASTER_DATA_CHANGE_LOG').some(function (row) { return row.Field.indexOf('MAT-0005') !== -1; }), 'create is logged');
+
+  var again = context.commitMaterialsBatch_(store, {
+    processedBy: 'James Balolong',
+    clientSubmissionId: 'mat-create-1',
+    lines: [{ action: 'create', materialName: 'Second Tape', unitOfMeasurement: 'pieces', minimum: 1, locationId: 'Black Box A' }]
+  });
+  assert(again.ok && again.materialIds.indexOf('MAT-0006') !== -1, 'the following id is MAT-0006');
+  var replay = context.commitMaterialsBatch_(store, {
+    processedBy: 'James Balolong',
+    clientSubmissionId: 'mat-create-1',
+    lines: [{ action: 'create', materialName: 'Second Tape', unitOfMeasurement: 'pieces', minimum: 1, locationId: 'Black Box A' }]
+  });
+  assert(replay.materialIds.join() === again.materialIds.join() && rows(store, 'MATERIALS_MASTER').filter(function (row) { return row['Material Name'] === 'Second Tape'; }).length === 1, 'the same submission id does not create the row twice');
+
+  var duplicate = context.commitMaterialsBatch_(store, {
+    processedBy: 'James Balolong',
+    lines: [{ action: 'create', materialName: 'Tape', unitOfMeasurement: 'pieces', locationId: 'Black Box A' }]
+  });
+  assert(!duplicate.ok && duplicate.errors[0].code === 'DUPLICATE_MASTER', 'an exact material name is blocked');
+
+  var removed = context.commitMaterialsBatch_(store, {
+    processedBy: 'James Balolong',
+    lines: [{ action: 'delete', materialId: 'MAT-0005' }]
+  });
+  assert(!removed.ok && removed.errors[0].code === 'PERMANENT_DELETE_BLOCKED', 'a material is not deleted');
+  assert(material(store, 'MAT-0005')['Active/Inactive'] === 'Active', 'a refused delete leaves the row');
+
+  var edited = context.commitMaterialsBatch_(store, {
+    processedBy: 'James Balolong',
+    lines: [{ action: 'edit', materialId: 'MAT-0006', materialName: 'Second Tape Pack', minimum: 4, unitOfMeasurement: 'Boxes' }]
+  });
+  assert(edited.ok, 'edit before any stock line ' + JSON.stringify(edited.errors || edited));
+  assert(material(store, 'MAT-0006')['Unit of Measurement'] === 'Boxes' && material(store, 'MAT-0006')['Material ID'] === 'MAT-0006', 'the unit can change before a stock line and the id stays');
+
+  var stocked = context.commitMaterialsTransactions_(store, {
+    processedBy: 'James Balolong',
+    lines: [{ materialId: 'MAT-0006', transactionType: 'Receiving', quantity: 1 }]
+  });
+  assert(stocked.ok, 'a stock line posts on the new material ' + JSON.stringify(stocked.errors || stocked));
+  var lockedUnit = context.commitMaterialsBatch_(store, {
+    processedBy: 'James Balolong',
+    lines: [{ action: 'edit', materialId: 'MAT-0006', unitOfMeasurement: 'pieces' }]
+  });
+  assert(!lockedUnit.ok && material(store, 'MAT-0006')['Unit of Measurement'] === 'Boxes', 'the unit stays after the first stock line');
+
+  var deactivated = context.commitMaterialsBatch_(store, {
+    processedBy: 'James Balolong',
+    lines: [{ action: 'deactivate', materialId: 'MAT-0005', reason: 'No longer issued' }]
+  });
+  assert(deactivated.ok && material(store, 'MAT-0005')['Active/Inactive'] === 'Inactive' && material(store, 'MAT-0005')['Material Name'] === 'Spare Rolls', 'deactivate keeps the row');
+  var blocked = context.commitMaterialsTransactions_(store, {
+    processedBy: 'James Balolong',
+    lines: [{ materialId: 'MAT-0005', transactionType: 'Receiving', quantity: 1 }]
+  });
+  assert(!blocked.ok && rows(store, 'MATERIALS_TRANSACTION_LOG').length === 2, 'an inactive material takes no new stock line');
+
+  var mixed = context.commitMaterialsBatch_(store, {
+    processedBy: 'James Balolong',
+    lines: [
+      { action: 'create', materialName: 'Fresh Boxes', unitOfMeasurement: 'Boxes', locationId: 'Black Box A', openingQuantity: 2 },
+      { action: 'post stock', materialId: 'MAT-0006', transactionType: 'Releasing', quantity: 50 }
+    ]
+  });
+  assert(!mixed.ok, 'one bad materials row rejects the file ' + JSON.stringify(mixed.errors || mixed));
+  assert(!material(store, 'MAT-0007'), 'a rejected file writes no new material');
+  assert(material(store, 'MAT-0006')['Current Usable Stock'] === 1, 'a rejected file leaves the earlier balance');
+})();
+
+(function componentFileIsAllOrNothing() {
+  var store = fixture({
+    COMPONENT_MASTER: [
+      { 'Component Name': 'Arduino Nano', 'Category': 'Components', 'On Hand': 5, 'Minimum': 1, 'Active/Inactive': 'Active' }
+    ]
+  });
+  var filed = context.commitComponentStockBatch_(store, {
+    processedBy: 'James Balolong',
+    clientSubmissionId: 'cmp-file-1',
+    lines: [
+      { action: 'Create', componentName: 'Spare Clip', quantity: 4, minimum: 1 },
+      { action: 'Update quantity', componentName: 'Arduino Nano', quantity: 2, direction: 'Decrease', reason: 'Count' },
+      { action: 'Update quantity', componentName: 'Spare Clip', quantity: 1, direction: 'Decrease', reason: 'Used one' }
+    ]
+  });
+  assert(filed.ok, 'component file posts ' + JSON.stringify(filed.errors || filed));
+  var clip = rows(store, 'COMPONENT_MASTER').filter(function (row) { return row['Component Name'] === 'Spare Clip'; })[0];
+  var nano = rows(store, 'COMPONENT_MASTER').filter(function (row) { return row['Component Name'] === 'Arduino Nano'; })[0];
+  assert(clip && clip['On Hand'] === 3, 'a later row in the file updates the component that row created');
+  assert(nano['On Hand'] === 3, 'the file decreases the existing component once');
+  assert(rows(store, 'COMPONENT_STOCK_LOG').length === 3, 'each component row keeps its own log line');
+  var replay = context.commitComponentStockBatch_(store, {
+    processedBy: 'James Balolong',
+    clientSubmissionId: 'cmp-file-1',
+    lines: [
+      { action: 'Create', componentName: 'Spare Clip', quantity: 4, minimum: 1 }
+    ]
+  });
+  assert(replay.transactionReference === filed.transactionReference && rows(store, 'COMPONENT_MASTER').filter(function (row) { return row['Component Name'] === 'Spare Clip'; }).length === 1, 'the same component file does not post twice');
+
+  var refused = context.commitComponentStockBatch_(store, {
+    processedBy: 'James Balolong',
+    lines: [
+      { action: 'Update quantity', componentName: 'Arduino Nano', quantity: 1, direction: 'Decrease', reason: 'One' },
+      { action: 'Update quantity', componentName: 'Arduino Nano', quantity: 9, direction: 'Decrease', reason: 'Too many' }
+    ]
+  });
+  assert(!refused.ok && nano['On Hand'] === 3 && rows(store, 'COMPONENT_STOCK_LOG').length === 3, 'one bad component row writes nothing');
+})();
+
 function freshRow(store, id) {
   return store.listRows('MATERIALS_MASTER').filter(function (row) {
     return row.values['Material ID'] === id;

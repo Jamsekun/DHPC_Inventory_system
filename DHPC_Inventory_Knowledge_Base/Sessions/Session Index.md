@@ -57,3 +57,5 @@ Sessions are history. They stay out of the graph on purpose.
 - [[Session 2026-12-14 components and materials transactions]] — Post Transaction can post an office-material stock line and a component quantity. The component columns are not on the sheet. Not a lock.
 - [[Session 2026-12-14 component quantity locked]] — DEC-2026-12-14-001 counts a component on its own log. The test-copy headers are an Omni prompt. The live spreadsheet was not opened.
 - [[Session 2026-12-14 push test and Pages]] — Test Apps Script @20 lists materials and componentStock. GitHub Pages from the main push. Live project untouched.
+- [[Session 2026-12-14 stock form and data architect]] — One stock form, material create/edit/deactivate, templates, and the inventory card. Data-architect is in the commands. Not deployed. Not a lock.
+- [[Session 2026-12-14 stock form push]] — Test Apps Script @21 lists materialMaster, materialsBatch, and componentStockBatch. GitHub Pages from the main push. Live project untouched.

@@ -227,9 +227,13 @@
         name: String(row["Material Name"] || ""),
         category: "Materials",
         qty: Number(String(row["Current Usable Stock"] || "").replace(/,/g, "")) || 0,
+        damaged: Number(String(row["Damaged Stock"] || "").replace(/,/g, "")) || 0,
         reorder: Number(String(row["Minimum Stock"] || "").replace(/,/g, "")) || 0,
         priorQty: Number(String(row["Beginning Stock"] || "").replace(/,/g, "")) || 0,
-        uom: String(row["Unit of Measurement"] || "")
+        uom: String(row["Unit of Measurement"] || ""),
+        active: String(row["Active/Inactive"] || "").trim() === "Inactive" ? "Inactive" : "Active",
+        location: String(row["Location ID"] || ""),
+        remarks: String(row["Remarks"] || "")
       });
     });
     (tables.components || []).forEach(function (row) {
@@ -254,7 +258,8 @@
         qty: qty,
         reorder: reorder,
         priorQty: qty,
-        uom: ""
+        uom: "",
+        active: String(row["Active/Inactive"] || "").trim() === "Inactive" ? "Inactive" : "Active"
       });
     });
     var repairs = repairRows.map(function (row) {

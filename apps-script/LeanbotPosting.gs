@@ -346,7 +346,10 @@ function beginLeanbotCommit_(store, request) {
   var submissionId = String(request.clientSubmissionId || '').trim();
   if (submissionId) {
     var prior = store.getSubmission(submissionId);
-    if (prior) return { replay: prior };
+    if (prior) {
+      prior.replayed = true;
+      return { replay: prior };
+    }
   }
   var context = buildLeanbotContext_(store);
   var user = findActiveUser_(context, request.processedBy);
@@ -1308,7 +1311,7 @@ function leanbotSheetStore_() {
 
 function markLeanbotTextColumns_(sheet, headers, startRow, count) {
   headers.forEach(function (header, index) {
-    if (header === 'Serial Number' || header === 'User ID') {
+    if (header === 'Serial Number' || header === 'User ID' || header === 'Material ID') {
       sheet.getRange(startRow, index + 1, count, 1).setNumberFormat('@');
     }
   });
@@ -1351,6 +1354,55 @@ function commitComponentStock_(store, request) {
     processedBy: begun.user.displayName,
     userId: begun.user.id,
     componentName: stockRows[0]['Component Name']
+  };
+  if (begun.submissionId) store.saveSubmission(begun.submissionId, result);
+  return result;
+}
+
+function postComponentStockBatch(request) {
+  return runUnderLeanbotLock_(function (store) {
+    return commitComponentStockBatch_(store, request || {});
+  });
+}
+
+function commitComponentStockBatch_(store, request) {
+  var lines = request.lines || request.rows || [];
+  var begun = beginLeanbotCommit_(store, request);
+  if (begun.replay) return begun.replay;
+  if (begun.ok === false) return begun;
+  var planned = planComponentStockBatch_(lines, store.listRows('COMPONENT_MASTER'));
+  if (!planned.ok) return { ok: false, errors: planned.errors };
+  var txn = nextSequenceIds_(usedIds_(store, 'TXN'), 'TXN', 1)[0];
+  var stockRows = componentStockRows_(store, txn, begun.transactionDate, begun.user.displayName, begun.now, planned);
+  var checks = [{ sheet: 'COMPONENT_STOCK_LOG', keys: Object.keys(stockRows[0]) }];
+  if (planned.creates.length) checks.push({ sheet: 'COMPONENT_MASTER', keys: Object.keys(planned.creates[0]) });
+  planned.patches.forEach(function (patch) {
+    checks.push({ sheet: 'COMPONENT_MASTER', keys: Object.keys(patch.values) });
+  });
+  var missing = missingSheetHeaders_(store, checks);
+  if (missing.length) return missingColumnResult_(missing);
+  if (planned.creates.length) {
+    var created = store.appendObjects('COMPONENT_MASTER', planned.creates);
+    if (!created.ok) return missingColumnResult_(created.missing);
+  }
+  var appended = store.appendObjects('COMPONENT_STOCK_LOG', stockRows);
+  if (!appended.ok) return missingColumnResult_(appended.missing);
+  var index;
+  for (index = 0; index < planned.patches.length; index++) {
+    var updated = store.updateObject('COMPONENT_MASTER', planned.patches[index].rowNumber, planned.patches[index].values);
+    if (!updated.ok) return missingColumnResult_(updated.missing);
+  }
+  var names = [];
+  stockRows.forEach(function (row) {
+    if (names.indexOf(row['Component Name']) === -1) names.push(row['Component Name']);
+  });
+  var result = {
+    ok: true,
+    transactionReference: txn,
+    submittedAt: begun.now.toISOString(),
+    processedBy: begun.user.displayName,
+    userId: begun.user.id,
+    componentNames: names
   };
   if (begun.submissionId) store.saveSubmission(begun.submissionId, result);
   return result;
