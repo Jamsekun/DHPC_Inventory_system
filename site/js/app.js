@@ -1548,6 +1548,23 @@
         ? "Downloaded " + name + ". The counts are the labeled sample on this page. MONTHLY_REPORT was not written."
         : "Downloaded " + name + ". The counts are the rows read from the spreadsheet. MONTHLY_REPORT was not written.";
     });
+    var sheetToggle = document.getElementById("sheet-target-toggle");
+    function paintSheetToggle() {
+      if (!sheetToggle) return;
+      var live = window.DHPC_CONFIG && window.DHPC_CONFIG.env === "live";
+      sheetToggle.classList.toggle("is-live", !!live);
+      sheetToggle.setAttribute("aria-checked", live ? "true" : "false");
+    }
+    paintSheetToggle();
+    if (sheetToggle) {
+      sheetToggle.addEventListener("click", function () {
+        var live = window.DHPC_CONFIG && window.DHPC_CONFIG.env === "live";
+        if (window.DHPC_SHEET_TARGET) window.DHPC_SHEET_TARGET.apply(live ? "test" : "live");
+        paintSheetToggle();
+        window.dispatchEvent(new CustomEvent("dhpc-sheet-target"));
+        if (window.DHPC_LOAD_SHEET) window.DHPC_LOAD_SHEET();
+      });
+    }
     document.getElementById("theme-btn").addEventListener("click", function () {
       var next = themeName() === "dark" ? "light" : "dark";
       document.documentElement.setAttribute("data-theme", next);

@@ -1,6 +1,8 @@
 (function () {
-  var cfg = window.DHPC_CONFIG || {};
-  var URL_KEY = 'dhpc-webapp-url-' + (cfg.env || 'live');
+  function urlStorageKey() {
+    var cfg = window.DHPC_CONFIG || {};
+    return 'dhpc-webapp-url-' + (cfg.env || 'live');
+  }
   var USER_KEY = 'dhpc-processed-by';
 
   // Seeded masters from Plan 01 Phase C. These are the dropdown choices.
@@ -88,20 +90,26 @@
 
   if (!urlInput || !userInput || !resultBox) return;
 
-  var DEFAULT_WEB_APP_URL = cfg.webAppUrl || '';
-  if (DEFAULT_WEB_APP_URL) {
-    urlInput.value = DEFAULT_WEB_APP_URL;
-    localStorage.setItem(URL_KEY, DEFAULT_WEB_APP_URL);
-  } else {
-    urlInput.value = localStorage.getItem(URL_KEY) || '';
+  function applyConfiguredUrl() {
+    var cfg = window.DHPC_CONFIG || {};
+    var url = cfg.webAppUrl || '';
+    if (url) {
+      urlInput.value = url;
+      localStorage.setItem(urlStorageKey(), url);
+    } else {
+      urlInput.value = localStorage.getItem(urlStorageKey()) || '';
+    }
   }
+
+  applyConfiguredUrl();
+  window.addEventListener('dhpc-sheet-target', applyConfiguredUrl);
   fillSelect(userInput, USERS);
   var savedUser = localStorage.getItem(USER_KEY) || '';
   if (USERS.indexOf(savedUser) !== -1) userInput.value = savedUser;
   if (window.DHPC_LOAD_SHEET) window.DHPC_LOAD_SHEET(urlInput.value.trim());
 
   urlInput.addEventListener('change', function () {
-    localStorage.setItem(URL_KEY, urlInput.value.trim());
+    localStorage.setItem(urlStorageKey(), urlInput.value.trim());
   });
   userInput.addEventListener('change', function () {
     localStorage.setItem(USER_KEY, userInput.value.trim());
@@ -151,7 +159,7 @@
       if (!options.silent) showResult(false, 'Missing Processed By.', 'Select a USER_MASTER display name before submitting.');
       return Promise.resolve({ ok: false, json: { errors: [{ message: 'Select a USER_MASTER display name before submitting.' }] } });
     }
-    localStorage.setItem(URL_KEY, url);
+    localStorage.setItem(urlStorageKey(), url);
     if (processedBy) localStorage.setItem(USER_KEY, processedBy);
 
     if (submitBtn) submitBtn.disabled = true;

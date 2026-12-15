@@ -63,3 +63,5 @@ Sessions are history. They stay out of the graph on purpose.
 - [[Session 2026-12-14 live import prompt]] — Omni prompt for the live sheet. The spreadsheet was not edited.
 - [[Session 2026-12-14 live import done]] — Omni finished the live import and then wrote Stock Status.
 - [[Session 2026-12-14 live views and pages]] — Live web app version 9 refreshed the views. Pages on main reads the live spreadsheet.
+- [[Session 2026-12-15 sheet target toggle]] — Header Test / Live switch chooses which pair in `site/js/config.js` this browser reads and writes. A first visit stays on Live.
+- [[Session 2026-12-15 test and live web apps]] — Test web app version 22 and live web app version 10. GitHub Pages publishes from the main push.

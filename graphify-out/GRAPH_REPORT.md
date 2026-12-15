@@ -1,17 +1,17 @@
-# Graph Report - DHPC_Inventory_System  (2026-12-14)
+# Graph Report - DHPC_Inventory_System  (2026-12-15)
 
 ## Corpus Check
-- 59 files · ~107,606 words
+- 59 files · ~108,234 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 9 file(s) not represented in the graph (top: (none) 3, .mdc 2, .csv 2)
+- Unclassified: 8 file(s) not represented in the graph (top: (none) 3, .mdc 2, .csv 2)
 
 ## Summary
-- 903 nodes · 1704 edges · 50 communities (42 shown, 8 thin omitted)
+- 910 nodes · 1717 edges · 50 communities (42 shown, 8 thin omitted)
 - Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 39 edges (avg confidence: 0.88)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `f6cecf7e`
+- Built from commit: `77e40f0a`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -70,8 +70,8 @@
 4. `el()` - 19 edges
 5. `renderRepairs()` - 19 edges
 6. `renderLeanbots()` - 18 edges
-7. `renderInventory()` - 17 edges
-8. `bind()` - 17 edges
+7. `bind()` - 18 edges
+8. `renderInventory()` - 17 edges
 9. `planMaterialsBatch_()` - 16 edges
 10. `commitRepairCheckingBulk_()` - 14 edges
 
@@ -98,7 +98,7 @@ Nodes (11): 11. Input interfaces and menus, 12. Automated views, 13. Dashboard, 
 
 ### Community 1 - "Decision Log.md"
 Cohesion: 0.05
-Nodes (42): Backlog, Done when, Goal, Out of scope, Phase A — Master and reference, Phase B — Transactions, Phase C — Stock status and views, Phases (+34 more)
+Nodes (43): Backlog, Done when, Goal, Out of scope, Phase A — Master and reference, Phase B — Transactions, Phase C — Stock status and views, Phases (+35 more)
 
 ### Community 2 - "graphify-recall.py"
 Cohesion: 0.17
@@ -133,8 +133,8 @@ Cohesion: 0.11
 Nodes (19): DEC-2026-12-09-001 Workflow and Graphify, DEC-2026-12-09-002 Approved blueprint and the Leanbot serial number, DEC-2026-12-09-003 Static site and the sheet, DEC-2026-12-09-004 Graphify query only, DEC-2026-12-09-005 Five delivery plans, DEC-2026-12-09-006 Named live spreadsheet, DEC-2026-12-09-007 Named Apps Script project, DEC-2026-12-09-008 Office repair returns to the school (+11 more)
 
 ### Community 10 - "Phases"
-Cohesion: 0.20
-Nodes (10): Done when, Goal, Out of scope, Phase A — Corrections and cancellations, Phase B — Concurrency and backup, Phase C — Sample acceptance, Phase D — Historical migration (gate), Phase E — Reconcile (+2 more)
+Cohesion: 0.22
+Nodes (9): Done when, Goal, Out of scope, Phase A — Automated views, Phase B — Dashboard, Phase C — Monthly reports, Phase D — Search and export, Phases (+1 more)
 
 ### Community 11 - "app.js"
 Cohesion: 0.07
@@ -209,8 +209,8 @@ Cohesion: 0.20
 Nodes (8): doGet(), doPost(), handleWebAppPostRaw_(), jsonOutput_(), readBoundSheet_(), cellText_(), table_(), routeWebAppPost_()
 
 ### Community 35 - "submit.js"
-Cohesion: 0.11
-Nodes (32): batchSummary(), bindUpload(), cardInput(), cardSelect(), cardWrap(), errorText(), fillNamed(), fillSelect() (+24 more)
+Cohesion: 0.10
+Nodes (34): applyConfiguredUrl(), batchSummary(), bindUpload(), cardInput(), cardSelect(), cardWrap(), errorText(), fillNamed() (+26 more)
 
 ### Community 36 - "Views.gs"
 Cohesion: 0.17
@@ -241,8 +241,8 @@ Cohesion: 0.46
 Nodes (7): buildMonthlyReportCsv(), add(), csvEscape(), filename(), monthKey(), pad(), previewMonthlyReport()
 
 ### Community 43 - "sheet-read.js"
-Cohesion: 0.23
-Nodes (11): cellText(), dateFromLine(), detailForWord(), loadFromSheet(), loadGviz(), notesOverlap(), objectsFromTable(), pageShape() (+3 more)
+Cohesion: 0.20
+Nodes (13): cellText(), dateFromLine(), detailForWord(), envLabel(), loadFromSheet(), loadGviz(), notesOverlap(), objectsFromTable() (+5 more)
 
 ### Community 44 - "write-templates.js"
 Cohesion: 0.13
@@ -267,15 +267,15 @@ Nodes (6): fixture(), logRow(), material(), rows(), stockStore(), viewIds()
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Current build` connect `LeanbotPosting.gs` to `WebApp.gs`?**
-  _High betweenness centrality (0.076) - this node is a cross-community bridge._
+  _High betweenness centrality (0.075) - this node is a cross-community bridge._
 - **Should `Decision Log.md` be split into smaller, more focused modules?**
-  _Cohesion score 0.051203277009728626 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.05009920634920635 - nodes in this community are weakly interconnected._
 - **Why does `Hub` connect `LeanbotPosting.gs` to `Decision Log.md`?**
-  _High betweenness centrality (0.069) - this node is a cross-community bridge._
+  _High betweenness centrality (0.068) - this node is a cross-community bridge._
 - **Should `SheetStructure.gs` be split into smaller, more focused modules?**
   _Cohesion score 0.09333333333333334 - nodes in this community are weakly interconnected._
 - **Why does `Decision Log` connect `Decision Log` to `Decision Log.md`, `LeanbotPostingRules.gs`?**
-  _High betweenness centrality (0.068) - this node is a cross-community bridge._
+  _High betweenness centrality (0.067) - this node is a cross-community bridge._
 - **Should `ViewsRules.gs` be split into smaller, more focused modules?**
   _Cohesion score 0.1026827012025902 - nodes in this community are weakly interconnected._
 - **Should `MaterialsPostingRules.gs` be split into smaller, more focused modules?**

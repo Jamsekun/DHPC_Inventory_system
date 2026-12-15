@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261214-stock-card">
+  <link rel="stylesheet" href="css/styles.css?v=20261215-sheet-toggle-4">
   <script>
     (function () {
       var saved = localStorage.getItem("dhpc-theme");
@@ -34,6 +34,11 @@
       <i data-lucide="search" aria-hidden="true"></i>
       <input id="search" type="search" placeholder="Search serials, parts, or repairs" autocomplete="off">
     </label>
+    <button type="button" class="sheet-toggle" id="sheet-target-toggle" role="switch" aria-checked="false" aria-label="Switch between the test spreadsheet and the live spreadsheet">
+      <span class="sheet-toggle-label sheet-toggle-test">Test</span>
+      <span class="sheet-toggle-track" aria-hidden="true"><span class="sheet-toggle-thumb"></span></span>
+      <span class="sheet-toggle-label sheet-toggle-live">Live</span>
+    </button>
     <button type="button" class="icon-btn" id="theme-btn" aria-label="Switch to dark theme" aria-pressed="false">
       <i data-lucide="moon"></i>
     </button>
@@ -262,7 +267,7 @@
         <div class="section-head">
           <h2 id="transactions-heading" class="has-tip" tabindex="0" data-tip="Write a registration, a move, a check and repair, a material stock line, or a component quantity.">Post Transaction</h2>
         </div>
-        <p class="insight">Posts go directly to the Google Sheet through your Apps Script web app URL. Nothing is stored in GitHub Pages.</p>
+        <p class="insight">Posts go to the spreadsheet chosen by Test or Live in the header. Nothing is stored in GitHub Pages.</p>
 
         <div class="tx-config">
           <label class="tx-field">
@@ -587,14 +592,14 @@
         <div class="section-head">
           <h2 id="guide-heading" class="has-tip" tabindex="0" data-tip="Short steps for each part of this page.">How to use</h2>
         </div>
-        <p class="insight">The lists on Overview, Inventory, Repairs, and History start as the sample in this page. They are replaced when the connected spreadsheet can be read. Posts go to the web app link in the box. That link comes from the page configuration, which is the only difference between the live page and the test page.</p>
+        <p class="insight">The lists on Overview, Inventory, Repairs, and History start as the sample in this page. They are replaced when the chosen spreadsheet can be read. Test or Live in the header picks the test copy or the live workbook for both the lists and every post. The choice stays in this browser. A first visit uses Live.</p>
         <ol class="steps">
           <li><strong>1. Overview</strong> See how many Leanbots are ready to go out, already out, or cannot go out. Green means ready. Blue means already out. Red means cannot go out.</li>
           <li><strong>2. Inventory</strong> Look up a Leanbot by serial number, the year it arrived, the kit, or the version. Parts and office supplies are listed under the Leanbots.</li>
           <li><strong>3. Leanbot Repairs</strong> See which units are waiting, being fixed, already fixed, or cannot be fixed.</li>
           <li><strong>4. Leanbot History</strong> Choose a kit, type a serial, and choose a version. The notes for that one Leanbot show in date order.</li>
           <li><strong>5. Monthly Report</strong> See how many Leanbots are ready this month, then download the CSV. The download does not change the sheet.</li>
-          <li><strong>6. Post Transaction</strong> This is the only place that writes to the sheet. The link in the box must end with /exec. Copy it from Apps Script under Deploy, then Manage deployments. Do not copy the address bar after the page redirects. Choose your name from the user list and press Test connection.</li>
+          <li><strong>6. Post Transaction</strong> This is the only place that writes to the sheet. Test or Live in the header fills the link in the box. That link must end with /exec. Choose your name from the user list and press Test connection.</li>
           <li><strong>Register</strong> Adds a new Leanbot. Fill the form for one unit. For many units, download the Excel template, pick from the dropdowns, and upload the file.</li>
           <li><strong>Movement</strong> Records where a Leanbot went. Fill the form, or use the Excel template the same way. Type the date as yyyy-mm-dd. On a delivery away from a DHPC place, an N/A kit needs Sold or Leased. A delivery back to a DHPC place may set N/A.</li>
           <li><strong>Inspection and repair</strong> These go together. Fill the check and the repair, then press submit once. For a whole batch, download the checking Excel file, fill one row per Leanbot, and upload it.</li>
@@ -638,9 +643,9 @@
   <script src="js/repair-bulk.js?v=20261211-inspected"></script>
   <script src="js/sheet-template.js?v=20261210-template"></script>
   <script src="js/monthly-report.js"></script>
-  <script src="js/config.js?v=20261210-test-exec"></script>
-  <script src="js/app.js?v=20261214-stock-card"></script>
-  <script src="js/sheet-read.js?v=20261214-material-active"></script>
-  <script src="js/submit.js?v=20261214-stock-one"></script>
+  <script src="js/config.js?v=20261215-sheet-toggle"></script>
+  <script src="js/app.js?v=20261215-sheet-toggle"></script>
+  <script src="js/sheet-read.js?v=20261215-sheet-toggle"></script>
+  <script src="js/submit.js?v=20261215-sheet-toggle"></script>
 </body>
 </html>
