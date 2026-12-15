@@ -532,10 +532,11 @@
           error.textContent = result.message || "The sheet did not save this edit.";
           return;
         }
-        unit[key] = next;
         close();
-        if (window.DHPC_LOAD_SHEET) window.DHPC_LOAD_SHEET();
-        else renderLeanbots();
+        if (!window.DHPC_LOAD_SHEET) {
+          unit[key] = next;
+          renderLeanbots();
+        }
       });
     }
     save.addEventListener("click", onSave);
@@ -569,9 +570,15 @@
         try { return JSON.parse(text); } catch (e) { throw new Error(text.slice(0, 180)); }
       });
     }).then(function (json) {
-      if (json && json.ok) return { ok: true };
-      var message = ((json && json.errors) || []).map(function (item) { return item.message || ""; }).filter(Boolean).join(" ");
-      return { ok: false, message: message || "The sheet did not save this edit." };
+      if (!(json && json.ok)) {
+        var message = ((json && json.errors) || []).map(function (item) { return item.message || ""; }).filter(Boolean).join(" ");
+        return { ok: false, message: message || "The sheet did not save this edit." };
+      }
+      if (!window.DHPC_LOAD_SHEET) return { ok: true };
+      if (window.DHPC_LOADING) window.DHPC_LOADING.update("Reading the sheet...", serialNumber);
+      return window.DHPC_LOAD_SHEET({ refresh: true, keepPlace: true, quiet: true }).then(function () {
+        return { ok: true };
+      });
     }).catch(function (err) {
       return { ok: false, message: String(err && err.message ? err.message : err) };
     }).finally(function () {
@@ -1397,13 +1404,14 @@
         var when = isoDate(referenceDate());
         loadingOverlay.update("Uploading checking file...", parsed.updates.length + " Leanbot " + (parsed.updates.length === 1 ? "row" : "rows"));
         return postRepairBulk(parsed.updates).then(function (json) {
-          loadingOverlay.hide();
           if (json === null) {
+            loadingOverlay.hide();
             applyCheckingUpdates(parsed.updates, when);
             showBulkNotice(true, "Updated " + parsed.updates.length + " Leanbot repair " + (parsed.updates.length === 1 ? "row" : "rows") + " on this page. The Google Sheet was not written. No web app URL is set, and this Apps Script source is not deployed.\n" + noticeLines(parsed.updates));
             return;
           }
           if (!json || !json.ok) {
+            loadingOverlay.hide();
             var errors = ((json && json.errors) || []).map(function (error) { return error.message || String(error); });
             showBulkNotice(false, "Nothing was updated.\n" + (errors.join("\n") || "The sheet rejected the file."));
             return;
@@ -1423,8 +1431,16 @@
               inspectionDate: item.inspectionDate || local.inspectionDate || ""
             };
           });
-          applyCheckingUpdates(applied, when);
           showBulkNotice(true, "Updated " + applied.length + " Leanbot repair " + (applied.length === 1 ? "row" : "rows") + " on the sheet and on this page" + (json.transactionReference ? " (" + json.transactionReference + ")" : "") + ".\n" + noticeLines(applied));
+          if (!window.DHPC_LOAD_SHEET) {
+            applyCheckingUpdates(applied, when);
+            return;
+          }
+          loadingOverlay.update("Reading the sheet...", "Copying deployability and condition");
+          return window.DHPC_LOAD_SHEET({ refresh: true, keepPlace: true, quiet: true }).then(function (loaded) {
+            loadingOverlay.hide();
+            if (!loaded || !loaded.ok) applyCheckingUpdates(applied, when);
+          });
         });
       }).catch(function (err) {
         loadingOverlay.hide();
@@ -1644,17 +1660,23 @@
     renderInventory();
   };
 
-  window.DHPC_APPLY_SHEET = function (next) {
+  window.DHPC_APPLY_SHEET = function (next, options) {
     if (!next || !Array.isArray(next.leanbots)) return;
+    var keep = options && options.keepPlace;
+    var selected = state.historySelected;
     data = next;
     data.inventory = next.inventory || [];
     data.repairs = next.repairs || [];
     data.sample = false;
-    state.leanbotPage = 1;
-    state.stockPage = 1;
-    state.repairPage = 1;
-    state.historyPage = 1;
-    state.historySelected = "";
+    if (!keep) {
+      state.leanbotPage = 1;
+      state.stockPage = 1;
+      state.repairPage = 1;
+      state.historyPage = 1;
+      state.historySelected = "";
+    } else if (selected && !(data.leanbots || []).some(function (unit) { return unit.serialNumber === selected; })) {
+      state.historySelected = "";
+    }
     paintAll();
   };
 

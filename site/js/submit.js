@@ -142,6 +142,12 @@
     return errors.join('\n') || JSON.stringify(json, null, 2);
   }
 
+  function reloadPostedSheet() {
+    if (!window.DHPC_LOAD_SHEET) return Promise.resolve({ ok: false });
+    if (window.DHPC_LOADING) window.DHPC_LOADING.update('Reading the sheet...', 'Copying deployability and condition');
+    return window.DHPC_LOAD_SHEET({ refresh: true, keepPlace: true, quiet: true });
+  }
+
   function postAction(action, data, submitBtn, options) {
     options = options || {};
     var url = urlInput.value.trim();
@@ -185,15 +191,18 @@
       })
       .then(function (json) {
         var ok = !!(json && json.ok);
-        if (!options.silent) {
-          if (ok) {
-            var ref = json.transactionReference || json.inspectionId || '';
-            showResult(true, 'Success' + (ref ? ' (' + ref + ')' : ''), JSON.stringify(json, null, 2));
-          } else {
-            showResult(false, 'Rejected by sheet validation', JSON.stringify(json, null, 2));
+        var reload = ok && action !== 'ping' && !options.hold ? reloadPostedSheet() : Promise.resolve();
+        return reload.then(function () {
+          if (!options.silent) {
+            if (ok) {
+              var ref = json.transactionReference || json.inspectionId || '';
+              showResult(true, 'Success' + (ref ? ' (' + ref + ')' : ''), JSON.stringify(json, null, 2));
+            } else {
+              showResult(false, 'Rejected by sheet validation', JSON.stringify(json, null, 2));
+            }
           }
-        }
-        return { ok: ok, json: json };
+          return { ok: ok, json: json };
+        });
       })
       .catch(function (err) {
         var message = String(err && err.message ? err.message : err);
@@ -310,13 +319,15 @@
         }
         var inspectionRef = (inspected.json && (inspected.json.transactionReference || inspected.json.inspectionId)) || '';
         postAction('repair', repairPayload, null, { silent: true, hold: true }).then(function (repaired) {
-          if (button) button.disabled = false;
-          if (!repaired.ok) {
-            showResult(false, 'The inspection was saved' + (inspectionRef ? ' (' + inspectionRef + ')' : '') + '. The repair was not.', errorText(repaired.json));
-            return;
-          }
-          var repairRef = (repaired.json && repaired.json.transactionReference) || '';
-          showResult(true, 'Inspection and repair saved.', [inspectionRef, repairRef].filter(Boolean).join('\n'));
+          reloadPostedSheet().then(function () {
+            if (button) button.disabled = false;
+            if (!repaired.ok) {
+              showResult(false, 'The inspection was saved' + (inspectionRef ? ' (' + inspectionRef + ')' : '') + '. The repair was not.', errorText(repaired.json));
+              return;
+            }
+            var repairRef = (repaired.json && repaired.json.transactionReference) || '';
+            showResult(true, 'Inspection and repair saved.', [inspectionRef, repairRef].filter(Boolean).join('\n'));
+          });
         });
       });
     });
@@ -631,11 +642,15 @@
     return new Promise(function (resolve, reject) {
       function finish(ok, title, detail) {
         clearInterval(timer);
-        if (button) button.disabled = false;
-        if (window.DHPC_LOADING) window.DHPC_LOADING.hide();
-        hideBulk(noticeId);
-        showResult(ok, title, detail);
-        resolve();
+        function done() {
+          if (button) button.disabled = false;
+          if (window.DHPC_LOADING) window.DHPC_LOADING.hide();
+          hideBulk(noticeId);
+          showResult(ok, title, detail);
+          resolve();
+        }
+        if (ok || chunkIndex > 0) reloadPostedSheet().then(done, done);
+        else done();
       }
       function next() {
         if (chunkIndex >= chunks.length) {
@@ -680,10 +695,14 @@
     }, 1000);
     function stop(ok, title, detail) {
       clearInterval(timer);
-      if (button) button.disabled = false;
-      if (window.DHPC_LOADING) window.DHPC_LOADING.hide();
-      hideBulk(noticeId);
-      showResult(ok, title, detail || '');
+      function done() {
+        if (button) button.disabled = false;
+        if (window.DHPC_LOADING) window.DHPC_LOADING.hide();
+        hideBulk(noticeId);
+        showResult(ok, title, detail || '');
+      }
+      if (ok || index > 0) reloadPostedSheet().then(done, done);
+      else done();
     }
     function next() {
       if (index >= items.length) {
@@ -796,18 +815,22 @@
             clientSubmissionId: built.submissionId || '',
             lines: built.rows
           }, null, { silent: true, hold: true }).then(function (result) {
-            if (window.DHPC_LOADING) window.DHPC_LOADING.hide();
-            if (!result.ok) {
-              showBulk(noticeId, false, 'Nothing was written.\n' + errorText(result.json));
-              showResult(false, 'Nothing was written.', errorText(result.json));
-              return;
+            function showUpload() {
+              if (window.DHPC_LOADING) window.DHPC_LOADING.hide();
+              if (!result.ok) {
+                showBulk(noticeId, false, 'Nothing was written.\n' + errorText(result.json));
+                showResult(false, 'Nothing was written.', errorText(result.json));
+                return;
+              }
+              hideBulk(noticeId);
+              var json = result.json || {};
+              var ref = json.transactionReference ? ' (' + json.transactionReference + ')' : '';
+              var names = (json.materialIds || json.componentNames || []).join(', ');
+              var title = json.replayed ? 'This file was already posted' + ref + '.' : 'Uploaded ' + count + ' ' + (count === 1 ? 'row' : 'rows') + ref + '.';
+              showResult(true, title, names);
             }
-            hideBulk(noticeId);
-            var json = result.json || {};
-            var ref = json.transactionReference ? ' (' + json.transactionReference + ')' : '';
-            var names = (json.materialIds || json.componentNames || []).join(', ');
-            var title = json.replayed ? 'This file was already posted' + ref + '.' : 'Uploaded ' + count + ' ' + (count === 1 ? 'row' : 'rows') + ref + '.';
-            showResult(true, title, names);
+            if (result.ok) reloadPostedSheet().then(showUpload, showUpload);
+            else showUpload();
           });
           return;
         }

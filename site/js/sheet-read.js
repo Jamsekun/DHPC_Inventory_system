@@ -309,7 +309,7 @@
   var loadToken = 0;
   var gvizSeq = 0;
 
-  function loadGviz(tab, token) {
+  function loadGviz(tab, token, cacheKey) {
     return new Promise(function (resolve, reject) {
       var id = "dhpcGviz" + (++gvizSeq);
       var script = document.createElement("script");
@@ -338,9 +338,11 @@
         });
       };
       var query = tab.sheet ? "sheet=" + encodeURIComponent(tab.sheet) : "gid=" + tab.gid;
-      script.src = "https://docs.google.com/spreadsheets/d/" + encodeURIComponent(sheetId())
+      var src = "https://docs.google.com/spreadsheets/d/" + encodeURIComponent(sheetId())
         + "/gviz/tq?tqx=" + encodeURIComponent("out:json;responseHandler:" + id)
         + "&" + query + "&headers=1";
+      if (cacheKey) src += "&t=" + encodeURIComponent(String(cacheKey));
+      script.src = src;
       script.onerror = function () {
         finish(function () {
           reject(new Error(token !== loadToken ? "stale" : "The browser could not load the " + envLabel() + "."));
@@ -350,7 +352,7 @@
     });
   }
 
-  function loadFromSheet() {
+  function loadFromSheet(cacheKey) {
     var id = sheetId();
     if (!id) {
       return Promise.reject(new Error("config.js has no spreadsheet id."));
@@ -361,7 +363,7 @@
     TABS.forEach(function (tab) {
       chain = chain.then(function () {
         if (token !== loadToken) throw new Error("stale");
-        return loadGviz(tab, token).then(function (rows) { tables[tab.name] = rows; });
+        return loadGviz(tab, token, cacheKey).then(function (rows) { tables[tab.name] = rows; });
       });
     });
     return chain.then(function () {
@@ -370,26 +372,30 @@
     });
   }
 
-  function apply(payload) {
-    if (window.DHPC_APPLY_SHEET) window.DHPC_APPLY_SHEET(payload);
+  function apply(payload, options) {
+    if (window.DHPC_APPLY_SHEET) window.DHPC_APPLY_SHEET(payload, options);
   }
 
-  window.DHPC_LOAD_SHEET = function () {
+  window.DHPC_LOAD_SHEET = function (options) {
+    options = options || {};
     var notice = document.getElementById("notice");
     var label = envLabel();
-    if (notice) {
+    if (notice && !options.quiet) {
       notice.classList.add("is-loading");
       notice.textContent = "Reading LEANBOT_MASTER on the " + label + ".";
     }
-    return loadFromSheet().then(function (payload) {
-      if (notice) notice.classList.remove("is-loading");
-      apply(payload);
+    var cacheKey = options.refresh ? String(Date.now()) : "";
+    return loadFromSheet(cacheKey).then(function (payload) {
+      if (notice && !options.quiet) notice.classList.remove("is-loading");
+      apply(payload, options);
+      return { ok: true };
     }).catch(function (error) {
-      if (error && error.message === "stale") return;
+      if (error && error.message === "stale") return { ok: false, stale: true };
       if (notice) {
         notice.classList.remove("is-loading");
         notice.textContent = "The page could not read the " + label + ". The lists still show the last successful read. " + (error && error.message ? error.message : "");
       }
+      return { ok: false };
     });
   };
 })();

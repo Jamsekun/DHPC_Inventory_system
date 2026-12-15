@@ -69,3 +69,5 @@ Sessions are history. They stay out of the graph on purpose.
 - [[Session 2026-12-15 adaptive templates publish]] — Test web app version 23 and live web app version 11. GitHub Pages publishes from the main push.
 - [[Session 2026-12-15 register inventory date]] — Register upload reads an Excel file, the inventory list is full width until a row is selected, and a checking date may be typed dd/mm/yyyy. Not deployed. Not a lock.
 - [[Session 2026-12-15 register inventory publish]] — Test web app version 24 and live web app version 12. GitHub Pages publishes from the main push.
+- [[Session 2026-12-15 post refresh]] — A finished post re-reads the sheet so Deployability and Overall Condition match the master.
+- [[Session 2026-12-15 post refresh publish]] — Test web app version 25 and live web app version 13. GitHub Pages publishes from the main push.
