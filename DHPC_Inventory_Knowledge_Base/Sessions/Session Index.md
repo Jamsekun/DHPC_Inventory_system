@@ -65,3 +65,5 @@ Sessions are history. They stay out of the graph on purpose.
 - [[Session 2026-12-14 live views and pages]] — Live web app version 9 refreshed the views. Pages on main reads the live spreadsheet.
 - [[Session 2026-12-15 sheet target toggle]] — Header Test / Live switch chooses which pair in `site/js/config.js` this browser reads and writes. A first visit stays on Live.
 - [[Session 2026-12-15 test and live web apps]] — Test web app version 22 and live web app version 10. GitHub Pages publishes from the main push.
+- [[Session 2026-12-15 adaptive materials templates]] — The materials download follows the action on the form, and the transaction type for Post stock. Not a lock.
+- [[Session 2026-12-15 adaptive templates publish]] — Test web app version 23 and live web app version 11. GitHub Pages publishes from the main push.

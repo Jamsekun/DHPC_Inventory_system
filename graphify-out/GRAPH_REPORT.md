@@ -1,17 +1,17 @@
 # Graph Report - DHPC_Inventory_System  (2026-12-15)
 
 ## Corpus Check
-- 59 files · ~108,234 words
+- 59 files · ~109,362 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 8 file(s) not represented in the graph (top: (none) 3, .mdc 2, .csv 2)
 
 ## Summary
-- 910 nodes · 1717 edges · 50 communities (42 shown, 8 thin omitted)
+- 918 nodes · 1733 edges · 50 communities (42 shown, 8 thin omitted)
 - Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 39 edges (avg confidence: 0.88)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `77e40f0a`
+- Built from commit: `c8606577`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -209,8 +209,8 @@ Cohesion: 0.20
 Nodes (8): doGet(), doPost(), handleWebAppPostRaw_(), jsonOutput_(), readBoundSheet_(), cellText_(), table_(), routeWebAppPost_()
 
 ### Community 35 - "submit.js"
-Cohesion: 0.10
-Nodes (34): applyConfiguredUrl(), batchSummary(), bindUpload(), cardInput(), cardSelect(), cardWrap(), errorText(), fillNamed() (+26 more)
+Cohesion: 0.09
+Nodes (44): applyConfiguredUrl(), batchSummary(), bindUpload(), cardInput(), cardSelect(), cardWrap(), downloadBytes(), errorText() (+36 more)
 
 ### Community 36 - "Views.gs"
 Cohesion: 0.17
@@ -267,15 +267,15 @@ Nodes (6): fixture(), logRow(), material(), rows(), stockStore(), viewIds()
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Current build` connect `LeanbotPosting.gs` to `WebApp.gs`?**
-  _High betweenness centrality (0.075) - this node is a cross-community bridge._
+  _High betweenness centrality (0.073) - this node is a cross-community bridge._
 - **Should `Decision Log.md` be split into smaller, more focused modules?**
   _Cohesion score 0.05009920634920635 - nodes in this community are weakly interconnected._
 - **Why does `Hub` connect `LeanbotPosting.gs` to `Decision Log.md`?**
-  _High betweenness centrality (0.068) - this node is a cross-community bridge._
+  _High betweenness centrality (0.067) - this node is a cross-community bridge._
 - **Should `SheetStructure.gs` be split into smaller, more focused modules?**
   _Cohesion score 0.09333333333333334 - nodes in this community are weakly interconnected._
 - **Why does `Decision Log` connect `Decision Log` to `Decision Log.md`, `LeanbotPostingRules.gs`?**
-  _High betweenness centrality (0.067) - this node is a cross-community bridge._
+  _High betweenness centrality (0.066) - this node is a cross-community bridge._
 - **Should `ViewsRules.gs` be split into smaller, more focused modules?**
   _Cohesion score 0.1026827012025902 - nodes in this community are weakly interconnected._
 - **Should `MaterialsPostingRules.gs` be split into smaller, more focused modules?**

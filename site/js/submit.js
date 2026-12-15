@@ -533,6 +533,18 @@
     return values;
   }
 
+  function downloadBytes(filename, bytes) {
+    var blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
   function showBulk(id, ok, message) {
     var notice = document.getElementById(id);
     if (!notice) return;
@@ -721,7 +733,24 @@
     var button = document.getElementById(buttonId);
     var input = document.getElementById(inputId);
     if (button) {
-      button.addEventListener('click', function () {
+      button.addEventListener('click', function (event) {
+        if (typeof downloadNote === 'function') {
+          event.preventDefault();
+          var builtDownload;
+          try {
+            builtDownload = downloadNote();
+          } catch (err) {
+            showBulk(noticeId, false, 'The template could not be built.');
+            return;
+          }
+          if (!builtDownload || !builtDownload.ok) {
+            showBulk(noticeId, false, (builtDownload && builtDownload.message) || 'The template could not be built.');
+            return;
+          }
+          downloadBytes(builtDownload.filename, builtDownload.bytes);
+          showBulk(noticeId, true, builtDownload.note);
+          return;
+        }
         showBulk(noticeId, true, downloadNote || ('Downloaded ' + filename + '. Fill one row per Leanbot. Use the dropdowns. Leave unused rows blank. Then upload the file.'));
       });
     }
@@ -732,14 +761,13 @@
       if (!file || !window.DHPC_SHEETS) return;
       if (window.DHPC_LOADING) window.DHPC_LOADING.show('Reading file...', file.name || '');
       readFile(file).then(function (bytes) {
-        return window.DHPC_SHEETS.parse(bytes);
-      }).then(function (parsed) {
+        return window.DHPC_SHEETS.parse(bytes).then(function (parsed) {
         if (!parsed.ok) {
           if (window.DHPC_LOADING) window.DHPC_LOADING.hide();
           showBulk(noticeId, false, 'Nothing was sent.\n' + (parsed.errors || []).join('\n'));
           return;
         }
-        var built = toItems(parsed.rows, bytes);
+        var built = toItems(parsed.rows, bytes, parsed.headers || []);
         if (!built.ok) {
           if (window.DHPC_LOADING) window.DHPC_LOADING.hide();
           showBulk(noticeId, false, 'Nothing was sent.\n' + built.errors.join('\n'));
@@ -781,6 +809,7 @@
         }
         if (built.batch) postRegisterBatch(built.rows, input, noticeId);
         else postQueue(built.items, input, built.label, noticeId);
+        });
       }).catch(function (err) {
         if (window.DHPC_LOADING) window.DHPC_LOADING.hide();
         showBulk(noticeId, false, 'Nothing was sent.\n' + String(err && err.message ? err.message : err));
@@ -978,48 +1007,166 @@
     return { ok: true, batchAction: 'componentStockBatch', rows: items, submissionId: fileKey(bytes || [], 'component'), count: items.length };
   }, 'Downloaded component-stock-template.xlsx. One row is one part. Leave unused rows blank. One bad row writes nothing. Uploading the same file again does not post it twice.');
 
+  var MATERIAL_CREATE_HEADERS = ['Material Name', 'Unit of Measurement', 'Minimum', 'Location', 'Opening usable', 'Allow similar name', 'Remarks'];
+  var MATERIAL_EDIT_HEADERS = ['Material ID', 'Material Name', 'Unit of Measurement', 'Minimum', 'Location', 'Allow similar name', 'Reason', 'Remarks'];
+  var MATERIAL_DEACTIVATE_HEADERS = ['Material ID', 'Reason', 'Remarks'];
+
+  function materialStockHeaders(type) {
+    var headers = ['Material ID', 'Transaction Type', 'Quantity', 'Received from / Released to'];
+    if (type === 'Stock adjustments' || type === 'Opening balances') headers.push('Stock Bucket');
+    if (type === 'Stock adjustments') headers.push('Direction');
+    if (type === 'Recording newly damaged stock') headers.push('From storage');
+    if (type === 'Stock adjustments') headers.push('Reason');
+    headers.push('Remarks');
+    return headers;
+  }
+
+  function sameHeaders(actual, expected) {
+    if (actual.length !== expected.length) return false;
+    var i;
+    for (i = 0; i < expected.length; i++) {
+      if (actual.indexOf(expected[i]) === -1) return false;
+    }
+    return true;
+  }
+
+  function materialColumn(header, type) {
+    var list = null;
+    if (header === 'Material ID') list = selectValues(stockForm, 'materialId');
+    else if (header === 'Unit of Measurement') list = selectValues(stockForm, 'materialUom');
+    else if (header === 'Location') list = selectValues(stockForm, 'materialLocation');
+    else if (header === 'Allow similar name' || header === 'From storage') list = ['Yes', 'No'];
+    else if (header === 'Transaction Type') list = [type];
+    else if (header === 'Stock Bucket') list = ['Usable', 'Damaged'];
+    else if (header === 'Direction') list = ['Increase', 'Decrease'];
+    var column = { header: header };
+    if (list && list.length) column.list = list;
+    return column;
+  }
+
+  function materialsFileName(action, type) {
+    var slug = action === 'stock' ? type : { create: 'create', edit: 'edit-record', deactivate: 'deactivate' }[action];
+    slug = String(slug || 'materials').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    return 'materials-' + slug + '.xlsx';
+  }
+
+  function materialsTemplateSpec(action, type) {
+    var headers;
+    var label;
+    if (action === 'create') {
+      label = 'Create';
+      headers = MATERIAL_CREATE_HEADERS;
+    } else if (action === 'edit') {
+      label = 'Edit record';
+      headers = MATERIAL_EDIT_HEADERS;
+    } else if (action === 'deactivate') {
+      label = 'Deactivate';
+      headers = MATERIAL_DEACTIVATE_HEADERS;
+    } else if (action === 'stock') {
+      if (!MATERIAL_TYPE_HELP[type]) return null;
+      label = 'Post stock';
+      headers = materialStockHeaders(type);
+    } else return null;
+    var which = label === 'Post stock' ? label + ' — ' + type : label;
+    var notes = [
+      'This file is ' + which + '.',
+      'One row is one line. Leave unused rows blank.',
+      'One bad row writes nothing. Uploading the same file again does not post it twice.',
+      'Do not add a column.'
+    ];
+    if (action === 'create') notes.splice(1, 0, 'Material Name and Unit of Measurement are required. The sheet assigns the Material ID.');
+    if (action === 'edit' || action === 'deactivate') notes.splice(1, 0, 'Material ID is required. The id does not change.');
+    if (action === 'stock') notes.splice(1, 0, 'Material ID, Transaction Type, and Quantity are required. Transaction Type stays ' + type + '.');
+    if (action === 'stock' && type === 'Stock adjustments') notes.splice(2, 0, 'Reason and Direction are required. Stock Bucket is Usable or Damaged.');
+    if (action === 'stock' && type === 'Opening balances') notes.splice(2, 0, 'Stock Bucket is Usable or Damaged.');
+    if (action === 'stock' && type === 'Recording newly damaged stock') notes.splice(2, 0, 'From storage Yes also subtracts that quantity from usable stock.');
+    var filename = materialsFileName(action, type);
+    return {
+      sheetName: 'Materials',
+      columns: headers.map(function (header) { return materialColumn(header, type); }),
+      notes: notes,
+      filename: filename,
+      note: 'Downloaded ' + filename + '. This file is ' + which + '. One row is one line. Leave unused rows blank. One bad row writes nothing. Uploading the same file again does not post it twice.'
+    };
+  }
+
+  function materialFileShape(headers) {
+    var names = headers.filter(function (header) { return header; });
+    if (names.indexOf('Action') !== -1) return { wide: true };
+    if (names.indexOf('Transaction Type') !== -1) {
+      var matched = Object.keys(MATERIAL_TYPE_HELP).filter(function (type) {
+        return sameHeaders(names, materialStockHeaders(type));
+      });
+      if (!matched.length) return { error: 'The columns do not match a Post stock form. Download the template again for that transaction type.' };
+      return { action: 'Post stock', types: matched };
+    }
+    if (sameHeaders(names, MATERIAL_CREATE_HEADERS)) return { action: 'Create' };
+    if (sameHeaders(names, MATERIAL_EDIT_HEADERS)) return { action: 'Edit record' };
+    if (sameHeaders(names, MATERIAL_DEACTIVATE_HEADERS)) return { action: 'Deactivate' };
+    return { error: 'The columns do not match a materials form. Download the template for the action you want.' };
+  }
+
+  function materialUploadLine(row, line, action) {
+    return {
+      sourceRow: line,
+      action: action,
+      materialId: row['Material ID'] || '',
+      materialName: row['Material Name'] || '',
+      unitOfMeasurement: row['Unit of Measurement'] || '',
+      minimum: row.Minimum,
+      locationId: row.Location || '',
+      openingQuantity: row['Opening usable'],
+      transactionType: row['Transaction Type'] || '',
+      quantity: row.Quantity,
+      stockBucket: row['Stock Bucket'] || '',
+      direction: row.Direction || '',
+      counterparty: row['Received from / Released to'] || '',
+      reason: row.Reason || '',
+      fromStorage: yesNo(row['From storage']),
+      allowSimilar: yesNo(row['Allow similar name']),
+      remarks: row.Remarks || ''
+    };
+  }
+
   bindUpload('materials-template-btn', 'materials-upload', 'materials-bulk-notice', 'materials-stock-template.xlsx', function () {
     return { sheetName: 'Materials', columns: [], notes: [] };
-  }, function (rows, bytes) {
+  }, function (rows, bytes, headers) {
+    var shape = materialFileShape(headers || []);
     var actions = ['Create', 'Edit record', 'Deactivate', 'Post stock'];
     var types = Object.keys(MATERIAL_TYPE_HELP);
     var errors = [];
     var items = [];
+    if (shape.error) return { ok: false, errors: [shape.error] };
     rows.forEach(function (row, index) {
       var line = index + 2;
-      var action = row.Action || '';
-      if (!action) errors.push('Row ' + line + ': Action is required.');
-      else if (actions.indexOf(action) === -1) errors.push('Row ' + line + ': Action must be Create, Edit record, Deactivate, or Post stock.');
+      var action = shape.wide ? (row.Action || '') : shape.action;
+      if (shape.wide && !action) errors.push('Row ' + line + ': Action is required.');
+      else if (shape.wide && actions.indexOf(action) === -1) errors.push('Row ' + line + ': Action must be Create, Edit record, Deactivate, or Post stock.');
       if (action === 'Create' && !row['Material Name']) errors.push('Row ' + line + ': Material Name is required.');
       if (action === 'Create' && !row['Unit of Measurement']) errors.push('Row ' + line + ': Unit of Measurement is required.');
-      if (action !== 'Create' && !row['Material ID']) errors.push('Row ' + line + ': Material ID is required.');
-      if (action === 'Post stock' && types.indexOf(row['Transaction Type'] || '') === -1) errors.push('Row ' + line + ': Transaction Type must be one of the eight stock types.');
+      if (action && action !== 'Create' && !row['Material ID']) errors.push('Row ' + line + ': Material ID is required.');
+      if (action === 'Post stock' && shape.wide && types.indexOf(row['Transaction Type'] || '') === -1) errors.push('Row ' + line + ': Transaction Type must be one of the eight stock types.');
+      if (action === 'Post stock' && !shape.wide && shape.types.indexOf(row['Transaction Type'] || '') === -1) errors.push('Row ' + line + ': Transaction Type must be ' + shape.types.join(', ') + '.');
       if (action === 'Post stock' && (row.Quantity === '' || row.Quantity === undefined || row.Quantity === null)) errors.push('Row ' + line + ': Quantity is required.');
-      items.push({
-        sourceRow: line,
-        action: action,
-        materialId: row['Material ID'] || '',
-        materialName: row['Material Name'] || '',
-        unitOfMeasurement: row['Unit of Measurement'] || '',
-        minimum: row.Minimum,
-        locationId: row.Location || '',
-        openingQuantity: row['Opening usable'],
-        transactionType: row['Transaction Type'] || '',
-        quantity: row.Quantity,
-        stockBucket: row['Stock Bucket'] || '',
-        direction: row.Direction || '',
-        counterparty: row['Received from / Released to'] || '',
-        reason: row.Reason || '',
-        fromStorage: yesNo(row['From storage']),
-        allowSimilar: yesNo(row['Allow similar name']),
-        remarks: row.Remarks || ''
-      });
+      items.push(materialUploadLine(row, line, action));
     });
     if (!items.length) errors.push('The file has no rows.');
     if (items.length > 200) errors.push('A materials file can post 200 rows at a time.');
     if (errors.length) return { ok: false, errors: errors };
     return { ok: true, batchAction: 'materialsBatch', rows: items, submissionId: fileKey(bytes || [], 'materials'), count: items.length };
-  }, 'Downloaded materials-stock-template.xlsx. One row is one material change or one stock line. Leave unused rows blank. One bad row writes nothing. Uploading the same file again does not post it twice.');
+  }, function () {
+    if (!stockForm || !window.DHPC_SHEETS) return { ok: false, message: 'The template could not be built.' };
+    var action = stockForm.querySelector('[name="materialAction"]').value;
+    var type = stockForm.querySelector('[name="transactionType"]').value;
+    var spec = materialsTemplateSpec(action, type);
+    if (!spec) return { ok: false, message: 'Choose a transaction type before downloading a Post stock template.' };
+    return {
+      ok: true,
+      filename: spec.filename,
+      bytes: window.DHPC_SHEETS.workbook(spec),
+      note: spec.note
+    };
+  });
 
   function round6(value) {
     return Math.round(Number(value) * 1000000) / 1000000;
