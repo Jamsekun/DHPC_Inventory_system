@@ -296,14 +296,15 @@
     return out;
   }
 
-  function inflateRaw(bytes) {
-    if (typeof require === "function") {
+  function inflateRaw(payload) {
+    var nodeZlib = typeof module !== "undefined" && module.exports && typeof require === "function" && typeof Buffer !== "undefined";
+    if (nodeZlib) {
       try {
-        return Promise.resolve(require("zlib").inflateRawSync(Buffer.from(bytes)));
-      } catch (err) { /* browser or missing zlib */ }
+        return Promise.resolve(require("zlib").inflateRawSync(Buffer.from(payload)));
+      } catch (err) { /* missing zlib */ }
     }
     if (typeof DecompressionStream === "function") {
-      var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+      var stream = new Blob([payload]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
       var reader = stream.getReader();
       var chunks = [];
       function readAll() {
@@ -315,7 +316,7 @@
       }
       return readAll();
     }
-    return Promise.reject(new Error("This Excel file is compressed and this browser cannot open it."));
+    return Promise.reject(new Error("The Excel file could not be read."));
   }
 
   function entryBytes(bytes, entry) {
@@ -436,8 +437,8 @@
       return entryBytes(bytes, sheet).then(function (xmlBytes) {
         return objectsFrom(sheetRows(textOf(xmlBytes), strings));
       });
-    }).catch(function (err) {
-      return { ok: false, errors: [String(err && err.message ? err.message : err)] };
+    }).catch(function () {
+      return { ok: false, errors: ["The Excel file could not be read."] };
     });
   }
 

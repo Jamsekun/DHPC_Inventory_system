@@ -268,7 +268,7 @@ async function main() {
     "One row is one repair. Leave unused rows blank.",
     "Leanbot Serial No. stays text. Type 000000 with the zeros.",
     "Version must be V1, V2, or V3.",
-    "Inspection Date is optional. Type yyyy-mm-dd. A blank date uses the day the file is posted.",
+    "Inspection Date is optional. Type dd/mm/yyyy. A blank date uses the day the file is posted.",
     "Outcome and Visit Location are required. Use the dropdowns.",
     "Inspected records the check only. Location, Sold or Leased, and Repair Status stay as they are.",
     "Each part column uses the dropdown.",

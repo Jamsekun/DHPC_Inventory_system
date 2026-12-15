@@ -36,11 +36,16 @@ function assert(condition, message) {
   assert(xml.indexOf('dataValidation') !== -1, 'the workbook has dropdowns');
   assert(xml.indexOf('V1,V2,V3') !== -1, 'version dropdown is V1, V2, or V3');
   assert(xml.indexOf('Inspection Date') !== -1, 'the workbook has Inspection Date');
+  assert(xml.indexOf('Type dd/mm/yyyy') !== -1, 'the checking note asks for dd/mm/yyyy');
   assert(xml.indexOf('Inspected') !== -1, 'the outcome list includes Inspected');
   var dated = bulk.parseRepairCheckingCsv('Leanbot Serial No.,Version,Inspection Date,Outcome *,Visit Location *,Remarks\n000001,V1,2026-03-15,Inspected,Black Box A,Looked over\n');
   assert(dated.ok && dated.updates[0].outcome === 'inspected' && dated.updates[0].inspectionDate === '2026-03-15', 'Inspected and Inspection Date parse ' + JSON.stringify(dated.errors || dated));
-  var badDate = bulk.parseRepairCheckingCsv('Leanbot Serial No.,Version,Inspection Date,Outcome *,Visit Location *\n000001,V1,15/03/2026,Inspected,Black Box A\n');
-  assert(!badDate.ok && /Inspection Date/.test(badDate.errors[0]), 'a bad Inspection Date holds the file');
+  var slashDate = bulk.parseRepairCheckingCsv('Leanbot Serial No.,Version,Inspection Date,Outcome *,Visit Location *,Remarks\n000001,V1,15/03/2026,Inspected,Black Box A,Looked over\n');
+  assert(slashDate.ok && slashDate.updates[0].inspectionDate === '2026-03-15', 'a dd/mm/yyyy Inspection Date becomes yyyy-mm-dd ' + JSON.stringify(slashDate.errors || slashDate));
+  var shortSlash = bulk.parseRepairCheckingCsv('Leanbot Serial No.,Version,Inspection Date,Outcome *,Visit Location *,Remarks\n000001,V1,5/3/2026,Inspected,Black Box A,Looked over\n');
+  assert(shortSlash.ok && shortSlash.updates[0].inspectionDate === '2026-03-05', 'a d/m/yyyy Inspection Date becomes yyyy-mm-dd ' + JSON.stringify(shortSlash.errors || shortSlash));
+  var badDate = bulk.parseRepairCheckingCsv('Leanbot Serial No.,Version,Inspection Date,Outcome *,Visit Location *\n000001,V1,32/13/2026,Inspected,Black Box A\n');
+  assert(!badDate.ok && /dd\/mm\/yyyy/.test(badDate.errors[0]), 'an impossible Inspection Date holds the file ' + JSON.stringify(badDate.errors || badDate));
   var oldFile = bulk.parseRepairCheckingCsv('Leanbot Serial No.,Version,Outcome *,Visit Location *,Remarks\n000001,V1,Repaired (Functional),Black Box A,Cable\n');
   assert(oldFile.ok && oldFile.updates[0].inspectionDate === '' && oldFile.updates[0].outcome === 'succeeded', 'a file without Inspection Date still parses');
   assert(xml.indexOf('351023') === -1, 'the workbook does not copy a serial from the checking file');

@@ -633,12 +633,15 @@
 
   function showStockCard(item) {
     var card = document.getElementById("stock-card");
-    if (!card) return;
+    var layout = card && card.closest(".stock-layout");
+    if (!card || !layout) return;
     if (!item) {
-      card.hidden = true;
+      layout.classList.remove("is-open");
+      card.setAttribute("aria-hidden", "true");
       return;
     }
-    card.hidden = false;
+    layout.classList.add("is-open");
+    card.setAttribute("aria-hidden", "false");
     document.getElementById("stock-card-title").textContent = item.name || "Transaction";
     var facts = document.getElementById("stock-card-current");
     facts.textContent = "";

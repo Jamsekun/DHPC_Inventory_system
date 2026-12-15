@@ -628,39 +628,42 @@
       if (window.DHPC_LOADING) window.DHPC_LOADING.update('Uploading registration file...', msg);
     }, 1000);
     if (button) button.disabled = true;
-    function finish(ok, title, detail) {
-      clearInterval(timer);
-      if (button) button.disabled = false;
-      if (window.DHPC_LOADING) window.DHPC_LOADING.hide();
-      hideBulk(noticeId);
-      showResult(ok, title, detail);
-    }
-    function next() {
-      if (chunkIndex >= chunks.length) {
-        finish(true, 'Registration batch finished in ' + formatDuration(Date.now() - started), batchSummary({ added: added, skipped: skipped }));
-        return;
+    return new Promise(function (resolve, reject) {
+      function finish(ok, title, detail) {
+        clearInterval(timer);
+        if (button) button.disabled = false;
+        if (window.DHPC_LOADING) window.DHPC_LOADING.hide();
+        hideBulk(noticeId);
+        showResult(ok, title, detail);
+        resolve();
       }
-      var startRow = chunkIndex * size + 1;
-      var endRow = startRow + chunks[chunkIndex].length - 1;
-      var clock = formatDuration(Date.now() - started);
-      showResult(true, 'Sending rows ' + startRow + '–' + endRow + ' of ' + rows.length, clock);
-      if (window.DHPC_LOADING) window.DHPC_LOADING.show('Uploading registration file...', 'Sending rows ' + startRow + '–' + endRow + ' of ' + rows.length + ' · ' + clock);
-      postAction('registerBatch', {
-        processedBy: userInput.value.trim(),
-        rows: chunks[chunkIndex]
-      }, null, { silent: true, hold: true }).then(function (result) {
-        if (!result.ok) {
-          var earlier = chunkIndex > 0 ? 'Earlier batches were already sent.' : 'Nothing was sent.';
-          finish(false, 'Stopped after ' + formatDuration(Date.now() - started) + '. ' + earlier, errorText(result.json));
+      function next() {
+        if (chunkIndex >= chunks.length) {
+          finish(true, 'Registration batch finished in ' + formatDuration(Date.now() - started), batchSummary({ added: added, skipped: skipped }));
           return;
         }
-        added = added.concat((result.json && result.json.added) || []);
-        skipped = skipped.concat((result.json && result.json.skipped) || []);
-        chunkIndex += 1;
-        next();
-      });
-    }
-    next();
+        var startRow = chunkIndex * size + 1;
+        var endRow = startRow + chunks[chunkIndex].length - 1;
+        var clock = formatDuration(Date.now() - started);
+        showResult(true, 'Sending rows ' + startRow + '–' + endRow + ' of ' + rows.length, clock);
+        if (window.DHPC_LOADING) window.DHPC_LOADING.show('Uploading registration file...', 'Sending rows ' + startRow + '–' + endRow + ' of ' + rows.length + ' · ' + clock);
+        postAction('registerBatch', {
+          processedBy: userInput.value.trim(),
+          rows: chunks[chunkIndex]
+        }, null, { silent: true, hold: true }).then(function (result) {
+          if (!result.ok) {
+            var earlier = chunkIndex > 0 ? 'Earlier batches were already sent.' : 'Nothing was sent.';
+            finish(false, 'Stopped after ' + formatDuration(Date.now() - started) + '. ' + earlier, errorText(result.json));
+            return;
+          }
+          added = added.concat((result.json && result.json.added) || []);
+          skipped = skipped.concat((result.json && result.json.skipped) || []);
+          chunkIndex += 1;
+          next();
+        }).catch(reject);
+      }
+      next();
+    });
   }
 
   function postQueue(items, button, label, noticeId) {
@@ -773,7 +776,8 @@
           showBulk(noticeId, false, 'Nothing was sent.\n' + built.errors.join('\n'));
           return;
         }
-        var count = built.count || built.items.length;
+        var listed = built.rows || built.items || [];
+        var count = built.count != null ? built.count : listed.length;
         if (!urlInput.value.trim()) {
           if (window.DHPC_LOADING) window.DHPC_LOADING.hide();
           showBulk(noticeId, false, 'Read ' + count + ' ' + (count === 1 ? 'row' : 'rows') + '. The Google Sheet was not written. Paste the web app URL first.');
@@ -807,12 +811,14 @@
           });
           return;
         }
-        if (built.batch) postRegisterBatch(built.rows, input, noticeId);
-        else postQueue(built.items, input, built.label, noticeId);
+        if (built.batch) return postRegisterBatch(built.rows, input, noticeId);
+        postQueue(built.items, input, built.label, noticeId);
         });
       }).catch(function (err) {
         if (window.DHPC_LOADING) window.DHPC_LOADING.hide();
-        showBulk(noticeId, false, 'Nothing was sent.\n' + String(err && err.message ? err.message : err));
+        var message = String(err && err.message ? err.message : err);
+        if (!message || /is not defined/.test(message)) message = 'The Excel file could not be read.';
+        showBulk(noticeId, false, 'Nothing was sent.\n' + message);
       });
     });
   }

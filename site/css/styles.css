@@ -509,20 +509,44 @@ select {
 
 .stock-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) 0px;
+  gap: 0;
   align-items: start;
+  overflow: hidden;
+  transition: grid-template-columns 280ms cubic-bezier(0.2, 0, 0, 1), gap 280ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.stock-layout.is-open {
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 16px;
 }
 
 .stock-card {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  max-height: 0;
+  overflow: hidden;
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: 16px;
+  padding: 0 16px;
   box-shadow: var(--shadow);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: max-height 280ms cubic-bezier(0.2, 0, 0, 1), padding 280ms cubic-bezier(0.2, 0, 0, 1), opacity 280ms cubic-bezier(0.2, 0, 0, 1), visibility 0s linear 280ms;
 }
 
-.stock-card[hidden] { display: none !important; }
+.stock-layout.is-open .stock-card {
+  max-height: 80rem;
+  padding-top: 16px;
+  padding-bottom: 16px;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: max-height 280ms cubic-bezier(0.2, 0, 0, 1), padding 280ms cubic-bezier(0.2, 0, 0, 1), opacity 280ms cubic-bezier(0.2, 0, 0, 1), visibility 0s linear 0s;
+}
 
 .stock-card h3 { margin: 0 0 12px; }
 
@@ -561,7 +585,33 @@ select {
 }
 
 @media (max-width: 900px) {
-  .stock-layout { grid-template-columns: 1fr; }
+  .stock-layout,
+  .stock-layout.is-open {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .stock-card {
+    max-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    border-top-width: 0;
+    border-bottom-width: 0;
+    transition: max-height 280ms cubic-bezier(0.2, 0, 0, 1), opacity 280ms cubic-bezier(0.2, 0, 0, 1), padding 280ms cubic-bezier(0.2, 0, 0, 1), visibility 0s linear 280ms;
+  }
+
+  .stock-layout.is-open {
+    gap: 16px;
+  }
+
+  .stock-layout.is-open .stock-card {
+    max-height: 80rem;
+    padding-top: 16px;
+    padding-bottom: 16px;
+    border-top-width: 1px;
+    border-bottom-width: 1px;
+    transition: max-height 280ms cubic-bezier(0.2, 0, 0, 1), opacity 280ms cubic-bezier(0.2, 0, 0, 1), padding 280ms cubic-bezier(0.2, 0, 0, 1), visibility 0s linear 0s;
+  }
 }
 
 .data-head,

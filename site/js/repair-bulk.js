@@ -164,14 +164,25 @@
       var day = utc.getUTCDate();
       text = year + "-" + (month < 10 ? "0" : "") + month + "-" + (day < 10 ? "0" : "") + day;
     }
-    var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
-    if (!match) return { ok: false };
-    var y = Number(match[1]);
-    var m = Number(match[2]);
-    var d = Number(match[3]);
+    var iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+    var slash = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
+    var y;
+    var m;
+    var d;
+    if (iso) {
+      y = Number(iso[1]);
+      m = Number(iso[2]);
+      d = Number(iso[3]);
+    } else if (slash) {
+      d = Number(slash[1]);
+      m = Number(slash[2]);
+      y = Number(slash[3]);
+    } else return { ok: false };
     var date = new Date(Date.UTC(y, m - 1, d));
     if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return { ok: false };
-    return { ok: true, iso: match[1] + "-" + match[2] + "-" + match[3] };
+    var monthText = (m < 10 ? "0" : "") + m;
+    var dayText = (d < 10 ? "0" : "") + d;
+    return { ok: true, iso: y + "-" + monthText + "-" + dayText };
   }
 
   function outcomeStatus(outcome) {
@@ -272,7 +283,7 @@
         return;
       }
       if (!inspectionDate.ok) {
-        errors.push("Row " + sourceRow + ": Inspection Date must be yyyy-mm-dd.");
+        errors.push("Row " + sourceRow + ": Inspection Date must be dd/mm/yyyy.");
         return;
       }
       var mapped = [];
@@ -478,7 +489,7 @@
     var lines = [
       "One row is one Leanbot. Leave unused rows blank.",
       "Version must be V1, V2, or V3. It is not detected from the serial or the kit.",
-      "Inspection Date is optional. Type yyyy-mm-dd. A blank date uses the day the file is posted.",
+      "Inspection Date is optional. Type dd/mm/yyyy. A blank date uses the day the file is posted.",
       "Outcome and Visit Location are required. Use the dropdowns.",
       "Inspected records the check only. Location, Sold or Leased, and Repair Status stay as they are.",
       "Part cells use the dropdown. Fixed and Replaced are separate choices.",
@@ -580,14 +591,15 @@
     return out;
   }
 
-  function inflateRaw(bytes) {
-    if (typeof require === "function") {
+  function inflateRaw(payload) {
+    var nodeZlib = typeof module !== "undefined" && module.exports && typeof require === "function" && typeof Buffer !== "undefined";
+    if (nodeZlib) {
       try {
-        return Promise.resolve(require("zlib").inflateRawSync(Buffer.from(bytes)));
-      } catch (err) { /* browser or missing zlib */ }
+        return Promise.resolve(require("zlib").inflateRawSync(Buffer.from(payload)));
+      } catch (err) { /* missing zlib */ }
     }
     if (typeof DecompressionStream === "function") {
-      var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+      var stream = new Blob([payload]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
       var reader = stream.getReader();
       var chunks = [];
       function readAll() {
@@ -599,7 +611,7 @@
       }
       return readAll();
     }
-    return Promise.reject(new Error("This Excel file is compressed and this browser cannot open it."));
+    return Promise.reject(new Error("The Excel file could not be read."));
   }
 
   function entryBytes(bytes, entry) {
