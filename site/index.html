@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261215-stock-width-3">
+  <link rel="stylesheet" href="css/styles.css?v=20261216-hidden-filters">
   <script>
     (function () {
       var saved = localStorage.getItem("dhpc-theme");
@@ -73,9 +73,9 @@
             </div>
           </figure>
           <figure class="chart-card">
-            <figcaption>Repairs opened per month</figcaption>
+            <figcaption>Deployed Leanbots by location</figcaption>
             <div class="chart-frame">
-              <canvas id="chart-months" role="img" aria-label="Repairs opened per month"></canvas>
+              <canvas id="chart-months" role="img" aria-label="Deployed Leanbots by current physical location"></canvas>
             </div>
           </figure>
           <figure class="chart-card wide">
@@ -105,7 +105,7 @@
             <label for="leanbot-serial">Serial number</label>
             <input id="leanbot-serial" type="search" placeholder="000001" autocomplete="off">
           </div>
-          <div class="field-inline">
+          <div class="field-inline" id="year-filter-field">
             <label for="year-filter">Year arrived</label>
             <select id="year-filter">
               <option value="">All years</option>
@@ -124,6 +124,22 @@
               <option value="V1">V1</option>
               <option value="V2">V2</option>
               <option value="V3">V3</option>
+            </select>
+          </div>
+        </div>
+        <div class="toolbar advanced-filters" id="leanbot-advanced-filters" hidden>
+          <div class="field-inline">
+            <label for="acquired-from">Acquisition date from</label>
+            <input id="acquired-from" type="date">
+          </div>
+          <div class="field-inline">
+            <label for="acquired-to">Acquisition date to</label>
+            <input id="acquired-to" type="date">
+          </div>
+          <div class="field-inline">
+            <label for="location-filter">Current physical location</label>
+            <select id="location-filter">
+              <option value="">All locations</option>
             </select>
           </div>
         </div>
@@ -421,6 +437,10 @@
               Upload filled checking file
               <input id="repair-upload" type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv">
             </label>
+            <label class="tx-check" for="repair-damage-ack">
+              <input id="repair-damage-ack" type="checkbox">
+              <span>I acknowledge that these replaced components are marked as damaged.</span>
+            </label>
           </div>
           <p id="repair-bulk-notice" class="notice" role="status" hidden></p>
           <h3 class="subhead">Inspection</h3>
@@ -644,8 +664,8 @@
   <script src="js/sheet-template.js?v=20261215-register-read"></script>
   <script src="js/monthly-report.js"></script>
   <script src="js/config.js?v=20261215-sheet-toggle"></script>
-  <script src="js/app.js?v=20261215-post-refresh"></script>
+  <script src="js/app.js?v=20261216-buckets"></script>
   <script src="js/sheet-read.js?v=20261215-post-refresh"></script>
-  <script src="js/submit.js?v=20261215-post-refresh"></script>
+  <script src="js/submit.js?v=20261216-buckets"></script>
 </body>
 </html>

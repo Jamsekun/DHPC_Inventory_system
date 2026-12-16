@@ -229,7 +229,7 @@
         priorQty: Number(String(row["Beginning Stock"] || "").replace(/,/g, "")) || 0,
         uom: String(row["Unit of Measurement"] || ""),
         active: String(row["Active/Inactive"] || "").trim() === "Inactive" ? "Inactive" : "Active",
-        location: String(row["Location ID"] || ""),
+        location: String(row.Location || row["Location ID"] || ""),
         remarks: String(row["Remarks"] || "")
       });
     });
@@ -237,10 +237,15 @@
       var name = String(row["Component Name"] || "").trim();
       if (!name) return;
       if (String(row["Active/Inactive"] || "").trim() === "Inactive") return;
+      var hasUsable = Object.prototype.hasOwnProperty.call(row, "Usable");
       var hasOnHand = Object.prototype.hasOwnProperty.call(row, "On Hand");
       var qty;
+      var damaged = Number(String(row.Damaged == null ? "" : row.Damaged).replace(/,/g, "")) || 0;
       var reorder;
-      if (hasOnHand) {
+      if (hasUsable && String(row.Usable == null ? "" : row.Usable).trim() !== "") {
+        qty = Number(String(row.Usable).replace(/,/g, "")) || 0;
+        reorder = Number(String(row.Minimum == null ? "" : row.Minimum).replace(/,/g, "")) || 0;
+      } else if (hasOnHand) {
         qty = Number(String(row["On Hand"] == null ? "" : row["On Hand"]).replace(/,/g, "")) || 0;
         reorder = Number(String(row.Minimum == null ? "" : row.Minimum).replace(/,/g, "")) || 0;
       } else {
@@ -253,6 +258,8 @@
         name: name,
         category: "Components",
         qty: qty,
+        damaged: damaged,
+        location: String(row.Location || ""),
         reorder: reorder,
         priorQty: qty,
         uom: "",

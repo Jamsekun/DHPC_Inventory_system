@@ -645,6 +645,65 @@ function logRow(store, changeType) {
   assert(!refused.ok && nano['On Hand'] === 3 && rows(store, 'COMPONENT_STOCK_LOG').length === 3, 'one bad component row writes nothing');
 })();
 
+(function componentBucketsMoveTogether() {
+  var store = fixture({
+    COMPONENT_MASTER: [
+      { 'Component Name': 'Arduino Nano', 'Category': 'Components', 'On Hand': 2, 'Usable': 2, 'Damaged': 2, 'Minimum': 0, 'Active/Inactive': 'Active' }
+    ]
+  });
+  function nano() {
+    return rows(store, 'COMPONENT_MASTER').filter(function (row) { return row['Component Name'] === 'Arduino Nano'; })[0];
+  }
+  var marked = context.commitComponentStock_(store, {
+    processedBy: 'James Balolong',
+    mode: 'damage',
+    componentName: 'Arduino Nano',
+    quantity: 1,
+    reason: 'Found cracked in the cabinet'
+  });
+  assert(marked.ok && nano().Usable === 1 && nano()['On Hand'] === 1 && nano().Damaged === 3, 'mark damaged moves one from usable to damaged ' + JSON.stringify(marked.errors || marked));
+  assert(rows(store, 'COMPONENT_STOCK_LOG').length === 1, 'mark damaged keeps one log line');
+  var disposed = context.commitComponentStock_(store, {
+    processedBy: 'James Balolong',
+    mode: 'dispose',
+    componentName: 'Arduino Nano',
+    quantity: 1,
+    reason: 'Thrown away'
+  });
+  assert(disposed.ok && nano().Damaged === 2 && nano().Usable === 1, 'disposal decreases damaged and leaves usable');
+  var undone = context.commitComponentStockBatch_(store, {
+    processedBy: 'James Balolong',
+    lines: [
+      { action: 'update', componentName: 'Arduino Nano', quantity: 1, direction: 'Increase', stockBucket: 'Usable', reason: 'Repair was wrong' },
+      { action: 'update', componentName: 'Arduino Nano', quantity: 1, direction: 'Decrease', stockBucket: 'Damaged', reason: 'Repair was wrong' }
+    ]
+  });
+  assert(undone.ok && nano().Usable === 2 && nano().Damaged === 1, 'two bucket corrections post together ' + JSON.stringify(undone.errors || undone));
+  var before = rows(store, 'COMPONENT_STOCK_LOG').length;
+  var refused = context.commitComponentStockBatch_(store, {
+    processedBy: 'James Balolong',
+    lines: [
+      { action: 'update', componentName: 'Arduino Nano', quantity: 9, direction: 'Decrease', stockBucket: 'Usable', reason: 'Too many' },
+      { action: 'update', componentName: 'Arduino Nano', quantity: 1, direction: 'Decrease', stockBucket: 'Damaged', reason: 'Too many' }
+    ]
+  });
+  assert(!refused.ok && nano().Usable === 2 && nano().Damaged === 1 && rows(store, 'COMPONENT_STOCK_LOG').length === before, 'a failed bucket line writes neither correction');
+  var bare = fixture({
+    COMPONENT_MASTER: [
+      { 'Component Name': 'Arduino Nano', 'Category': 'Components', 'On Hand': 2, 'Minimum': 0, 'Active/Inactive': 'Active' }
+    ]
+  });
+  var blocked = context.commitComponentStock_(bare, {
+    processedBy: 'James Balolong',
+    mode: 'damage',
+    componentName: 'Arduino Nano',
+    quantity: 1,
+    reason: 'No opening yet'
+  });
+  var bareNano = rows(bare, 'COMPONENT_MASTER').filter(function (row) { return row['Component Name'] === 'Arduino Nano'; })[0];
+  assert(!blocked.ok && bareNano['On Hand'] === 2, 'mark damaged waits for an opening usable quantity');
+})();
+
 (function historicalMigrationStaysInBeginning() {
   var balances = context.foldMaterialBalances_([
     { 'Material ID': 'MAT-0009', 'Beginning Stock': 8, 'Minimum Stock': 0 }

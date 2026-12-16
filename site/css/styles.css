@@ -1378,7 +1378,13 @@ select {
   overflow-wrap: break-word;
 }
 
-.field-inline input[type="search"] {
+.field-inline[hidden],
+.toolbar[hidden] {
+  display: none !important;
+}
+
+.field-inline input[type="search"],
+.field-inline input[type="date"] {
   min-height: 40px;
   padding: 8px 10px;
   border: 1px solid var(--line);
@@ -1387,6 +1393,8 @@ select {
   color: var(--ink);
   font: inherit;
 }
+
+.advanced-filters { margin-top: calc(var(--space) * -1); }
 
 @media (max-width: 760px) {
   .history-layout { grid-template-columns: 1fr; }

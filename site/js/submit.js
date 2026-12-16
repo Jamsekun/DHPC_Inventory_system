@@ -1004,8 +1004,9 @@
   bindUpload('component-template-btn', 'component-upload', 'component-bulk-notice', 'component-stock-template.xlsx', function () {
     return { sheetName: 'Components', columns: [], notes: [] };
   }, function (rows, bytes) {
-    var actions = ['Create', 'Update quantity', 'Deactivate'];
+    var actions = ['Create', 'Update quantity', 'Deactivate', 'Dispose', 'Mark damaged'];
     var directions = ['Increase', 'Decrease'];
+    var buckets = ['Usable', 'Damaged'];
     var errors = [];
     var items = [];
     rows.forEach(function (row, index) {
@@ -1014,21 +1015,27 @@
       var name = row['Component Name'] || '';
       var direction = row.Direction || '';
       if (!action) errors.push('Row ' + line + ': Action is required.');
-      else if (actions.indexOf(action) === -1) errors.push('Row ' + line + ': Action must be Create, Update quantity, or Deactivate.');
+      else if (actions.indexOf(action) === -1) errors.push('Row ' + line + ': Action must be Create, Update quantity, Deactivate, Dispose, or Mark damaged.');
       if (!name) errors.push('Row ' + line + ': Component Name is required.');
       if (direction && directions.indexOf(direction) === -1) errors.push('Row ' + line + ': Direction must be Increase or Decrease.');
-      if ((action === 'Create' || action === 'Update quantity') && (row.Quantity === '' || row.Quantity === undefined || row.Quantity === null)) errors.push('Row ' + line + ': Quantity is required.');
-      if (action === 'Update quantity' && !row.Reason) errors.push('Row ' + line + ': Reason is required for a quantity change.');
-      items.push({
+      var needsQuantity = action === 'Create' || action === 'Update quantity' || action === 'Dispose' || action === 'Mark damaged';
+      if (needsQuantity && (row.Quantity === '' || row.Quantity === undefined || row.Quantity === null)) errors.push('Row ' + line + ': Quantity is required.');
+      if ((action === 'Update quantity' || action === 'Dispose' || action === 'Mark damaged') && !row.Reason) errors.push('Row ' + line + ': Reason is required for a quantity change.');
+      var bucket = row['Stock Bucket'] || '';
+      if (bucket && buckets.indexOf(bucket) === -1) errors.push('Row ' + line + ': Stock Bucket must be Usable or Damaged.');
+      var item = {
         sourceRow: line,
         action: action,
         componentName: name,
         quantity: row.Quantity,
         minimum: row.Minimum,
         direction: direction,
+        stockBucket: bucket,
         reason: row.Reason || '',
         remarks: row.Remarks || ''
-      });
+      };
+      if (action === 'Create') item.location = row.Location || '';
+      items.push(item);
     });
     if (!items.length) errors.push('The file has no rows.');
     if (items.length > 200) errors.push('A component file can post 200 rows at a time.');
@@ -1278,11 +1285,43 @@
     cardFields.textContent = '';
     if (cardItem.category === 'Components' && action === 'update') {
       cardFields.appendChild(cardWrap('Quantity *', cardInput('quantity', 'number')));
+      cardFields.appendChild(cardWrap('Bucket *', cardSelect('stockBucket', [
+        { value: 'Usable', label: 'Usable' },
+        { value: 'Damaged', label: 'Damaged' }
+      ], 'Usable')));
       cardFields.appendChild(cardWrap('Direction *', cardSelect('direction', [
         { value: 'increase', label: 'Increase' },
         { value: 'decrease', label: 'Decrease' }
       ], 'increase')));
       cardFields.appendChild(cardWrap('Reason *', cardInput('reason', 'text')));
+    } else if (cardItem.category === 'Components' && (action === 'damage' || action === 'dispose')) {
+      cardFields.appendChild(cardWrap('Quantity *', cardInput('quantity', 'number', '1')));
+      cardFields.appendChild(cardWrap('Reason *', cardInput('reason', 'text')));
+    } else if (cardItem.category === 'Components' && action === 'correct') {
+      cardFields.appendChild(cardWrap('Usable quantity *', cardInput('usableQuantity', 'number')));
+      cardFields.appendChild(cardWrap('Usable direction *', cardSelect('usableDirection', [
+        { value: 'increase', label: 'Increase' },
+        { value: 'decrease', label: 'Decrease' }
+      ], 'increase')));
+      cardFields.appendChild(cardWrap('Damaged quantity *', cardInput('damagedQuantity', 'number')));
+      cardFields.appendChild(cardWrap('Damaged direction *', cardSelect('damagedDirection', [
+        { value: 'decrease', label: 'Decrease' },
+        { value: 'increase', label: 'Increase' }
+      ], 'decrease')));
+      cardFields.appendChild(cardWrap('Reason *', cardInput('reason', 'text')));
+    } else if (cardItem.category === 'Components' && action === 'location') {
+      var known = [];
+      stockItems('Components').concat(stockItems('Materials')).forEach(function (item) {
+        if (item.location && known.indexOf(item.location) === -1) known.push(item.location);
+      });
+      known.sort();
+      cardFields.appendChild(cardWrap('Location', cardInput('location', 'text', cardItem.location || '')));
+      if (known.length) {
+        var hint = document.createElement('p');
+        hint.className = 'tx-help';
+        hint.textContent = 'Already used: ' + known.join(', ');
+        cardFields.appendChild(hint);
+      }
     } else if (cardItem.category === 'Components') {
       cardFields.appendChild(cardWrap('Reason', cardInput('reason', 'text')));
     } else if (action === 'stock') {
@@ -1328,14 +1367,49 @@
     var text = 'Choose an action to see the numbers this post would change.';
     if (cardItem.category === 'Components' && action === 'update') {
       var qty = Number(values.quantity);
-      var onHand = Number(cardItem.qty) || 0;
+      var bucket = values.stockBucket === 'Damaged' ? 'damaged' : 'qty';
+      var onHand = Number(cardItem[bucket]) || 0;
+      var label = bucket === 'damaged' ? 'Damaged' : 'Usable';
       if (!isFinite(qty) || qty <= 0) text = 'Enter a quantity greater than zero.';
       else {
         var next = values.direction === 'decrease' ? round6(onHand - qty) : round6(onHand + qty);
-        text = 'On hand ' + onHand + ' → ' + next + '.';
+        text = label + ' ' + onHand + ' → ' + next + '. The other bucket stays.';
         if (next < 0) text += ' This post will be refused. Nothing will be written.';
         if (!values.reason) text += ' A reason is required.';
       }
+    } else if (cardItem.category === 'Components' && action === 'damage') {
+      var mark = Number(values.quantity);
+      var usableNow = Number(cardItem.qty) || 0;
+      var damagedNow = Number(cardItem.damaged) || 0;
+      if (!isFinite(mark) || mark <= 0) text = 'Enter a quantity greater than zero.';
+      else {
+        text = 'Usable ' + usableNow + ' → ' + round6(usableNow - mark) + '. Damaged ' + damagedNow + ' → ' + round6(damagedNow + mark) + '. One log line.';
+        if (usableNow - mark < 0) text += ' This post will be refused. Nothing will be written.';
+        if (!values.reason) text += ' A reason is required.';
+      }
+    } else if (cardItem.category === 'Components' && action === 'dispose') {
+      var thrown = Number(values.quantity);
+      var damagedHeld = Number(cardItem.damaged) || 0;
+      if (!isFinite(thrown) || thrown <= 0) text = 'Enter a quantity greater than zero.';
+      else {
+        text = 'Damaged ' + damagedHeld + ' → ' + round6(damagedHeld - thrown) + '. Usable stays ' + (Number(cardItem.qty) || 0) + '.';
+        if (damagedHeld - thrown < 0) text += ' This post will be refused. Nothing will be written.';
+        if (!values.reason) text += ' A reason is required.';
+      }
+    } else if (cardItem.category === 'Components' && action === 'correct') {
+      var usableQty = Number(values.usableQuantity);
+      var damagedQty = Number(values.damagedQuantity);
+      if (!isFinite(usableQty) || usableQty <= 0 || !isFinite(damagedQty) || damagedQty <= 0) {
+        text = 'Enter a usable quantity and a damaged quantity. Both lines post together. If either line fails, nothing is written.';
+      } else {
+        var usableNext = values.usableDirection === 'decrease' ? round6((Number(cardItem.qty) || 0) - usableQty) : round6((Number(cardItem.qty) || 0) + usableQty);
+        var damagedNext = values.damagedDirection === 'decrease' ? round6((Number(cardItem.damaged) || 0) - damagedQty) : round6((Number(cardItem.damaged) || 0) + damagedQty);
+        text = 'Usable ' + (Number(cardItem.qty) || 0) + ' → ' + usableNext + '. Damaged ' + (Number(cardItem.damaged) || 0) + ' → ' + damagedNext + '. Both lines are one post. If either line fails, nothing is written.';
+        if (usableNext < 0 || damagedNext < 0) text += ' This post will be refused.';
+        if (!values.reason) text += ' A reason is required.';
+      }
+    } else if (cardItem.category === 'Components' && action === 'location') {
+      text = 'Location ' + (cardItem.location || '—') + ' → ' + (values.location || '—') + '. No stock log line is written.';
     } else if (cardItem.category === 'Components') {
       text = 'The row stays. Active becomes Inactive. On hand stays ' + (Number(cardItem.qty) || 0) + '.';
     } else if (action === 'stock') {
@@ -1381,7 +1455,38 @@
           data.quantity = values.quantity;
           data.direction = values.direction;
           data.reason = values.reason || '';
+          data.stockBucket = values.stockBucket || 'Usable';
         }
+        if (values.cardAction === 'damage' || values.cardAction === 'dispose') {
+          data.mode = values.cardAction;
+          data.quantity = values.quantity;
+          data.reason = values.reason || '';
+        }
+        if (values.cardAction === 'correct') {
+          actionName = 'componentStockBatch';
+          data = {
+            processedBy: userInput.value.trim(),
+            lines: [
+              {
+                action: 'update',
+                componentName: cardItem.name,
+                quantity: values.usableQuantity,
+                direction: values.usableDirection,
+                stockBucket: 'Usable',
+                reason: values.reason || ''
+              },
+              {
+                action: 'update',
+                componentName: cardItem.name,
+                quantity: values.damagedQuantity,
+                direction: values.damagedDirection,
+                stockBucket: 'Damaged',
+                reason: values.reason || ''
+              }
+            ]
+          };
+        }
+        if (values.cardAction === 'location') data.location = values.location || '';
         if (values.cardAction === 'deactivate') data.reason = values.reason || '';
       } else if (values.cardAction === 'stock') {
         actionName = 'materials';
@@ -1411,8 +1516,28 @@
         if (!result.ok) return;
         if (cardItem.category === 'Components' && values.cardAction === 'update') {
           var qty = Number(values.quantity);
-          var onHand = Number(cardItem.qty) || 0;
-          rememberCard({ qty: values.direction === 'decrease' ? round6(onHand - qty) : round6(onHand + qty) });
+          var bucket = values.stockBucket === 'Damaged' ? 'damaged' : 'qty';
+          var onHand = Number(cardItem[bucket]) || 0;
+          var patch = {};
+          patch[bucket] = values.direction === 'decrease' ? round6(onHand - qty) : round6(onHand + qty);
+          rememberCard(patch);
+        } else if (cardItem.category === 'Components' && values.cardAction === 'damage') {
+          var marked = Number(values.quantity);
+          rememberCard({
+            qty: round6((Number(cardItem.qty) || 0) - marked),
+            damaged: round6((Number(cardItem.damaged) || 0) + marked)
+          });
+        } else if (cardItem.category === 'Components' && values.cardAction === 'dispose') {
+          rememberCard({ damaged: round6((Number(cardItem.damaged) || 0) - Number(values.quantity)) });
+        } else if (cardItem.category === 'Components' && values.cardAction === 'correct') {
+          var usableMove = Number(values.usableQuantity);
+          var damagedMove = Number(values.damagedQuantity);
+          rememberCard({
+            qty: values.usableDirection === 'decrease' ? round6((Number(cardItem.qty) || 0) - usableMove) : round6((Number(cardItem.qty) || 0) + usableMove),
+            damaged: values.damagedDirection === 'decrease' ? round6((Number(cardItem.damaged) || 0) - damagedMove) : round6((Number(cardItem.damaged) || 0) + damagedMove)
+          });
+        } else if (cardItem.category === 'Components' && values.cardAction === 'location') {
+          rememberCard({ location: values.location || '' });
         } else if (cardItem.category === 'Components') {
           rememberCard({ active: 'Inactive' });
         } else if (values.cardAction === 'stock') {
@@ -1444,7 +1569,14 @@
       if (!cardForm || !item) return;
       var select = cardForm.querySelector('[name="cardAction"]');
       var options = item.category === 'Components'
-        ? [{ value: 'update', label: 'Update quantity' }, { value: 'deactivate', label: 'Deactivate' }]
+        ? [
+          { value: 'update', label: 'Update quantity' },
+          { value: 'damage', label: 'Mark damaged' },
+          { value: 'dispose', label: 'Dispose' },
+          { value: 'correct', label: 'Correct both buckets' },
+          { value: 'location', label: 'Set location' },
+          { value: 'deactivate', label: 'Deactivate' }
+        ]
         : [{ value: 'stock', label: 'Post stock' }, { value: 'edit', label: 'Edit record' }, { value: 'deactivate', label: 'Deactivate' }];
       var current = select.value;
       select.innerHTML = '';

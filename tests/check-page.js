@@ -23,6 +23,7 @@ function el(tag) {
     setAttribute: function (name, value) { this.attributes[name] = value; },
     getAttribute: function (name) { return this.attributes[name]; },
     addEventListener: function () {},
+    closest: function () { return null; },
     classList: {
       toggle: function () {},
       add: function () {},
@@ -50,7 +51,7 @@ var document = {
   documentElement: { setAttribute: function () {}, getAttribute: function () { return "light"; } },
   body: el("body")
 };
-["notice", "overview-insight", "inventory-insight", "repairs-insight", "stats", "leanbot-table", "inventory-table", "repairs-table", "leanbot-pager", "stock-pager", "repairs-pager", "inventory-count", "repairs-count", "year-filter", "kit-filter", "version-filter", "leanbot-serial", "category-filter", "status-filter", "visit-filter", "repair-from", "repair-to", "history-kit", "history-version", "history-serial", "history-results", "history-timeline", "history-pager", "search", "theme-btn", "menu-btn", "backdrop", "repair-template-btn", "repair-upload", "monthly-download-btn", "monthly-notice", "chart-category", "chart-months", "chart-faults"].forEach(function (id) {
+["notice", "overview-insight", "inventory-insight", "repairs-insight", "stats", "leanbot-table", "inventory-table", "repairs-table", "leanbot-pager", "stock-pager", "repairs-pager", "inventory-count", "repairs-count", "year-filter", "year-filter-field", "kit-filter", "version-filter", "leanbot-serial", "category-filter", "status-filter", "visit-filter", "repair-from", "repair-to", "history-kit", "history-version", "history-serial", "history-results", "history-timeline", "history-pager", "search", "theme-btn", "menu-btn", "backdrop", "repair-template-btn", "repair-upload", "repair-damage-ack", "monthly-download-btn", "monthly-notice", "chart-category", "chart-months", "chart-faults", "location-filter", "acquired-from", "acquired-to", "leanbot-advanced-filters", "leanbot-view-toggle"].forEach(function (id) {
   var node = el("div");
   node.id = id;
   node.appendChild = function (child) { this.children.push(child); return child; };
@@ -122,6 +123,10 @@ var reportInsight = textOf(ids["report-insight"]);
 if (reportInsight.indexOf("available and complete") === -1) throw new Error("report insight: " + reportInsight);
 var reportRows = ids["report-table"].children.filter(function (node) { return node.className === "data-row"; });
 if (!reportRows.length) throw new Error("report preview table is empty");
+var slices = context.DHPC_DEPLOYED_LOCATIONS();
+var optimus = slices.labels.indexOf("Optimus Office");
+if (optimus === -1 || slices.values[optimus] !== 3) throw new Error("location pie: " + JSON.stringify(slices));
+if (slices.labels.indexOf("No location") !== -1) throw new Error("units without a school were counted");
 console.log("page checks passed");
 console.log(insight);
 console.log(reportInsight);

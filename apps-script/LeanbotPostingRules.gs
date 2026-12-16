@@ -1563,6 +1563,8 @@ function planComponentStockChange_(request, store) {
 function planComponentStockAgainst_(request, componentRows) {
   var mode = String(request.mode || request.changeType || request.action || '').trim().toLowerCase();
   if (mode === 'update quantity') mode = 'update';
+  if (mode === 'disposal') mode = 'dispose';
+  if (mode === 'mark damaged' || mode === 'transfer') mode = 'damage';
   var name = String(request.componentName || request['Component Name'] || '').trim();
   if (!name) return { ok: false, errors: [leanbotError_('', 'VALIDATION', 'Component Name is required.')] };
   var existing = findComponentRow_(componentRows || [], name);
@@ -1578,17 +1580,20 @@ function planComponentStockAgainst_(request, componentRows) {
     if (minimum === null || minimum < 0) {
       return { ok: false, errors: [leanbotError_(name, 'VALIDATION', 'Minimum must be zero or greater.')] };
     }
+    var created = {
+      'Component Name': name,
+      'Category': 'Components',
+      'Notes': '',
+      'On Hand': opening,
+      'Minimum': minimum,
+      'Active/Inactive': 'Active'
+    };
+    var location = String(request.location || request.Location || '').trim();
+    if (location) created.Location = location;
     return {
       ok: true,
       masterKeys: ['Component Name', 'Category', 'On Hand', 'Minimum', 'Active/Inactive'],
-      create: {
-        'Component Name': name,
-        'Category': 'Components',
-        'Notes': '',
-        'On Hand': opening,
-        'Minimum': minimum,
-        'Active/Inactive': 'Active'
-      },
+      create: created,
       logRows: [{
         'Component Name': name,
         'Change Type': 'Opening',
@@ -1621,6 +1626,14 @@ function planComponentStockAgainst_(request, componentRows) {
       }]
     };
   }
+  if (mode === 'location') {
+    return {
+      ok: true,
+      locationOnly: true,
+      patch: { rowNumber: existing.rowNumber, values: { 'Location': String(request.location || '').trim() } },
+      logRows: []
+    };
+  }
   if (mode === 'update') {
     if (componentIsInactive_(existing)) {
       return { ok: false, errors: [leanbotError_(name, 'VALIDATION', 'Component ' + name + ' is inactive. Quantity was not changed.')] };
@@ -1631,16 +1644,25 @@ function planComponentStockAgainst_(request, componentRows) {
     }
     var signed = signedComponentQuantity_(request, name);
     if (!signed.ok) return signed;
-    var stored = componentQuantity_(existing.values['On Hand']);
+    var bucketName = String(request.stockBucket || request.bucket || '').trim().toLowerCase();
+    if (bucketName === 'damaged' && !componentHasUsable_(existing)) {
+      return { ok: false, errors: [leanbotError_(name, 'VALIDATION', 'Component ' + name + ' has no usable quantity. Post an opening usable quantity before changing damaged stock.')] };
+    }
+    var useDamaged = bucketName === 'damaged';
+    var column = useDamaged ? 'Damaged' : (componentHasUsable_(existing) ? 'Usable' : 'On Hand');
+    var stored = componentQuantity_(existing.values[column]);
     var prior = stored === null ? 0 : stored;
     var next = Math.round((prior + signed.quantity) * 1000000) / 1000000;
     if (next < 0) {
-      return { ok: false, errors: [leanbotError_(name, 'NEGATIVE_STOCK', 'Component ' + name + ' would go below zero. On Hand cannot go below zero.')] };
+      return { ok: false, errors: [leanbotError_(name, 'NEGATIVE_STOCK', 'Component ' + name + ' would go below zero. ' + column + ' cannot go below zero.')] };
     }
+    var patchValues = {};
+    patchValues[column] = next;
+    if (column === 'Usable') patchValues['On Hand'] = next;
     return {
       ok: true,
-      masterKeys: ['On Hand'],
-      patch: { rowNumber: existing.rowNumber, values: { 'On Hand': next } },
+      masterKeys: [column],
+      patch: { rowNumber: existing.rowNumber, values: patchValues },
       logRows: [{
         'Component Name': name,
         'Change Type': 'Adjustment',
@@ -1651,7 +1673,66 @@ function planComponentStockAgainst_(request, componentRows) {
       }]
     };
   }
-  return { ok: false, errors: [leanbotError_(name, 'VALIDATION', 'Component stock mode must be create, update, or deactivate.')] };
+  if (mode === 'dispose' || mode === 'damage') {
+    if (componentIsInactive_(existing)) {
+      return { ok: false, errors: [leanbotError_(name, 'VALIDATION', 'Component ' + name + ' is inactive. Quantity was not changed.')] };
+    }
+    if (!componentHasUsable_(existing)) {
+      return { ok: false, errors: [leanbotError_(name, 'VALIDATION', 'Component ' + name + ' has no usable quantity. Post an opening usable quantity before this stock change.')] };
+    }
+    var moveReason = String(request.reason || '').trim();
+    if (!moveReason) {
+      return { ok: false, errors: [leanbotError_(name, 'VALIDATION', 'A component quantity change requires a reason.')] };
+    }
+    var moved = componentQuantity_(request.quantity);
+    if (moved === null || moved <= 0) {
+      return { ok: false, errors: [leanbotError_(name, 'VALIDATION', 'A component quantity change cannot be zero.')] };
+    }
+    var usableNow = componentQuantity_(existing.values.Usable);
+    var damagedStored = componentQuantity_(existing.values.Damaged);
+    var damagedNow = damagedStored === null ? 0 : damagedStored;
+    if (mode === 'dispose') {
+      var damagedAfter = Math.round((damagedNow - moved) * 1000000) / 1000000;
+      if (damagedAfter < 0) {
+        return { ok: false, errors: [leanbotError_(name, 'NEGATIVE_STOCK', 'Component ' + name + ' would go below zero. Damaged cannot go below zero.')] };
+      }
+      return {
+        ok: true,
+        masterKeys: ['Damaged'],
+        patch: { rowNumber: existing.rowNumber, values: { 'Damaged': damagedAfter } },
+        logRows: [{
+          'Component Name': name,
+          'Change Type': 'Adjustment',
+          'Quantity Change': -moved,
+          'Previous On Hand': damagedNow,
+          'New On Hand': damagedAfter,
+          'Remarks': 'Disposal. ' + moveReason
+        }]
+      };
+    }
+    var usableAfter = Math.round((usableNow - moved) * 1000000) / 1000000;
+    var damagedUp = Math.round((damagedNow + moved) * 1000000) / 1000000;
+    if (usableAfter < 0) {
+      return { ok: false, errors: [leanbotError_(name, 'NEGATIVE_STOCK', 'Component ' + name + ' would go below zero. Usable cannot go below zero.')] };
+    }
+    return {
+      ok: true,
+      masterKeys: ['Usable', 'On Hand', 'Damaged'],
+      patch: {
+        rowNumber: existing.rowNumber,
+        values: { 'Usable': usableAfter, 'On Hand': usableAfter, 'Damaged': damagedUp }
+      },
+      logRows: [{
+        'Component Name': name,
+        'Change Type': 'Adjustment',
+        'Quantity Change': -moved,
+        'Previous On Hand': usableNow,
+        'New On Hand': usableAfter,
+        'Remarks': 'Marked damaged. Damaged ' + damagedNow + ' → ' + damagedUp + '. ' + moveReason
+      }]
+    };
+  }
+  return { ok: false, errors: [leanbotError_(name, 'VALIDATION', 'Component stock mode must be create, update, deactivate, dispose, or mark damaged.')] };
 }
 
 function componentValuesCopy_(values) {
@@ -1745,17 +1826,33 @@ function componentRepairEventsFromPlans_(plans, context, store) {
       if (line.action !== 'Replaced' && line.action !== 'Added') return;
       var name = componentNameForLine_(line, context && context.checklist, componentNames);
       if (!name) return;
-      events.push({ componentName: name, serial: item.serial, count: 1 });
+      events.push({ componentName: name, serial: item.serial, count: 1, action: line.action });
     });
   });
   return events;
 }
 
-function planComponentRepairReleases_(store, events) {
-  if (store.headers('COMPONENT_MASTER').indexOf('On Hand') === -1) {
+function componentHasUsable_(row) {
+  return !!(row && componentQuantity_(row.values && row.values.Usable) !== null);
+}
+
+function planComponentRepairReleases_(store, events, request) {
+  var headers = store.headers('COMPONENT_MASTER');
+  if (headers.indexOf('On Hand') === -1 && headers.indexOf('Usable') === -1) {
     return { ok: true, logRows: [], patches: [] };
   }
   var rows = store.listRows('COMPONENT_MASTER');
+  var needsAck = (events || []).some(function (event) {
+    if (event.action !== 'Replaced') return false;
+    var row = findComponentRow_(rows, String(event.componentName || '').trim());
+    return componentHasUsable_(row);
+  });
+  if (needsAck && !(request && request.acknowledgeDamaged === true)) {
+    return {
+      ok: false,
+      errors: [leanbotError_('', 'VALIDATION', 'Tick the acknowledgement that replaced components are marked as damaged. Nothing was written.')]
+    };
+  }
   var errors = [];
   var logRows = [];
   var running = {};
@@ -1768,25 +1865,56 @@ function planComponentRepairReleases_(store, events) {
       errors.push(leanbotError_(name, 'VALIDATION', 'Component ' + name + ' is inactive, so this repair was not posted.'));
       return;
     }
+    var count = Number(event.count) || 1;
+    if (componentHasUsable_(row)) {
+      var usableNow = running[name] ? running[name].usable : componentQuantity_(row.values.Usable);
+      if (usableNow === null) {
+        errors.push(leanbotError_(name, 'VALIDATION', 'Component ' + name + ' has no usable quantity. Post an opening usable quantity before this repair.'));
+        return;
+      }
+      var usableNext = Math.round((usableNow - count) * 1000000) / 1000000;
+      if (usableNext < 0) {
+        errors.push(leanbotError_(name, 'NEGATIVE_STOCK', 'Component ' + name + ' would go below zero. Usable cannot go below zero.'));
+        return;
+      }
+      var damagedNow = running[name]
+        ? running[name].damaged
+        : (componentQuantity_(row.values.Damaged) === null ? 0 : componentQuantity_(row.values.Damaged));
+      var damagedNext = event.action === 'Replaced'
+        ? Math.round((damagedNow + count) * 1000000) / 1000000
+        : damagedNow;
+      running[name] = {
+        rowNumber: row.rowNumber,
+        buckets: true,
+        usable: usableNext,
+        damaged: damagedNext
+      };
+      logRows.push({
+        'Component Name': name,
+        'Change Type': 'Repair release',
+        'Quantity Change': -count,
+        'Previous On Hand': usableNow,
+        'New On Hand': usableNext,
+        'Remarks': (event.action || 'Replaced') + (event.serial ? ' on ' + event.serial : '') +
+          (event.action === 'Replaced' ? '. Damaged ' + damagedNow + ' → ' + damagedNext : '')
+      });
+      return;
+    }
     var stored = running[name] ? running[name].next : componentQuantity_(row.values['On Hand']);
     if (stored === null) return;
-    var count = Number(event.count) || 1;
     var next = Math.round((stored - count) * 1000000) / 1000000;
     if (next < 0) {
       errors.push(leanbotError_(name, 'NEGATIVE_STOCK', 'Component ' + name + ' would go below zero. On Hand cannot go below zero.'));
       return;
     }
-    running[name] = {
-      rowNumber: row.rowNumber,
-      next: next
-    };
+    running[name] = { rowNumber: row.rowNumber, next: next };
     logRows.push({
       'Component Name': name,
       'Change Type': 'Repair release',
       'Quantity Change': -count,
       'Previous On Hand': stored,
       'New On Hand': next,
-      'Remarks': event.serial ? 'Replaced or Added on ' + event.serial : ''
+      'Remarks': event.serial ? (event.action || 'Replaced') + ' on ' + event.serial : ''
     });
   });
   if (errors.length) return { ok: false, errors: errors };
@@ -1794,6 +1922,14 @@ function planComponentRepairReleases_(store, events) {
     ok: true,
     logRows: logRows,
     patches: Object.keys(running).map(function (name) {
+      if (running[name].buckets) {
+        return {
+          rowNumber: running[name].rowNumber,
+          onHand: running[name].usable,
+          usable: running[name].usable,
+          damaged: running[name].damaged
+        };
+      }
       return { rowNumber: running[name].rowNumber, onHand: running[name].next };
     })
   };

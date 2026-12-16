@@ -335,12 +335,15 @@ var DHPC_SHEET_STRUCTURE = [
     protection: DHPC_PROTECTION.master,
     primaryKey: ['Component Name'],
     headersAreComplete: false,
-    note: 'DEC-2026-12-10-001 names the part. DEC-2026-12-14-001 counts it. A component has no unit of measurement. Category is Components. On Hand, Minimum, and Active/Inactive are stored. A blank On Hand is not counted. Inactive rows stay and are hidden from new stock posts.',
+    note: 'DEC-2026-12-10-001 names the part. DEC-2026-12-14-001 counts it. A component has no unit of measurement. Category is Components. On Hand remains the usable mirror until a later lock replaces it. Usable and Damaged are the two balances. A blank Usable is not counted. Location is one typed place shared by both balances. Inactive rows stay and are hidden from new stock posts. This catalog addition is not a new Decision Log lock.',
     columns: [
       column_('Component Name', '5', 'stored', { primaryKey: true }),
       column_('Category', '7.3', 'stored', { allowedValues: ['Components'] }),
       column_('Notes', '5', 'stored', { optional: true }),
-      column_('On Hand', '5', 'stored', { optional: true, note: 'Blank means this part is not counted. A number, including 0, is the counted quantity. Refreshed from COMPONENT_STOCK_LOG.' }),
+      column_('On Hand', '5', 'stored', { optional: true, note: 'Mirror of Usable once Usable is present. Blank means this part is not counted. A number, including 0, is the counted quantity.' }),
+      column_('Usable', '5', 'stored', { optional: true, note: 'Counted good quantity. A blank Usable is not counted. Opening quantity is posted on the component form.' }),
+      column_('Damaged', '5', 'stored', { optional: true, note: 'Counted damaged quantity. Starts at 0. Replaced and a storeroom transfer increase it. Disposal and a damaged count correction decrease it.' }),
+      column_('Location', '5', 'stored', { optional: true, note: 'One typed place for the usable and damaged quantities. Create may set it. A quantity row does not change it. A later page edit overwrites it and writes no stock log line.' }),
       column_('Minimum', '5', 'stored', { optional: true }),
       column_('Active/Inactive', '10.3', 'stored', { optional: true, allowedValues: DHPC_FIXED_VALUES.activeInactive })
     ]

@@ -114,25 +114,27 @@
     }
 
     if (months) {
+      var pieColors = ["#2563eb", "#16a34a", "#d97706", "#7c3aed", "#0891b2", "#db2777", "#65a30d", "#ea580c", "#0f766e", "#64748b"];
       charts.push(new Chart(months, {
-        type: "bar",
+        type: "pie",
         data: {
           labels: payload.months.labels,
           datasets: [{
-            label: "Opened",
+            label: "Deployed Leanbots",
             data: payload.months.values,
-            backgroundColor: colors.bar,
-            borderRadius: 6,
-            borderSkipped: false,
-            maxBarThickness: 32
+            backgroundColor: payload.months.labels.map(function (label, index) {
+              if (label === "Other") return theme === "dark" ? "#94a3b8" : "#64748b";
+              return pieColors[index % pieColors.length];
+            }),
+            borderColor: colors.card,
+            borderWidth: 2
           }]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
           animation: motion(),
-          plugins: { legend: legend(colors), tooltip: tip(colors) },
-          scales: { x: axis(colors), y: axis(colors) }
+          plugins: { legend: legend(colors), tooltip: tip(colors) }
         }
       }));
     }

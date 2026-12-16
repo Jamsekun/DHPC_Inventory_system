@@ -44,6 +44,9 @@
     version: "",
     leanbotSerial: "",
     leanbotView: "simple",
+    acquiredFrom: "",
+    acquiredTo: "",
+    location: "",
     remarkOpen: {},
     inventorySort: { key: "name", dir: 1 },
     leanbotSort: { key: "serialNumber", dir: 1 },
@@ -326,20 +329,41 @@
     return button;
   }
 
+  function dateKey(value) {
+    var text = String(value || "").trim();
+    var match = /^(\d{4}-\d{2}-\d{2})/.exec(text);
+    return match ? match[1] : "";
+  }
+
+  function inAcquisitionRange(unit) {
+    var day = dateKey(unit.acquisitionDate);
+    if (state.acquiredFrom && (!day || day < state.acquiredFrom)) return false;
+    if (state.acquiredTo && (!day || day > state.acquiredTo)) return false;
+    return true;
+  }
+
   function leanbotRows() {
+    var advanced = state.leanbotView === "advanced";
     return (data.leanbots || []).filter(function (unit) {
       if (state.leanbotSerial && String(unit.serialNumber).toLowerCase().indexOf(state.leanbotSerial.toLowerCase()) === -1) return false;
-      if (state.year && String(unit.yearArrived) !== state.year) return false;
+      if (!advanced && state.year && String(unit.yearArrived) !== state.year) return false;
+      if (advanced && !inAcquisitionRange(unit)) return false;
+      if (advanced && state.location) {
+        var place = String(unit.currentPhysicalLocationId || "").trim();
+        if (state.location === "__none__") {
+          if (place) return false;
+        } else if (place !== state.location) return false;
+      }
       if (state.kit && unit.kitType !== state.kit) return false;
       if (state.version && unit.version !== state.version) return false;
-      return matchesQuery([unit.serialNumber, unit.kitType, unit.version, unit.yearArrived, unit.deployability, unit.currentStatus, unit.overallCondition]);
+      return matchesQuery([unit.serialNumber, unit.kitType, unit.version, unit.yearArrived, unit.deployability, unit.currentStatus, unit.overallCondition, unit.currentPhysicalLocationId, unit.acquisitionDate]);
     });
   }
 
   function inventoryRows() {
     return (data.inventory || []).filter(function (item) {
       if (state.category && item.category !== state.category) return false;
-      return matchesQuery([item.id, item.name, item.category, item.uom, stockStatus(item)]);
+      return matchesQuery([item.id, item.name, item.category, item.uom, stockStatus(item), item.location]);
     });
   }
 
@@ -662,8 +686,9 @@
     }
     fact("Category", item.category || "—");
     fact(item.category === "Components" ? "Component" : "Material ID", item.id || "—");
-    fact(item.category === "Components" ? "On hand" : "Usable", String(Number(item.qty) || 0));
-    if (item.category === "Materials") fact("Damaged", String(Number(item.damaged) || 0));
+    fact("Usable", String(Number(item.qty) || 0));
+    fact("Damaged", String(Number(item.damaged) || 0));
+    fact("Location", item.location || "—");
     fact("Unit", item.category === "Components" ? "—" : (item.uom || "—"));
     fact("Minimum", String(Number(item.reorder) || 0));
     fact("Status", stockStatus(item));
@@ -674,6 +699,8 @@
     var rows = sortRows(inventoryRows(), state.inventorySort, function (item) {
       var key = state.inventorySort.key;
       if (key === "qty") return Number(item.qty) || 0;
+      if (key === "damaged") return Number(item.damaged) || 0;
+      if (key === "location") return item.location || "";
       if (key === "status") return STOCK_RANK[stockStatus(item)];
       if (key === "category") return item.category || "";
       return item.name || "";
@@ -685,12 +712,14 @@
     [
       ["Item", "name"],
       ["Category", "category"],
-      ["On hand", "qty"],
+      ["Usable", "qty"],
+      ["Damaged", "damaged"],
+      ["Location", "location"],
       ["Unit", "uom"],
       ["Status", "status"]
     ].forEach(function (pair) {
       head.appendChild(headerButton(pair[0], pair[1], state.inventorySort, function (key) {
-        toggleSort(state.inventorySort, key, key === "qty" ? -1 : 1);
+        toggleSort(state.inventorySort, key, key === "qty" || key === "damaged" ? -1 : 1);
         state.stockPage = 1;
         renderInventory();
       }));
@@ -727,7 +756,9 @@
         var holder = el("span", "stack");
         holder.appendChild(qty);
         holder.appendChild(el("span", "secondary", "Reorder " + (Number(item.reorder) || 0)));
-        row.appendChild(cell("On hand", holder));
+        row.appendChild(cell("Usable", holder));
+        row.appendChild(cell("Damaged", el("span", "num", String(Number(item.damaged) || 0))));
+        row.appendChild(cell("Location", el("span", "", item.location || "\u2014")));
         row.appendChild(cell("Unit", el("span", "", item.category === "Components" ? "\u2014" : (item.uom || "\u2014"))));
         row.appendChild(cell("Status", pill(status)));
         table.appendChild(row);
@@ -842,6 +873,14 @@
     });
   }
 
+  function syncLeanbotView() {
+    var advanced = state.leanbotView === "advanced";
+    var yearField = document.getElementById("year-filter-field");
+    var advancedFilters = document.getElementById("leanbot-advanced-filters");
+    if (yearField) yearField.hidden = advanced;
+    if (advancedFilters) advancedFilters.hidden = !advanced;
+  }
+
   function toggleSort(sort, key, firstDir) {
     if (sort.key === key) sort.dir = sort.dir * -1;
     else {
@@ -859,10 +898,7 @@
       totals[name] += 1;
     });
     var categories = order.filter(function (name) { return totals[name] != null; });
-    var months = [];
-    for (var i = 5; i >= 0; i -= 1) {
-      months.push(new Date(now.getFullYear(), now.getMonth() - i, 1));
-    }
+    var deployed = deployedLocationSlices();
     var faults = { Functional: 0, Defective: 0, Incomplete: 0 };
     (data.leanbots || []).forEach(function (unit) {
       var name = unit.overallCondition || "Incomplete";
@@ -875,19 +911,48 @@
         labels: categories,
         values: categories.map(function (name) { return totals[name]; })
       },
-      months: {
-        labels: months.map(function (month) {
-          return month.toLocaleDateString("en-GB", { month: "short" });
-        }),
-        values: months.map(function (month) {
-          return (data.repairs || []).filter(function (row) { return inMonth(row.dateIn, month); }).length;
-        })
-      },
+      months: deployed,
       faults: {
         labels: faultNames,
         values: faultNames.map(function (name) { return faults[name]; })
       },
       report: reportChart(window.DHPC_MONTHLY.previewMonthlyReport(data))
+    };
+  }
+
+  function deployedLocationSlices(units) {
+    var counts = {};
+    (units || data.leanbots || []).forEach(function (unit) {
+      if (!String(unit.assignedSchoolId || "").trim()) return;
+      var place = String(unit.currentPhysicalLocationId || "").trim() || "No location";
+      counts[place] = (counts[place] || 0) + 1;
+    });
+    var ranked = Object.keys(counts).map(function (name) {
+      return { name: name, count: counts[name] };
+    }).sort(function (a, b) {
+      if (b.count !== a.count) return b.count - a.count;
+      if (a.name === b.name) return 0;
+      return a.name < b.name ? -1 : 1;
+    });
+    if (ranked.length > 8) {
+      var eighth = ranked[7].count;
+      var named = ranked.slice(0, 8);
+      var index = 8;
+      while (index < ranked.length && ranked[index].count === eighth) {
+        named.push(ranked[index]);
+        index += 1;
+      }
+      var other = 0;
+      while (index < ranked.length) {
+        other += ranked[index].count;
+        index += 1;
+      }
+      if (other) named.push({ name: "Other", count: other });
+      ranked = named;
+    }
+    return {
+      labels: ranked.map(function (row) { return row.name; }),
+      values: ranked.map(function (row) { return row.count; })
     };
   }
 
@@ -1026,6 +1091,24 @@
     kits.sort();
     fillSelect("year-filter", years);
     fillSelect("kit-filter", kits);
+    keepBlankOption("location-filter");
+    var places = [];
+    var blankLocation = false;
+    (data.leanbots || []).forEach(function (unit) {
+      var place = String(unit.currentPhysicalLocationId || "").trim();
+      if (!place) blankLocation = true;
+      else if (places.indexOf(place) === -1) places.push(place);
+    });
+    places.sort();
+    fillSelect("location-filter", places);
+    if (blankLocation) {
+      var none = el("option", "", "No location");
+      none.value = "__none__";
+      var locationSelect = document.getElementById("location-filter");
+      if (locationSelect) locationSelect.appendChild(none);
+    }
+    var locationSelectNow = document.getElementById("location-filter");
+    if (locationSelectNow && state.location) locationSelectNow.value = state.location;
     var statuses = ["Pending", "In progress", "Fixed", "Unrepairable", "Taken out"];
     var visits = [];
     (data.repairs || []).forEach(function (row) {
@@ -1335,6 +1418,7 @@
         action: "repairBulk",
         data: {
           processedBy: processedBy,
+          acknowledgeDamaged: true,
           lines: updates.map(function (update) {
             return {
               serialNumber: update.serialNumber,
@@ -1399,6 +1483,15 @@
         if (!parsed.ok) {
           loadingOverlay.hide();
           showBulkNotice(false, "Nothing was updated.\n" + parsed.errors.join("\n"));
+          return;
+        }
+        var replaced = (parsed.updates || []).some(function (update) {
+          return (update.cells || []).some(function (cell) { return cell.word === "Replaced" || cell.action === "Replaced"; });
+        });
+        var ack = document.getElementById("repair-damage-ack");
+        if (replaced && !(ack && ack.checked)) {
+          loadingOverlay.hide();
+          showBulkNotice(false, "Nothing was updated. Tick the acknowledgement that replaced components are marked as damaged.");
           return;
         }
         var when = isoDate(referenceDate());
@@ -1503,11 +1596,48 @@
       viewToggle.addEventListener("click", function () {
         var nextAdvanced = state.leanbotView !== "advanced";
         state.leanbotView = nextAdvanced ? "advanced" : "simple";
+        if (!nextAdvanced) {
+          state.acquiredFrom = "";
+          state.acquiredTo = "";
+          state.location = "";
+          var fromInput = document.getElementById("acquired-from");
+          var toInput = document.getElementById("acquired-to");
+          var locationInput = document.getElementById("location-filter");
+          if (fromInput) fromInput.value = "";
+          if (toInput) toInput.value = "";
+          if (locationInput) locationInput.value = "";
+        }
         viewToggle.setAttribute("aria-checked", nextAdvanced ? "true" : "false");
         viewToggle.classList.toggle("is-advanced", nextAdvanced);
+        syncLeanbotView();
         renderLeanbots();
       });
     }
+    var acquiredFrom = document.getElementById("acquired-from");
+    var acquiredTo = document.getElementById("acquired-to");
+    var locationFilter = document.getElementById("location-filter");
+    if (acquiredFrom) {
+      acquiredFrom.addEventListener("change", function (event) {
+        state.acquiredFrom = event.target.value;
+        state.leanbotPage = 1;
+        renderLeanbots();
+      });
+    }
+    if (acquiredTo) {
+      acquiredTo.addEventListener("change", function (event) {
+        state.acquiredTo = event.target.value;
+        state.leanbotPage = 1;
+        renderLeanbots();
+      });
+    }
+    if (locationFilter) {
+      locationFilter.addEventListener("change", function (event) {
+        state.location = event.target.value;
+        state.leanbotPage = 1;
+        renderLeanbots();
+      });
+    }
+    syncLeanbotView();
     document.getElementById("category-filter").addEventListener("change", function (event) {
       state.category = event.target.value;
       state.stockPage = 1;
@@ -1655,6 +1785,8 @@
       historyInsight.textContent = "Filter by kit type, serial number, and version. The notes are the movement remarks read from the spreadsheet.";
     }
   }
+
+  window.DHPC_DEPLOYED_LOCATIONS = deployedLocationSlices;
 
   window.DHPC_RENDER_STOCK = function () {
     renderInventory();

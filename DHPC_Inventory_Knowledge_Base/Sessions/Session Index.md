@@ -71,3 +71,7 @@ Sessions are history. They stay out of the graph on purpose.
 - [[Session 2026-12-15 register inventory publish]] — Test web app version 24 and live web app version 12. GitHub Pages publishes from the main push.
 - [[Session 2026-12-15 post refresh]] — A finished post re-reads the sheet so Deployability and Overall Condition match the master.
 - [[Session 2026-12-15 post refresh publish]] — Test web app version 25 and live web app version 13. GitHub Pages publishes from the main push.
+- [[Session 2026-12-16 component buckets and location pie]] — Usable and damaged component stock, component location, Advanced Leanbot filters, and a deployed-location pie. Sheet not edited. Not deployed. Not a lock. DEC-2026-12-14-001 text unchanged.
+- [[Session 2026-12-16 test copy component columns]] — Test-copy COMPONENT_MASTER has Usable, Damaged, and Location after On Hand. Only Arduino Nano has Usable 2. The other 26 stay blank. Live sheet untouched. Not a lock.
+- [[Session 2026-12-16 live component columns prompt]] — Omni prompt for the same COMPONENT_MASTER columns on the live spreadsheet. The live file was not opened. Not a lock.
+- [[Session 2026-12-16 live columns and publish]] — Omni filled live COMPONENT_MASTER Usable, Damaged, and Location. All 27 Usable cells stay blank. Test web app version 26, live web app version 14, and GitHub Pages from main. Not a lock.

@@ -171,19 +171,24 @@ async function main() {
         spec: {
           sheetName: "Components",
           columns: [
-            { header: "Action", list: ["Create", "Update quantity", "Deactivate"] },
+            { header: "Action", list: ["Create", "Update quantity", "Deactivate", "Dispose", "Mark damaged"] },
             { header: "Component Name" },
             { header: "Quantity" },
             { header: "Minimum" },
+            { header: "Location" },
             { header: "Direction", list: ["Increase", "Decrease"] },
+            { header: "Stock Bucket", list: ["Usable", "Damaged"] },
             { header: "Reason" },
             { header: "Remarks" }
           ],
           notes: [
             "One row is one part. Leave unused rows blank.",
-            "Action is Create, Update quantity, or Deactivate.",
-            "Create needs Component Name and Quantity. Quantity 0 is allowed. Minimum can be blank.",
-            "Update quantity needs Component Name, Quantity, Direction, and Reason.",
+            "Action is Create, Update quantity, Deactivate, Dispose, or Mark damaged.",
+            "Create needs Component Name and Quantity. Quantity 0 is allowed. Minimum and Location can be blank.",
+            "Create stores Location. A later quantity row leaves the stored location alone.",
+            "Update quantity needs Component Name, Quantity, Direction, and Reason. Stock Bucket is Usable or Damaged. A blank bucket changes usable.",
+            "Two quantity rows in this file are one post. If either row fails, nothing is written.",
+            "Dispose decreases damaged only. Mark damaged decreases usable and increases damaged by the same quantity. Both need a reason.",
             "Deactivate keeps the row. On hand does not change.",
             "One bad row writes nothing. Uploading the same file again does not post it twice.",
             "Do not add a column."
@@ -276,18 +281,23 @@ async function main() {
   ]);
   }
   await writeTemplate("component-stock-template.xlsx", "Components", [
-    { header: "Action", list: ["Create", "Update quantity", "Deactivate"] },
+    { header: "Action", list: ["Create", "Update quantity", "Deactivate", "Dispose", "Mark damaged"] },
     { header: "Component Name" },
     { header: "Quantity" },
     { header: "Minimum" },
+    { header: "Location" },
     { header: "Direction", list: ["Increase", "Decrease"] },
+    { header: "Stock Bucket", list: ["Usable", "Damaged"] },
     { header: "Reason" },
     { header: "Remarks" }
   ], [
     "One row is one part. Leave unused rows blank.",
-    "Action is Create, Update quantity, or Deactivate.",
-    "Create needs Component Name and Quantity. Quantity 0 is allowed. Minimum can be blank.",
-    "Update quantity needs Component Name, Quantity, Direction, and Reason.",
+    "Action is Create, Update quantity, Deactivate, Dispose, or Mark damaged.",
+    "Create needs Component Name and Quantity. Quantity 0 is allowed. Minimum and Location can be blank.",
+    "Create stores Location. A later quantity row leaves the stored location alone.",
+    "Update quantity needs Component Name, Quantity, Direction, and Reason. Stock Bucket is Usable or Damaged. A blank bucket changes usable.",
+    "Two quantity rows in this file are one post. If either row fails, nothing is written.",
+    "Dispose decreases damaged only. Mark damaged decreases usable and increases damaged by the same quantity. Both need a reason.",
     "Deactivate keeps the row. On hand does not change.",
     "One bad row writes nothing. Uploading the same file again does not post it twice.",
     "Do not add a column."

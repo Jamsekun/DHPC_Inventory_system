@@ -578,7 +578,7 @@ function writeLeanbotBundle_(store, begun, request, plans, extraAudits) {
     ));
   });
   var componentEvents = componentRepairEventsFromPlans_(plans, begun.context, store);
-  var componentPlan = planComponentRepairReleases_(store, componentEvents);
+  var componentPlan = planComponentRepairReleases_(store, componentEvents, request);
   if (!componentPlan.ok) return { ok: false, errors: componentPlan.errors };
   var componentStock = componentStockRows_(store, txn, begun.transactionDate, begun.user.displayName, begun.now, componentPlan);
   var checks = [{ sheet: 'AUDIT_LOG', keys: Object.keys(audits[0]) }];
@@ -793,11 +793,12 @@ function commitRepairCheckingBulk_(store, request) {
       componentEvents.push({
         componentName: cell.component,
         serial: item.update.serialNumber,
-        count: 1
+        count: 1,
+        action: cell.action
       });
     });
   });
-  var componentPlan = planComponentRepairReleases_(store, componentEvents);
+  var componentPlan = planComponentRepairReleases_(store, componentEvents, request);
   if (!componentPlan.ok) return { ok: false, errors: componentPlan.errors };
   var componentStock = componentStockRows_(store, txn, begun.transactionDate, begun.user.displayName, begun.now, componentPlan);
   var headerChecks = [
@@ -1329,6 +1330,19 @@ function commitComponentStock_(store, request) {
   if (begun.ok === false) return begun;
   var planned = planComponentStockChange_(request, store);
   if (!planned.ok) return { ok: false, errors: planned.errors };
+  if (planned.locationOnly) {
+    var located = store.updateObject('COMPONENT_MASTER', planned.patch.rowNumber, planned.patch.values);
+    if (!located.ok) return missingColumnResult_(located.missing);
+    var locatedResult = {
+      ok: true,
+      submittedAt: begun.now.toISOString(),
+      processedBy: begun.user.displayName,
+      userId: begun.user.id,
+      componentName: request.componentName || ''
+    };
+    if (begun.submissionId) store.saveSubmission(begun.submissionId, locatedResult);
+    return locatedResult;
+  }
   var txn = nextSequenceIds_(usedIds_(store, 'TXN'), 'TXN', 1)[0];
   var stockRows = componentStockRows_(store, txn, begun.transactionDate, begun.user.displayName, begun.now, planned);
   var checks = [
@@ -1433,9 +1447,11 @@ function writeComponentOnHand_(store, patches) {
   var list = patches || [];
   var index;
   for (index = 0; index < list.length; index++) {
-    var wrote = store.updateObject('COMPONENT_MASTER', list[index].rowNumber, {
-      'On Hand': list[index].onHand
-    });
+    var values = {};
+    if (list[index].onHand !== undefined) values['On Hand'] = list[index].onHand;
+    if (list[index].usable !== undefined) values.Usable = list[index].usable;
+    if (list[index].damaged !== undefined) values.Damaged = list[index].damaged;
+    var wrote = store.updateObject('COMPONENT_MASTER', list[index].rowNumber, values);
     if (!wrote.ok) return missingColumnResult_(wrote.missing);
   }
   return { ok: true };
